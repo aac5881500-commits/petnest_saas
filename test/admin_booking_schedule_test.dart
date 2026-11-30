@@ -334,7 +334,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('下一個預約時段'), findsOneWidget);
+    expect(find.text('安親送達'), findsOneWidget);
     expect(find.text('還有 12 分鐘'), findsOneWidget);
     await tester.tap(find.text('查看完整時程'));
     expect(opened, isTrue);

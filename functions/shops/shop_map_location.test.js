@@ -29,7 +29,7 @@ function fixture() {
   const output = {};
   vm.runInNewContext(fs.readFileSync(__dirname+"/shop_map_location.js", "utf8"), {
     exports: output, require: (name) => name === "firebase-admin" ? {firestore} :
-      name === "firebase-functions/v2/https" ?
+      (name === "firebase-functions/v2/https" || name === "../platform/inspection_write_guard") ?
       {onCall: (_, fn) => fn, HttpsError} : require(name),
   });
   const input = {shopId: "s", latitude: 24.8, longitude: 120.9,

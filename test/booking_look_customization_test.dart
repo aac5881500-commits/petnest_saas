@@ -6,7 +6,7 @@ import 'package:petnest_saas/features/shop/widgets/booking/booking_arrival_previ
 import 'package:petnest_saas/features/shop/widgets/booking/booking_arrival_layout.dart';
 
 void main() {
-  test('per-layout looks persist and shaped templates stay protected', () {
+  test('per-layout looks persist and all templates allow custom looks', () {
     const appearance = BookingPageAppearance(
       style: 'soft',
       looks: {
@@ -31,15 +31,15 @@ void main() {
       0xFFF0F6FC,
     );
     final locked = BookingPageAppearance(style: 'house', looks: loaded.looks);
-    expect(locked.lookEditable, false);
-    expect(locked.look.text, null);
+    expect(locked.lookEditable, true);
+    expect(locked.look.text, 0xFF273B59);
     expect(
       BookingPageLook.fromMap({
         'font': 'bad',
         'background': 'red',
         'text': 0xFFFFFFFF,
       }).toMap(),
-      {'font': ''},
+      {'font': '', 'text': 0xFFFFFFFF},
     );
   });
   testWidgets('changing colors keeps separate drafts when switching layouts', (
@@ -64,6 +64,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('suite-color-custom')),
+    );
+    await tester.tap(find.byKey(const ValueKey('suite-color-custom')));
+    await tester.pumpAndSettle();
     final color = find.byType(DropdownButtonFormField<int>).first;
     tester.widget<DropdownButtonFormField<int>>(color).onChanged!(0xFFF0F6FC);
     await tester.pumpAndSettle();
@@ -78,7 +83,12 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('booking-style-original')),
     );
-    await tester.tap(find.byKey(const ValueKey('booking-style-original')));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('booking-style-original')),
+        matching: find.byType(FilledButton),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
       tester
@@ -91,7 +101,12 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('booking-style-soft')),
     );
-    await tester.tap(find.byKey(const ValueKey('booking-style-soft')));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('booking-style-soft')),
+        matching: find.byType(FilledButton),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(
       tester
@@ -101,8 +116,8 @@ void main() {
           .background,
       0xFFF0F6FC,
     );
-    await tester.ensureVisible(find.text('還原本版型配色與字型'));
-    await tester.tap(find.text('還原本版型配色與字型'));
+    await tester.ensureVisible(find.text('還原本套裝配色與字型'));
+    await tester.tap(find.text('還原本套裝配色與字型'));
     await tester.pumpAndSettle();
     expect(
       tester

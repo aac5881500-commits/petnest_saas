@@ -25,6 +25,7 @@ class AdminBookingDetailExperience extends StatefulWidget {
     this.initialSection = 0,
     this.workflow = false,
     this.worksheetHeader,
+    this.worksheetDetails,
     this.worksheetPrimarySection = 0,
   });
   final String scope;
@@ -37,6 +38,7 @@ class AdminBookingDetailExperience extends StatefulWidget {
   final bool hasCareDisplay;
   final bool workflow;
   final Widget? worksheetHeader;
+  final Widget? worksheetDetails;
   final int worksheetPrimarySection;
   final int initialSection;
   final List<String> alerts;
@@ -51,7 +53,10 @@ class AdminBookingDetailExperienceState
   BookingCareDisplay careDisplay = const BookingCareDisplay();
   late int selected = widget.initialSection;
   late final Set<int> _openSections = {
-    widget.initialSection == 0 ? widget.worksheetPrimarySection : widget.initialSection,
+    widget.worksheetPrimarySection,
+    widget.initialSection == 0
+        ? widget.worksheetPrimarySection
+        : widget.initialSection,
   };
   late bool _mobileDetail = selected != 0;
   late final Set<int> _visited = {0, selected};
@@ -259,7 +264,7 @@ class AdminBookingDetailExperienceState
 
   int _stageFor(int index) =>
       stages.indexWhere((group) => group.contains(index));
-  void select(int index) {
+  void select(int index, {GlobalKey? scrollTarget}) {
     FocusScope.of(context).unfocus();
     setState(() {
       selected = index;
@@ -270,7 +275,8 @@ class AdminBookingDetailExperienceState
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final target = _sections[index].currentContext;
+      final target =
+          scrollTarget?.currentContext ?? _sections[index].currentContext;
       if (target != null) {
         Scrollable.ensureVisible(
           target,
@@ -358,7 +364,7 @@ class AdminBookingDetailExperienceState
     builder: (context, bounds) {
       final wide = bounds.maxWidth >= 850;
       final colors = Theme.of(context).colorScheme;
-      const labels = ['入住與交接', '住宿照護', '退房與帳務', '飼主與表單', '操作紀錄'];
+      const labels = ['入住與訂單操作', '住宿照護', '退房與帳務', '飼主與表單', '操作紀錄'];
       Widget section(int index) {
         final open = _openSections.contains(index);
         return Card(
@@ -371,9 +377,17 @@ class AdminBookingDetailExperienceState
               ListTile(
                 key: ValueKey('booking-tab-$index'),
                 selected: open,
-                selectedTileColor: colors.primaryContainer.withValues(alpha: .45),
+                selectedTileColor: colors.primaryContainer.withValues(
+                  alpha: .45,
+                ),
                 leading: Icon(icons[index]),
-                title: Text(labels[index], style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                title: Text(
+                  labels[index],
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
                 onTap: open
                     ? () => setState(() => _openSections.remove(index))
@@ -381,7 +395,9 @@ class AdminBookingDetailExperienceState
               ),
               if (open) const Divider(height: 1),
               Padding(
-                padding: open ? const EdgeInsets.fromLTRB(14, 14, 14, 0) : EdgeInsets.zero,
+                padding: open
+                    ? const EdgeInsets.fromLTRB(14, 14, 14, 0)
+                    : EdgeInsets.zero,
                 child: _section(index, visible: open, heading: false),
               ),
             ],
@@ -412,13 +428,15 @@ class AdminBookingDetailExperienceState
                             ActionChip(
                               avatar: const Icon(Icons.info_outline, size: 16),
                               label: Text(alert),
-                              onPressed: () => select(alert.contains('交接') ? 4 : 1),
+                              onPressed: () =>
+                                  select(alert.contains('交接') ? 4 : 1),
                             ),
                         ],
                       ),
                     ),
                   const SizedBox(height: 14),
                   section(widget.worksheetPrimarySection),
+                  if (widget.worksheetDetails != null) widget.worksheetDetails!,
                   for (var i = 0; i < labels.length; i++)
                     if (i != widget.worksheetPrimarySection) section(i),
                 ],
@@ -445,9 +463,16 @@ class AdminBookingDetailExperienceState
             onPressed: () => select(index),
             style: TextButton.styleFrom(
               backgroundColor: active ? colors.primaryContainer : null,
-              foregroundColor: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-              padding: EdgeInsets.symmetric(horizontal: desktop ? 14 : 2, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              foregroundColor: active
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant,
+              padding: EdgeInsets.symmetric(
+                horizontal: desktop ? 14 : 2,
+                vertical: 12,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: desktop
                 ? Row(
@@ -473,7 +498,12 @@ class AdminBookingDetailExperienceState
         controller: _scroll,
         child: SingleChildScrollView(
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(desktop ? 26 : 12, 18, desktop ? 26 : 12, 24),
+          padding: EdgeInsets.fromLTRB(
+            desktop ? 26 : 12,
+            18,
+            desktop ? 26 : 12,
+            24,
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1160),
@@ -482,7 +512,9 @@ class AdminBookingDetailExperienceState
                 children: [
                   Text(
                     const ['入住與接待', '照護工作', '結帳與費用', '訂單資料', '操作紀錄'][selected],
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   if (selected == 0 && widget.alerts.isNotEmpty)
@@ -495,7 +527,8 @@ class AdminBookingDetailExperienceState
                             ActionChip(
                               avatar: const Icon(Icons.info_outline, size: 16),
                               label: Text(alert),
-                              onPressed: () => select(alert.contains('交接') ? 4 : 1),
+                              onPressed: () =>
+                                  select(alert.contains('交接') ? 4 : 1),
                             ),
                         ],
                       ),
@@ -558,256 +591,280 @@ class AdminBookingDetailExperienceState
   @override
   Widget build(BuildContext context) => widget.worksheetHeader != null
       ? _worksheet()
-      : widget.workflow ? _workflow() : LayoutBuilder(
-    builder: (context, constraints) {
-      final desktop = constraints.maxWidth >= 1024;
-      final master = experience == BookingDetailExperience.master;
-      final group = groups.indexWhere((items) => items.contains(selected));
-      final showMenuOnly = master && !desktop && !_mobileDetail;
-      Widget contents;
-      switch (experience) {
-        case BookingDetailExperience.single:
-          contents = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [for (var i = 0; i < 5; i++) _section(i, visible: true)],
-          );
-        case BookingDetailExperience.dual:
-          contents = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final id in groups[group]) _section(id, visible: true),
-              for (final id in groups[1 - group]) _section(id, visible: false),
-            ],
-          );
-        case BookingDetailExperience.tabs:
-          contents = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < 5; i++) _section(i, visible: selected == i),
-            ],
-          );
-        case BookingDetailExperience.master:
-          contents = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (showMenuOnly) ...[
-                const Text(
-                  '選擇要查看的訂單資料',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 16),
-                for (var i = 0; i < 5; i++)
-                  Card(
-                    child: ListTile(
-                      key: ValueKey('master-item-$i'),
-                      leading: Icon(icons[i]),
-                      title: Text(labels[i]),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => select(i),
-                    ),
-                  ),
-              ],
-              if (!desktop && _mobileDetail)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('master-back'),
-                    onPressed: () => setState(() => _mobileDetail = false),
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('返回資料清單'),
-                  ),
-                ),
-              for (var i = 0; i < 5; i++)
-                _section(i, visible: !showMenuOnly && selected == i),
-            ],
-          );
-        case BookingDetailExperience.stages:
-          contents = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var step = 0; step < stages.length; step++)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE4E7EE)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        key: ValueKey('stage-$step'),
-                        leading: CircleAvatar(
-                          radius: 16,
-                          child: Text('${step + 1}'),
+      : widget.workflow
+      ? _workflow()
+      : LayoutBuilder(
+          builder: (context, constraints) {
+            final desktop = constraints.maxWidth >= 1024;
+            final master = experience == BookingDetailExperience.master;
+            final group = groups.indexWhere(
+              (items) => items.contains(selected),
+            );
+            final showMenuOnly = master && !desktop && !_mobileDetail;
+            Widget contents;
+            switch (experience) {
+              case BookingDetailExperience.single:
+                contents = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < 5; i++) _section(i, visible: true),
+                  ],
+                );
+              case BookingDetailExperience.dual:
+                contents = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final id in groups[group]) _section(id, visible: true),
+                    for (final id in groups[1 - group])
+                      _section(id, visible: false),
+                  ],
+                );
+              case BookingDetailExperience.tabs:
+                contents = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < 5; i++)
+                      _section(i, visible: selected == i),
+                  ],
+                );
+              case BookingDetailExperience.master:
+                contents = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showMenuOnly) ...[
+                      const Text(
+                        '選擇要查看的訂單資料',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
                         ),
-                        title: Text(
-                          stageLabels[step],
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        trailing: Icon(
-                          _expanded.contains(step)
-                              ? Icons.expand_less
-                              : Icons.expand_more,
-                        ),
-                        onTap: () => setState(() {
-                          if (!_expanded.add(step)) _expanded.remove(step);
-                        }),
                       ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: desktop ? 18 : 10,
+                      const SizedBox(height: 16),
+                      for (var i = 0; i < 5; i++)
+                        Card(
+                          child: ListTile(
+                            key: ValueKey('master-item-$i'),
+                            leading: Icon(icons[i]),
+                            title: Text(labels[i]),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => select(i),
+                          ),
+                        ),
+                    ],
+                    if (!desktop && _mobileDetail)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const ValueKey('master-back'),
+                          onPressed: () =>
+                              setState(() => _mobileDetail = false),
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('返回資料清單'),
+                        ),
+                      ),
+                    for (var i = 0; i < 5; i++)
+                      _section(i, visible: !showMenuOnly && selected == i),
+                  ],
+                );
+              case BookingDetailExperience.stages:
+                contents = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var step = 0; step < stages.length; step++)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE4E7EE)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final id in stages[step])
-                              _section(id, visible: _expanded.contains(step)),
+                            ListTile(
+                              key: ValueKey('stage-$step'),
+                              leading: CircleAvatar(
+                                radius: 16,
+                                child: Text('${step + 1}'),
+                              ),
+                              title: Text(
+                                stageLabels[step],
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              trailing: Icon(
+                                _expanded.contains(step)
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                              ),
+                              onTap: () => setState(() {
+                                if (!_expanded.add(step))
+                                  _expanded.remove(step);
+                              }),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: desktop ? 18 : 10,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final id in stages[step])
+                                    _section(
+                                      id,
+                                      visible: _expanded.contains(step),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-            ],
-          );
-      }
-      final scrollable = Scrollbar(
-        controller: _scroll,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          padding: EdgeInsets.all(desktop ? 20 : 12),
-          child: contents,
-        ),
-      );
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1680),
-          child: Column(
-            children: [
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: Row(
-                  children: [
-                    Icon(experience.icon, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        experience.label,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: '訂單操作',
-                      onPressed: () => select(0),
-                      icon: const Icon(Icons.task_alt),
-                    ),
-                    IconButton(
-                      key: const ValueKey('booking-layout-settings'),
-                      tooltip: '選擇整套訂單介面',
-                      onPressed: chooseExperience,
-                      icon: const Icon(Icons.settings_outlined),
-                    ),
                   ],
-                ),
+                );
+            }
+            final scrollable = Scrollbar(
+              controller: _scroll,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                padding: EdgeInsets.all(desktop ? 20 : 12),
+                child: contents,
               ),
-              if (widget.alerts.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  color: const Color(0xFFFFF4E4),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Wrap(
-                    spacing: 12,
-                    children: [
-                      for (final alert in widget.alerts)
-                        TextButton.icon(
-                          onPressed: () => select(alert.contains('交接') ? 4 : 1),
-                          icon: const Icon(Icons.info_outline, size: 17),
-                          label: Text(alert),
-                        ),
-                    ],
-                  ),
-                ),
-              if (experience == BookingDetailExperience.single)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text('跳至'),
-                      ),
-                      for (var i = 0; i < 5; i++)
-                        TextButton.icon(
-                          onPressed: () => select(i),
-                          icon: const Icon(Icons.south, size: 14),
-                          label: Text(labels[i]),
-                        ),
-                    ],
-                  ),
-                ),
-              if (experience == BookingDetailExperience.tabs)
-                Row(
+            );
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1680),
+                child: Column(
                   children: [
-                    for (var i = 0; i < 5; i++) Expanded(child: _button(i)),
-                  ],
-                ),
-              if (experience == BookingDetailExperience.dual)
-                Row(
-                  children: [
-                    for (var g = 0; g < 2; g++)
-                      Expanded(
-                        child: TextButton(
-                          key: ValueKey('detail-group-$g'),
-                          onPressed: () => select(groups[g].first),
-                          style: TextButton.styleFrom(
-                            backgroundColor: group == g
-                                ? Theme.of(context).colorScheme.primaryContainer
-                                : null,
-                            minimumSize: const Size(0, 48),
-                          ),
-                          child: Text(g == 0 ? '訂單管理' : '入住照護'),
-                        ),
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
                       ),
-                  ],
-                ),
-              Expanded(
-                child: master && desktop
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Row(
                         children: [
-                          SizedBox(
-                            width: 200,
-                            child: ColoredBox(
-                              color: Colors.white,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(10),
-                                child: Column(
-                                  children: [
-                                    for (var i = 0; i < 5; i++)
-                                      _button(i, vertical: true),
-                                  ],
-                                ),
+                          Icon(experience.icon, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              experience.label,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
-                          Expanded(child: scrollable),
+                          IconButton(
+                            tooltip: '訂單操作',
+                            onPressed: () => select(0),
+                            icon: const Icon(Icons.task_alt),
+                          ),
+                          IconButton(
+                            key: const ValueKey('booking-layout-settings'),
+                            tooltip: '選擇整套訂單介面',
+                            onPressed: chooseExperience,
+                            icon: const Icon(Icons.settings_outlined),
+                          ),
                         ],
-                      )
-                    : scrollable,
+                      ),
+                    ),
+                    if (widget.alerts.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        color: const Color(0xFFFFF4E4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Wrap(
+                          spacing: 12,
+                          children: [
+                            for (final alert in widget.alerts)
+                              TextButton.icon(
+                                onPressed: () =>
+                                    select(alert.contains('交接') ? 4 : 1),
+                                icon: const Icon(Icons.info_outline, size: 17),
+                                label: Text(alert),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (experience == BookingDetailExperience.single)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Text('跳至'),
+                            ),
+                            for (var i = 0; i < 5; i++)
+                              TextButton.icon(
+                                onPressed: () => select(i),
+                                icon: const Icon(Icons.south, size: 14),
+                                label: Text(labels[i]),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (experience == BookingDetailExperience.tabs)
+                      Row(
+                        children: [
+                          for (var i = 0; i < 5; i++)
+                            Expanded(child: _button(i)),
+                        ],
+                      ),
+                    if (experience == BookingDetailExperience.dual)
+                      Row(
+                        children: [
+                          for (var g = 0; g < 2; g++)
+                            Expanded(
+                              child: TextButton(
+                                key: ValueKey('detail-group-$g'),
+                                onPressed: () => select(groups[g].first),
+                                style: TextButton.styleFrom(
+                                  backgroundColor: group == g
+                                      ? Theme.of(
+                                          context,
+                                        ).colorScheme.primaryContainer
+                                      : null,
+                                  minimumSize: const Size(0, 48),
+                                ),
+                                child: Text(g == 0 ? '訂單管理' : '入住照護'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    Expanded(
+                      child: master && desktop
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  width: 200,
+                                  child: ColoredBox(
+                                    color: Colors.white,
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.all(10),
+                                      child: Column(
+                                        children: [
+                                          for (var i = 0; i < 5; i++)
+                                            _button(i, vertical: true),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(child: scrollable),
+                              ],
+                            )
+                          : scrollable,
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
+            );
+          },
+        );
 }

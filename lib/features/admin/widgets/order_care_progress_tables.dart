@@ -321,7 +321,9 @@ class _ProgressAction extends StatelessWidget {
         ? const Color(0xFFB34A43)
         : result == 'skipped'
         ? const Color(0xFF6D7180)
-        : result == 'partial' || result == 'mixed'
+        : result == 'partial'
+        ? const Color(0xFF67469A)
+        : result == 'mixed'
         ? const Color(0xFFAA6200)
         : completed
         ? const Color(0xFF237546)

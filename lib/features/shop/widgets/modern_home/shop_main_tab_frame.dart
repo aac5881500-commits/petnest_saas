@@ -42,10 +42,15 @@ class ShopMainTabFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double safeBottom = MediaQuery.paddingOf(context).bottom;
-    final double clearance = ModernBottomNavigation.contentClearance(
-      navigation.bottomAppearance,
-      safeBottom,
-    );
+    final double clearance = canOpenAdmin
+        ? ModernBottomNavigation.contentClearance(
+            navigation.bottomAppearance,
+            safeBottom,
+          )
+        : ModernBottomNavigation.slotHeight(
+            navigation.bottomAppearance,
+            safeBottom,
+          );
     final String shopName = (shop['name'] ?? '店家').toString();
     final user = FirebaseAuth.instance.currentUser;
     final String userId = isRegisteredMember(user) ? user!.uid : '';
@@ -56,9 +61,15 @@ class ShopMainTabFrame extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          Padding(
-            padding: EdgeInsets.only(bottom: clearance),
-            child: child,
+          Builder(
+            builder: (bodyContext) => MediaQuery.removePadding(
+              context: bodyContext,
+              removeBottom: true,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: clearance),
+                child: child,
+              ),
+            ),
           ),
           if (canOpenAdmin)
             ShopMenuButton(

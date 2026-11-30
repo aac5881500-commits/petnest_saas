@@ -7,6 +7,46 @@ import 'package:petnest_saas/core/services/booking_payment_status.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_view_data.dart';
 
 void main() {
+  test('初次付款期限在全額或訂金已入帳後隱藏，相容未同步的舊訂金旗標', () {
+    final data = <String, dynamic>{
+      'status': 'confirmed',
+      'totalPrice': 3600,
+      'depositAmount': 3600,
+      'payAmountType': 'full',
+      'paidAmount': 3600,
+      'depositPaid': false,
+      'depositExpireAt': DateTime(2026, 11, 25),
+    };
+    expect(BookingPaymentStatus.showPaymentDeadline(data), isFalse);
+    expect(BookingPaymentStatus.isDeadlineOverdue(data), isFalse);
+    data['paidAmount'] = 1000;
+    expect(BookingPaymentStatus.showPaymentDeadline(data), isTrue);
+    data['payAmountType'] = 'deposit';
+    data['depositAmount'] = 1000;
+    expect(BookingPaymentStatus.showPaymentDeadline(data), isFalse);
+    data['paidAmount'] = 999;
+    expect(BookingPaymentStatus.showPaymentDeadline(data), isTrue);
+  });
+  test('入住及終止訂單不顯示舊付款期限，未付清的結算不沿用初次期限', () {
+    for (final status in [
+      'checked_in',
+      'checked_out',
+      'completed',
+      'cancelled',
+    ]) {
+      expect(
+        BookingPaymentStatus.showPaymentDeadline({
+          'status': status,
+          'totalPrice': 3600,
+          'depositAmount': 360,
+          'paidAmount': 0,
+          'depositExpireAt': DateTime(2026, 11, 25),
+        }),
+        isFalse,
+      );
+    }
+  });
+
   test('住宿訂單區分待付訂金、審核中與入帳後待接單', () {
     final data = <String, dynamic>{
       'bookingKind': 'accommodation',

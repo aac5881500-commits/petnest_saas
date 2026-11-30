@@ -400,11 +400,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('修改中的標題'), findsWidgets);
     expect(writes, isEmpty);
-    await tester.tap(find.text('排版外觀'));
+    await tester.tap(find.text('版型範本'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('故事版'));
+    await tester.tap(find.text('其他整頁版型'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('介紹內容'));
+    final storyCard = find
+        .ancestor(of: find.text('故事版'), matching: find.byType(InkWell))
+        .first;
+    await tester.ensureVisible(storyCard);
+    await tester.pumpAndSettle();
+    await tester.tap(storyCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('封面與介紹'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).first).controller!.text,

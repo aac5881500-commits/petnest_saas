@@ -12,6 +12,7 @@ import 'package:petnest_saas/core/models/daily_care_offer_quota.dart';
 import 'package:petnest_saas/core/models/daily_care_report_mode.dart';
 import 'package:petnest_saas/core/services/daily_care_setting_service.dart';
 import 'package:petnest_saas/core/widgets/daily_care_card_surface.dart';
+import 'package:petnest_saas/core/widgets/daily_care_reference_report.dart';
 import 'package:petnest_saas/features/shop/pages/daily_care_setting_page.dart';
 import 'package:petnest_saas/features/shop/widgets/daily_care_full_journal_preview.dart';
 
@@ -158,17 +159,21 @@ void main() {
             find.byType(DailyCareFullJournalPreview).first,
           )
           .setting;
-      final card = find.byKey(const ValueKey('daily-care-preset-journal'));
+      final card = find.byKey(const ValueKey('daily-care-preset-letter'));
       final preview = find.descendant(
         of: card,
-        matching: find.widgetWithText(TextButton, '預覽'),
+        matching: find.byKey(
+          const ValueKey('preview-daily-care-preset-letter'),
+        ),
       );
       await tester.ensureVisible(preview);
       await tester.pumpAndSettle();
       await tester.tap(preview);
       await tester.pumpAndSettle();
-      expect(find.text('奶油日誌預覽'), findsOneWidget);
-      await tester.tap(find.byType(CloseButton));
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(DailyCarePreviewStatusBar), findsNothing);
+      expect(find.byKey(const Key('care-inline-canvas')), findsOneWidget);
+      await tester.tap(find.text('取消預覽'));
       await tester.pumpAndSettle();
       final after = tester
           .widget<DailyCareFullJournalPreview>(
@@ -208,7 +213,9 @@ void main() {
             find.byType(DailyCareFullJournalPreview).first,
           )
           .setting;
-      final button = find.byKey(const ValueKey('apply-daily-care-preset-blue'));
+      final button = find.byKey(
+        const ValueKey('apply-daily-care-preset-bento'),
+      );
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
       await tester.tap(button);
@@ -218,7 +225,7 @@ void main() {
             find.byType(DailyCareFullJournalPreview).first,
           )
           .setting;
-      expect(styled.backgroundColorKey, 'blue');
+      expect(styled.journalTemplate, 'bento');
       expect(business(styled), business(before));
       final undo = find.byKey(const Key('undo-daily-care-template'));
       await tester.ensureVisible(undo);
@@ -242,7 +249,7 @@ void main() {
       await tester.tap(find.text('確認儲存此分頁'));
       await tester.pumpAndSettle();
       expect(savedSection, DailyCareSettingSection.appearance);
-      expect(saved?.backgroundColorKey, 'blue');
+      expect(saved?.journalTemplate, 'bento');
       expect(saved?.stayPaidPlan.price, 300);
       expect(saved?.customFields.single.id, 'custom_keep');
       expect(saved?.photoEnabled, false);
@@ -355,10 +362,14 @@ void main() {
             isNull,
             reason: '${preset.id}/${phone.id}',
           );
-          final surface = tester.widget<DailyCareCardSurface>(
-            find.byType(DailyCareCardSurface).last,
-          );
-          expect(surface.setting.cardRadius, preset.radius);
+          if (preset.template.isNotEmpty) {
+            expect(find.byType(DailyCareReferenceReport), findsOneWidget);
+          } else {
+            final surface = tester.widget<DailyCareCardSurface>(
+              find.byType(DailyCareCardSurface).last,
+            );
+            expect(surface.setting.cardRadius, preset.radius);
+          }
         }
       }
     },

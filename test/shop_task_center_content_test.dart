@@ -65,12 +65,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('小布 · 擦藥'), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('小布'), findsOneWidget);
     expect(find.text('原訂 11/11 09:30'), findsOneWidget);
+    await tester.ensureVisible(find.text('儲存結果'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('儲存結果'));
     await tester.pumpAndSettle();
-    expect(find.text('請確認每項用藥的執行結果'), findsOneWidget);
+    expect(find.textContaining('請確認每項用藥的執行結果'), findsOneWidget);
   });
 
   testWidgets('飼主照護回報僅顯示選定日期已記錄的用藥', (tester) async {
@@ -84,8 +86,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('照護時程與結果'), findsOneWidget);
-    expect(find.text('小布 · 擦藥'), findsOneWidget);
+    expect(find.text('每日照護動態'), findsOneWidget);
+    expect(find.text('小布'), findsOneWidget);
     expect(find.text('成功'), findsOneWidget);
     expect(find.text('實際 2026-11-11 09:01'), findsOneWidget);
     expect(find.text('09:30'), findsNothing);

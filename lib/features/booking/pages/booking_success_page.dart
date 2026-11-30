@@ -1,3 +1,4 @@
+import '../widgets/booking_detail/booking_detail_view_data.dart';
 import '../widgets/booking_success_content.dart';
 import 'package:petnest_saas/core/models/booking_page_appearance.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -26,6 +27,7 @@ class BookingSuccessPage extends StatelessWidget {
     this.petCount,
     this.roomTypeName,
     this.totalPrice,
+    this.bookingSnapshot,
   });
 
   final String shopName;
@@ -38,6 +40,7 @@ class BookingSuccessPage extends StatelessWidget {
   final DateTime? startDate, endDate;
   final int? petCount, totalPrice;
   final String? roomTypeName;
+  final Map<String, dynamic>? bookingSnapshot;
   @override
   Widget build(BuildContext context) {
     final t = BookingSuccessContent.resolveTheme(
@@ -45,6 +48,50 @@ class BookingSuccessPage extends StatelessWidget {
       theme,
       frontendTheme,
     );
+    final snapshot = bookingSnapshot;
+    final id = bookingId;
+    final paymentView = snapshot == null || id == null || id.trim().isEmpty
+        ? null
+        : BookingDetailViewData.fromBooking(data: snapshot, docId: id);
+    Future<void> openOrder({bool showPayment = false}) async {
+      if (id != null && id.trim().isNotEmpty) {
+        Map<String, dynamic>? data = snapshot;
+        try {
+          final current = await FirebaseFirestore.instance
+              .collection('bookings')
+              .doc(id)
+              .get();
+          data = current.data();
+        } catch (_) {
+          // The completion screen already has the submitted booking snapshot.
+        }
+        if (!context.mounted) return;
+        final booking = data;
+        if (booking != null) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => BookingDetailPage(
+                data: booking,
+                docId: id,
+                showPayment: showPayment,
+              ),
+            ),
+            (Route<dynamic> route) => false,
+          );
+          return;
+        }
+      }
+      if (!context.mounted) {
+        return;
+      }
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => MyBookingsPage(returnShopId: shopId)),
+        (route) => false,
+      );
+    }
+
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
@@ -85,40 +132,12 @@ class BookingSuccessPage extends StatelessWidget {
               (route) => false,
             );
           },
-          onViewOrder: () async {
-            if ((bookingId ?? '').trim().isNotEmpty) {
-              final DocumentSnapshot<Map<String, dynamic>> snap =
-                  await FirebaseFirestore.instance
-                      .collection('bookings')
-                      .doc(bookingId)
-                      .get();
-              if (!context.mounted) {
-                return;
-              }
-              final Map<String, dynamic>? data = snap.data();
-              if (data != null) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        BookingDetailPage(data: data, docId: bookingId!),
-                  ),
-                  (Route<dynamic> route) => false,
-                );
-                return;
-              }
-            }
-            if (!context.mounted) {
-              return;
-            }
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(
-                builder: (_) => MyBookingsPage(returnShopId: shopId),
-              ),
-              (route) => false,
-            );
-          },
+          onViewOrder: () => openOrder(),
+          paymentMethodLabel: paymentView?.paymentMethodLabel,
+          paymentShortcutLabel: paymentView?.paymentShortcutLabel,
+          onOpenPayment: paymentView?.paymentShortcutLabel == null
+              ? null
+              : () => openOrder(showPayment: true),
         ),
       ),
     );

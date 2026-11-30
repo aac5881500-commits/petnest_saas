@@ -222,6 +222,34 @@ void main() {
     expect(ShopReportFormat.money(46000), 'NT\$ 46,000');
   });
 
+  test('入退房可各選一項，每項各計一次', () {
+    const arrival = <String, dynamic>{'label': '提早入住', 'price': 400};
+    const departure = <String, dynamic>{'label': '延後退房', 'price': 200};
+    final addons = BookingAddonsHelper.buildAddonsData(
+      selectedTimeAddon: arrival,
+      selectedDepartureAddon: departure,
+      selectedValueServices: [],
+      selectedCustomServices: {},
+      selectedDailyTimedServices: {},
+      addonData: {},
+      selectedPetIds: ['p1', 'p2'],
+      pets: [],
+    );
+    expect(addons.map((item) => item['timeKind']), ['arrival', 'departure']);
+    final parts = BookingSummaryHelper.calculatePriceParts(
+      selectedRoomType: {'price': 800},
+      nights: 3,
+      selectedPetIds: ['p1', 'p2'],
+      selectedTimeAddon: arrival,
+      selectedDepartureAddon: departure,
+      selectedValueServices: [],
+      selectedCustomServices: {},
+      selectedDailyTimedServices: {},
+      addonData: {},
+    );
+    expect(parts['addonTotal'], 600);
+  });
+
   test('buildAddonsData 將 useInventory 0/1 轉成 bool', () {
     final List<Map<String, dynamic>> addons =
         BookingAddonsHelper.buildAddonsData(

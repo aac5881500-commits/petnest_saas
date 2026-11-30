@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/web/shop_share_initial_route.dart';
 import 'package:petnest_saas/features/platform/pages/inspection_owner_bootstrap.dart';
 import 'package:petnest_saas/core/services/shop_sharing_service.dart';
 // 檔案名稱：lib/main.dart
@@ -189,6 +190,7 @@ class _PetNestAppState extends State<PetNestApp> with WidgetsBindingObserver {
       },
       navigatorKey: AppNavigator.key,
       title: 'PetNest SaaS',
+      initialRoute: kIsWeb ? shopShareInitialRoute(Uri.base) : null,
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh', 'TW'),
       supportedLocales: const <Locale>[Locale('zh', 'TW'), Locale('en', 'US')],

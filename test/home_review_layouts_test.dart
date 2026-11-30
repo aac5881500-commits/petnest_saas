@@ -35,7 +35,7 @@ void main() {
   test(
     'six layouts persist, remain independent, and miniature safely falls back',
     () {
-      expect(HomeReviewLayouts.all.length, 6);
+      expect(HomeReviewLayouts.all.length, 7);
       for (final layout in HomeReviewLayouts.all) {
         final setting = HomeReviewSectionSetting.fromMap(
           HomeReviewSectionSetting(

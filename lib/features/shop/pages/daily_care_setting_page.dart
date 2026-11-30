@@ -12,6 +12,8 @@ import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dar
 import '../../../core/models/daily_care_journal_appearance.dart';
 import '../../../core/models/daily_care_appearance_preset.dart';
 import '../widgets/daily_care_appearance_preset_picker.dart';
+import '../widgets/daily_care_field_icon_picker.dart';
+import '../../../core/widgets/daily_care_field_icon.dart';
 import '../../../core/models/daily_care_journal_layout.dart';
 import '../../../core/models/daily_care_offer_quota.dart';
 import '../../../core/models/daily_care_paid_plan.dart';
@@ -112,11 +114,14 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
   String _iconColorKey = 'brown';
   double _cardRadius = 16;
   double _cardPadding = 12;
+  String _journalTemplate = '';
   double _cardGap = 12;
   bool _showCardBorder = true;
   double _photoRadius = 10;
   int _tabIndex = 0;
   int _appearancePane = 0;
+  DailyCareAppearancePreset? _inspectedPreset;
+  bool _mobileAppearancePreview = false;
   String _contentCategory = 'all';
   bool _previewDaycare = false;
   Map<String, dynamic> _previewShopData = {};
@@ -399,6 +404,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
       _iconColorKey = setting.iconColorKey;
       _cardRadius = setting.cardRadius;
       _cardPadding = setting.cardPadding;
+      _journalTemplate = setting.journalTemplate;
       _cardGap = setting.cardGap;
       _showCardBorder = setting.showCardBorder;
       _photoRadius = setting.photoRadius;
@@ -649,6 +655,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
       categoryIcons: _loaded.categoryIcons,
       cardRadius: _cardRadius,
       cardPadding: _cardPadding,
+      journalTemplate: _journalTemplate,
       cardGap: _cardGap,
       showCardBorder: _showCardBorder,
       photoRadius: _photoRadius,
@@ -990,8 +997,8 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
       case DailyCareSettingSection.content:
         return draft.enabledFields.toString() !=
                 _loaded.enabledFields.toString() ||
-            draft.customFields.map((e) => e.id).join() !=
-                _loaded.customFields.map((e) => e.id).join();
+            draft.customFields.map((e) => e.toMap()).toList().toString() !=
+                _loaded.customFields.map((e) => e.toMap()).toList().toString();
       case DailyCareSettingSection.appearance:
         return DailyCareAppearancePreset.appearanceSignature(draft) !=
             DailyCareAppearancePreset.appearanceSignature(_loaded);
@@ -1083,6 +1090,21 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
     return action == 'discard';
   }
 
+  Future<void> _pickCustomFieldIcon(DailyCareCustomField field) async {
+    final selected = await showDialog<DailyCareCustomField>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          DailyCareFieldIconPicker(shopId: widget.shopId, field: field),
+    );
+    if (selected == null || !mounted) return;
+    setState(
+      () => _customFields = _customFields
+          .map((item) => item.id == field.id ? selected : item)
+          .toList(),
+    );
+  }
+
   Future<void> _showAddCustomFieldDialog(String category) async {
     if (category == 'food' || category == 'toilet') {
       return;
@@ -1106,6 +1128,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
                     decoration: const InputDecoration(
                       labelText: '項目名稱',
                       hintText: '例如：吃藥、梳毛、精神狀況',
+                      helperText: '新增後可點項目旁的圖示設定，或上傳自己的小圖。',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1313,6 +1336,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
     _iconColorKey = value.iconColorKey;
     _cardRadius = value.cardRadius;
     _cardPadding = value.cardPadding;
+    _journalTemplate = value.journalTemplate;
     _cardGap = value.cardGap;
     _showCardBorder = value.showCardBorder;
     _photoRadius = value.photoRadius;
@@ -1344,6 +1368,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
       _appearanceBeforeTemplate = before;
       _setAppearanceDraft(preset.apply(before));
       _lastAppearancePreset = preset;
+      _inspectedPreset = null;
     });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
@@ -1351,66 +1376,17 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
   Future<void> _previewAppearanceTemplate(
     DailyCareAppearancePreset preset,
   ) async {
-    final candidate = preset.apply(_previewSetting());
-    final shop = _previewShopData;
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text('${preset.name}預覽'),
-            leading: CloseButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-            ),
-          ),
-          body: DailyCareFullJournalPreview(
-            setting: candidate,
-            isDaycare: _previewDaycare,
-            sessionLabels: const [],
-            sessionIndex: 0,
-            showPhotos: _previewPhotos,
-            usePhoneFrame: true,
-            phoneSize: _previewPhoneSize,
-            shopName: (shop['name'] ?? shop['shopName'] ?? '').toString(),
-            shopLogoUrl: (shop['logoUrl'] ?? '').toString(),
-            singleDayMode: _previewSingleDay,
-            singleSessionMode: _previewSingleSession,
-          ),
-          bottomNavigationBar: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  const Text(
-                    '此為示範紀錄；規則、收費、照護項目與照片開關保留。',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    icon: const Icon(Icons.check),
-                    label: const Text('套用到外觀草稿'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (accepted == true && mounted && !_saving) {
-      _applyAppearanceTemplate(preset);
-    }
+    setState(() {
+      _inspectedPreset = preset;
+      _mobileAppearancePreview = true;
+    });
   }
 
   Widget _appearanceOverview() {
     final match = matchingDailyCareAppearance(_previewSetting());
     return _SettingCard(
       title: '快速模板',
-      subtitle: '模板只改配色與卡片排版，仍可保留並微調每一張卡片。',
+      subtitle: '點選同頁預覽，套用只改底板與排版。此處為示範資料；正式回報顯示實際填寫內容與照片。',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1425,6 +1401,10 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
           const SizedBox(height: 12),
           DailyCareAppearancePresetPicker(
             setting: _previewSetting(),
+            selectedId:
+                _inspectedPreset?.id ??
+                matchingDailyCareAppearance(_previewSetting())?.id ??
+                '',
             enabled: !_saving,
             onPreview: _previewAppearanceTemplate,
             onApply: _applyAppearanceTemplate,
@@ -1829,65 +1809,96 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
   }
 
   Widget _buildAppearanceTab(bool wide) {
-    final children = <Widget>[
-      _sectionIntro(2),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final entry in const {
-            0: '快速模板',
-            1: '整體外觀',
-            2: '頁首與照片',
-            3: '各張卡片',
-          }.entries)
-            ChoiceChip(
-              key: ValueKey('daily-care-appearance-tab-${entry.key}'),
-              label: Text(entry.value),
-              selected: _appearancePane == entry.key,
-              onSelected: (_) {
-                if (_appearanceScroll.hasClients) _appearanceScroll.jumpTo(0);
-                setState(() => _appearancePane = entry.key);
-              },
-            ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      if (_appearancePane == 0) _appearanceOverview(),
-      if (_appearancePane == 1) ...[
-        _buildAppearanceCard(pageOnly: true),
-        const SizedBox(height: 12),
-        _appearanceGeometryCard(),
-      ],
-      if (_appearancePane == 2) ...[
-        ShopTourAnchor(
-          ids: const ['DailyCareSettingPage.4'],
-          child: _logoAndTypeCard(),
+    final settings = ListView(
+      key: const Key('daily-care-appearance-list'),
+      controller: _appearanceScroll,
+      padding: EdgeInsets.all(wide ? 24 : 12),
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final entry in const {
+              0: '快速模板',
+              1: '背景與留白',
+              2: '標題與照片',
+              3: '分類版面',
+            }.entries)
+              ChoiceChip(
+                key: ValueKey('daily-care-appearance-tab-${entry.key}'),
+                label: Text(entry.value),
+                selected: _appearancePane == entry.key,
+                onSelected: (_) {
+                  if (_appearanceScroll.hasClients) _appearanceScroll.jumpTo(0);
+                  setState(() => _appearancePane = entry.key);
+                },
+              ),
+          ],
         ),
-        const SizedBox(height: 12),
-        _headerDisplayCard(),
-        const SizedBox(height: 12),
-        _headerAppearanceCard(_previewSetting()),
-      ],
-      if (_appearancePane == 3) _buildAppearanceCard(),
-      if (!wide) ...[
         const SizedBox(height: 16),
-        FilledButton.tonalIcon(
-          onPressed: _openMobilePreview,
-          icon: const Icon(Icons.smartphone),
-          label: const Text('預覽照護日誌'),
+        if (_appearancePane == 0) _appearanceOverview(),
+        if (_appearancePane == 1) ...[
+          _buildAppearanceCard(pageOnly: true),
+          const SizedBox(height: 12),
+          _appearanceGeometryCard(),
+        ],
+        if (_appearancePane == 2) ...[
+          ShopTourAnchor(
+            ids: const ['DailyCareSettingPage.4'],
+            child: _logoAndTypeCard(),
+          ),
+          const SizedBox(height: 12),
+          _headerDisplayCard(),
+          const SizedBox(height: 12),
+          _headerAppearanceCard(_previewSetting()),
+        ],
+        if (_appearancePane == 3) _buildAppearanceCard(),
+      ],
+    );
+    if (wide) {
+      return Row(
+        children: [
+          SizedBox(
+            width: MediaQuery.sizeOf(context).width >= 1400 ? 490 : 400,
+            child: _desktopPreviewPane(),
+          ),
+          const VerticalDivider(width: 1),
+          Expanded(child: settings),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('care-mobile-templates'),
+                  label: const Text('模板與設定'),
+                  selected: !_mobileAppearancePreview,
+                  onSelected: (_) =>
+                      setState(() => _mobileAppearancePreview = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  key: const Key('care-mobile-canvas'),
+                  label: const Text('即時預覽'),
+                  selected: _mobileAppearancePreview,
+                  onSelected: (_) =>
+                      setState(() => _mobileAppearancePreview = true),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _mobileAppearancePreview ? _desktopPreviewPane() : settings,
         ),
       ],
-    ];
-    return _splitEditor(
-      wide: wide,
-      settings: ListView(
-        controller: _appearanceScroll,
-        key: const Key('daily-care-appearance-list'),
-        padding: const EdgeInsets.all(16),
-        children: children,
-      ),
     );
   }
 
@@ -1928,6 +1939,79 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
     required String shopLogo,
   }) {
     final DailyCareSettingModel preview = _previewSetting();
+    if (_tabIndex == 2) {
+      final candidate = _inspectedPreset?.apply(preview) ?? preview;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '回報編排畫布',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _inspectedPreset == null
+                      ? '示意資料・套用後記得儲存'
+                      : '預覽 ${_inspectedPreset!.name}・尚未套用',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    FilterChip(
+                      label: Text(_previewPhotos ? '有照片' : '無照片'),
+                      selected: _previewPhotos,
+                      onSelected: (v) => setState(() => _previewPhotos = v),
+                    ),
+                    if (_shopDaycareOn)
+                      FilterChip(
+                        label: const Text('安親示意'),
+                        selected: _previewDaycare,
+                        onSelected: (v) => setState(() => _previewDaycare = v),
+                      ),
+                    if (_inspectedPreset != null)
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _inspectedPreset = null),
+                        child: const Text('取消預覽'),
+                      ),
+                    if (_inspectedPreset != null)
+                      FilledButton.tonal(
+                        onPressed: () =>
+                            _applyAppearanceTemplate(_inspectedPreset!),
+                        child: const Text('套用此模板'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: DailyCareFullJournalPreview(
+                  key: const ValueKey('care-inline-canvas'),
+                  setting: candidate,
+                  isDaycare: _previewDaycare,
+                  sessionLabels: const [],
+                  sessionIndex: 0,
+                  showPhotos: _previewPhotos,
+                  canvasOnly: true,
+                  shopName: shopName,
+                  shopLogoUrl: shopLogo,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: <Widget>[
         Padding(
@@ -2060,6 +2144,7 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
             onPressed: () {
               setState(() {
                 _logoVisible = true;
+                _journalTemplate = '';
                 _cardRadius = 16;
                 _cardPadding = 12;
                 _cardGap = 12;
@@ -3645,14 +3730,20 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
                 ? ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    leading: Icon(option.icon, size: 20),
+                    leading: DailyCareFieldIcon(
+                      fieldKey: option.key,
+                      setting: _draftSetting(),
+                    ),
                     title: Text(option.label),
                     subtitle: _formatHint(option.inputType),
                   )
                 : CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    secondary: Icon(option.icon, size: 20),
+                    secondary: DailyCareFieldIcon(
+                      fieldKey: option.key,
+                      setting: _draftSetting(),
+                    ),
                     title: Text(option.label),
                     subtitle: _formatHint(option.inputType),
                     value: _enabledFields.contains(option.key),
@@ -3671,9 +3762,31 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
             for (final DailyCareCustomField field in customFields)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.extension_outlined, size: 20),
+                leading: IconButton(
+                  key: ValueKey('custom-field-icon-${field.id}'),
+                  tooltip: '設定圖示',
+                  onPressed: () => _pickCustomFieldIcon(field),
+                  icon: DailyCareFieldIcon(
+                    fieldKey: field.id,
+                    setting: _draftSetting(),
+                    size: 26,
+                  ),
+                ),
                 title: Text(field.label),
-                subtitle: _formatHint(field.inputType),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _formatHint(field.inputType),
+                    TextButton(
+                      onPressed: () => _pickCustomFieldIcon(field),
+                      child: Text(
+                        field.iconKey.isEmpty && field.iconUrl.isEmpty
+                            ? '設定圖示'
+                            : '更換圖示',
+                      ),
+                    ),
+                  ],
+                ),
                 trailing: IconButton(
                   tooltip: '刪除自訂項目',
                   icon: const Icon(Icons.delete_outline, color: Colors.red),

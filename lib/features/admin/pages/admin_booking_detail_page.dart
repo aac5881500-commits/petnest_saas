@@ -1,3 +1,7 @@
+import 'package:petnest_saas/core/widgets/booking_payment_proof_button.dart';
+import 'package:petnest_saas/core/models/stay_booking_preparation.dart';
+import '../widgets/stay_booking_preparation_dialogs.dart';
+import '../widgets/admin_initial_payment_confirm_dialog.dart';
 import '../widgets/admin_booking_communication_summary.dart';
 import '../widgets/admin_booking_schedule.dart';
 import 'package:petnest_saas/core/models/pet_snapshot.dart';
@@ -187,6 +191,10 @@ class AdminBookingDetailPage extends StatelessWidget {
                         (showStayOps || stayNext.done);
                     Widget staySection(AdminBookingActionChrome chrome) {
                       return AdminBookingActionSection(
+                        key: chrome == AdminBookingActionChrome.finance
+                            ? AdminBookingOrderWorkspaceState
+                                  .cancellationFinanceSlot
+                            : null,
                         data: data,
                         status: stayStatus,
                         depositAmount: stayDeposit,
@@ -209,6 +217,9 @@ class AdminBookingDetailPage extends StatelessWidget {
                         },
                         onConfirmBooking: () async {
                           await _updateStatus('confirmed');
+                          if (context.mounted) {
+                            await _remindToAssignRoom(context, '訂單已確認');
+                          }
                         },
                         onConfirmDeposit: () async {
                           await _confirmDepositAndBooking(context, data);
@@ -230,6 +241,28 @@ class AdminBookingDetailPage extends StatelessWidget {
                             return;
                           }
                           try {
+                            final current =
+                                (await FirebaseFirestore.instance
+                                        .collection('bookings')
+                                        .doc(bookingId)
+                                        .get())
+                                    .data() ??
+                                data;
+                            if (!context.mounted) return;
+                            if (StayBookingPreparation.needsMedicationReview(
+                              current,
+                            )) {
+                              await remindStayMedicationReview(
+                                context: context,
+                                booking: current,
+                                onReview: () => openMedicationArrangement(
+                                  context,
+                                  bookingId: bookingId,
+                                  booking: current,
+                                ),
+                              );
+                              return;
+                            }
                             await BookingService.instance.checkInBooking(
                               bookingId: bookingId,
                             );
@@ -271,6 +304,23 @@ class AdminBookingDetailPage extends StatelessWidget {
                       );
                     }
 
+                    final Future<void> Function()? onConfirmInitialPayment =
+                        canEdit &&
+                            !BookingSettlementMath.isSettlementLocked(data) &&
+                            BookingPaymentStatus.needsInitialPaymentConfirm(
+                              data,
+                            )
+                        ? () => _confirmDepositAndBooking(context, data)
+                        : null;
+
+                    final hasMedicationShortcut =
+                        StayBookingPreparation.needsMedicationReview(data) ||
+                        (data['medication'] is Map &&
+                            (data['medication'] as Map)['state'] ==
+                                'confirmed');
+                    final hasPaymentProof =
+                        BookingPaymentProof.hasPendingReview(data);
+
                     return AdminBookingDetailScaffold(
                       title: '訂單詳細',
                       bookingCode: bookingCode.isEmpty
@@ -294,10 +344,57 @@ class AdminBookingDetailPage extends StatelessWidget {
                             ),
                           ),
                       ],
-                      overview: AdminBookingHeaderCard(
-                        dense: true,
-                        data: data,
-                        bookingId: bookingId,
+                      overview: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AdminBookingHeaderCard(
+                            dense: true,
+                            data: data,
+                            bookingId: bookingId,
+                          ),
+                          if (hasMedicationShortcut ||
+                              hasPaymentProof ||
+                              (showStayOps && stayFlags.cancel))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (hasMedicationShortcut)
+                                    _medicationShortcut(context, data),
+                                  if (hasPaymentProof)
+                                    BookingPaymentProofButton(
+                                      data: data,
+                                      summary: true,
+                                      onConfirmDeposit: onConfirmInitialPayment,
+                                    ),
+                                  if (showStayOps && stayFlags.cancel)
+                                    Builder(
+                                      builder: (shortcutContext) =>
+                                          OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: Theme.of(
+                                                shortcutContext,
+                                              ).colorScheme.error,
+                                            ),
+                                            onPressed: () => shortcutContext
+                                                .findAncestorStateOfType<
+                                                  AdminBookingOrderWorkspaceState
+                                                >()
+                                                ?.showCancellation(
+                                                  checkedIn:
+                                                      stayStatus ==
+                                                      'checked_in',
+                                                ),
+                                            child: const Text('取消訂單'),
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                       actions: showStayOps
                           ? AdminBookingDetailCard(
@@ -467,6 +564,10 @@ class AdminBookingDetailPage extends StatelessWidget {
                       communication: <Widget>[_buildMemberAdminNote(data)],
                       right: <Widget>[
                         if (stayNext.visible) stayNextView(bar: false),
+                        if (showStayOps &&
+                            stayStatus == 'checked_in' &&
+                            stayFlags.cancel)
+                          staySection(AdminBookingActionChrome.finance),
                         AdminBookingSettlementPanel(
                           shopId: shopId,
                           bookingId: bookingId,
@@ -484,16 +585,7 @@ class AdminBookingDetailPage extends StatelessWidget {
                         AdminBookingDetailPaymentAside(
                           data: data,
                           bookingId: bookingId,
-                          onConfirmDeposit:
-                              canEdit &&
-                                  !BookingSettlementMath.isSettlementLocked(
-                                    data,
-                                  ) &&
-                                  BookingPaymentStatus.needsInitialPaymentConfirm(
-                                    data,
-                                  )
-                              ? () => _confirmDepositAndBooking(context, data)
-                              : null,
+                          onConfirmDeposit: onConfirmInitialPayment,
                         ),
                       ],
                       handoverHasContent: handoverHasContent,
@@ -802,6 +894,130 @@ class AdminBookingDetailPage extends StatelessWidget {
     });
   }
 
+  Widget _medicationShortcut(
+    BuildContext context,
+    Map<String, dynamic> booking,
+  ) {
+    final medication = booking['medication'];
+    final state = medication is Map ? medication['state'] : null;
+    final canReview =
+        canEdit &&
+        StayBookingPreparation.needsMedicationReview(booking) &&
+        state != 'pending_customer' &&
+        booking['status'] == 'confirmed' &&
+        !BookingSettlementMath.isSettlementLocked(booking);
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.medication_outlined),
+      label: Text(
+        canReview
+            ? '核對用藥'
+            : state == 'pending_customer'
+            ? '待飼主確認 · 查看用藥'
+            : '查看用藥安排',
+      ),
+      onPressed: () async {
+        if (canReview) {
+          await openMedicationArrangement(
+            context,
+            bookingId: bookingId,
+            booking: booking,
+          );
+          return;
+        }
+        final stream = FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(bookingId)
+            .snapshots();
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 24,
+            ),
+            child: SizedBox(
+              width: 560,
+              height: 640,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '用藥安排',
+                            style: Theme.of(dialogContext).textTheme.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '關閉',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(12),
+                      child:
+                          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                            stream: stream,
+                            builder: (context, snapshot) =>
+                                BookingMedicationPanel(
+                                  bookingId: bookingId,
+                                  booking: snapshot.data?.data() ?? booking,
+                                  staff: true,
+                                  canManage: false,
+                                ),
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _remindToAssignRoom(
+    BuildContext context,
+    String successMessage,
+  ) async {
+    Map<String, dynamic>? current;
+    try {
+      current =
+          (await FirebaseFirestore.instance
+                  .collection('bookings')
+                  .doc(bookingId)
+                  .get())
+              .data();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$successMessage，請至訂單操作確認房間安排。')),
+        );
+      }
+      return;
+    }
+    if (!context.mounted || current == null) return;
+    await remindStayRoomAssignment(
+      context: context,
+      booking: current,
+      successMessage: successMessage,
+      onAssignRoom: () => showAdminAssignRoomDialog(
+        context: context,
+        bookingId: bookingId,
+        data: current!,
+      ),
+    );
+  }
+
   /// UI 小工具
   Future<void> _applyConfirmDeposit() {
     return AdminManualDepositConfirm.confirmStayBooking(bookingId: bookingId);
@@ -820,19 +1036,9 @@ class AdminBookingDetailPage extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Text(choice.confirmButtonLabel),
-          content: Text(choice.confirmLines(methodLabel).join('\n')),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(choice.confirmButtonLabel),
-            ),
-          ],
+        return AdminInitialPaymentConfirmDialog(
+          choice: choice,
+          methodLabel: methodLabel,
         );
       },
     );
@@ -854,8 +1060,10 @@ class AdminBookingDetailPage extends StatelessWidget {
         );
       },
     );
+    var paymentConfirmed = false;
     try {
       await _applyConfirmDeposit();
+      paymentConfirmed = true;
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -875,6 +1083,9 @@ class AdminBookingDetailPage extends StatelessWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(ChatErrorProbe.describe(error))));
       }
+    }
+    if (paymentConfirmed && context.mounted) {
+      await _remindToAssignRoom(context, choice.isFull ? '全額已確認入帳' : '訂金已確認入帳');
     }
   }
 }

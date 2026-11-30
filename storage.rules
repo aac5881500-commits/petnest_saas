@@ -189,7 +189,7 @@ service firebase.storage {
         && dailyCareBooking(bookingId).status != 'checked_out'
         && dailyCareBooking(bookingId).status != 'completed'
         && dailyCareBooking(bookingId).status != 'cancelled'
-        && dailyCareBooking(bookingId).settlementConfirmed != true
+        && dailyCareBooking(bookingId).get('settlementConfirmed', false) != true
         && !('settledAt' in dailyCareBooking(bookingId)
           && dailyCareBooking(bookingId).settledAt != null);
     }
@@ -586,12 +586,12 @@ service firebase.storage {
     match /daily_care_photos/{shopId}/{bookingId}/{roomId}/{dateKey}/{sessionIndex}/{photoId}/preview.jpg {
       allow read: if canReadDailyCarePreview(shopId, bookingId, photoId);
 
-      allow create, update: if canWriteDailyCare(shopId)
+      allow create, update: if roomId != 'task' && canWriteDailyCare(shopId)
         && dailyCareWritable(shopId, bookingId)
         && isImage()
         && isUnder5MB();
 
-      allow delete: if canWriteDailyCare(shopId)
+      allow delete: if roomId != 'task' && canWriteDailyCare(shopId)
         && dailyCareWritable(shopId, bookingId);
     }
 
@@ -615,12 +615,12 @@ service firebase.storage {
           )
         );
 
-      allow create, update: if canWriteDailyCare(shopId)
+      allow create, update: if roomId != 'task' && canWriteDailyCare(shopId)
         && dailyCareWritable(shopId, bookingId)
         && isImage()
         && isUnder5MB();
 
-      allow delete: if canWriteDailyCare(shopId)
+      allow delete: if roomId != 'task' && canWriteDailyCare(shopId)
         && dailyCareWritable(shopId, bookingId);
     }
 

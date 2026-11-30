@@ -162,6 +162,7 @@ class ModernHomeRoomSection extends StatelessWidget {
         Expanded(
           child: EditorialSectionHeading(
             title: _title,
+            fontFamily: setting.appliedFontFamily,
             theme: theme,
             accent: setting.headingAccent,
             accentColor: theme.headingAccentColor('rooms'),

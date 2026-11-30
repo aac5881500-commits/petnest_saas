@@ -171,6 +171,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('其他整頁版型'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('日光簡約版'));
     await tester.tap(find.text('日光簡約版'));
     await tester.ensureVisible(
@@ -179,7 +181,7 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('about-apply-daylight-template')),
     );
-    expect(applies, [false, false]);
+    expect(applies, [false, true]);
   });
   testWidgets('店主只按範本按鈕便能重現，取消不改草稿，儲存經原流程', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1500, 1100));
@@ -199,7 +201,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('排版外觀'));
+    await tester.tap(find.text('版型範本'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const ValueKey('about-apply-daylight-template')),
@@ -212,29 +214,36 @@ void main() {
     var actual = tester
         .widgetList<AboutIntroView>(find.byType(AboutIntroView))
         .first;
-    expect(actual.setting.layout, 'daylight');
-    expect(actual.setting.items('principles'), isEmpty);
-    await tester.tap(find.byKey(const ValueKey('about-fill-daylight-example')));
-    await tester.pumpAndSettle();
+    expect(actual.setting.layout, 'classic');
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<AboutIntroView>(find.byType(AboutIntroView))
+          .first
+          .setting
+          .items('principles'),
+      isEmpty,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('about-apply-daylight-template')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('套用到草稿'));
+    await tester.pumpAndSettle();
     actual = tester
         .widgetList<AboutIntroView>(find.byType(AboutIntroView))
         .first;
-    expect(actual.setting.items('principles'), isEmpty);
-    await tester.tap(find.byKey(const ValueKey('about-fill-daylight-example')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('填入草稿'));
-    await tester.pumpAndSettle();
-    actual = tester
-        .widgetList<AboutIntroView>(find.byType(AboutIntroView))
-        .first;
+    expect(actual.setting.layout, 'daylight');
     expect(actual.setting.items('principles'), hasLength(3));
     expect(actual.setting.cover.source, 'builtin');
     expect(
       tester
           .widget<TextField>(
-            find.byKey(const ValueKey('about-cover-subtitle-field')),
+            find.byKey(
+              const ValueKey('about-cover-subtitle-field'),
+              skipOffstage: false,
+            ),
           )
           .controller!
           .text,
@@ -242,7 +251,7 @@ void main() {
     );
     expect(actual.shop['aboutTitle'], AboutPageTemplate.title);
     expect(writes, isEmpty);
-    await tester.tap(find.widgetWithText(TextButton, '儲存'));
+    await tester.tap(find.widgetWithText(FilledButton, '儲存'));
     await tester.pumpAndSettle();
     expect(writes.single['homeAppearance.aboutPage.cover.source'], 'builtin');
     expect(

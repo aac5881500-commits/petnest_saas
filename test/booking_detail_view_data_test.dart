@@ -28,6 +28,29 @@ void main() {
   });
 
   group('BookingDetailViewData', () {
+    test('付款捷徑依付款方式與待付狀態顯示', () {
+      final data = <String, dynamic>{
+        'userId': 'u',
+        'status': 'pending',
+        'payAmountType': 'full',
+        'totalPrice': 4650,
+        'depositAmount': 500,
+        'paymentMethod': 'transfer',
+      };
+      String? shortcut() => BookingDetailViewData.fromBooking(
+        data: data,
+        docId: 'b',
+      ).paymentShortcutLabel;
+      expect(shortcut(), '查看轉帳帳號');
+      data['paymentMethod'] = 'credit_card';
+      expect(shortcut(), '繼續付款');
+      data['paidAmount'] = 4650;
+      expect(shortcut(), isNull);
+      data['paidAmount'] = 0;
+      data['paymentMethod'] = 'cash';
+      expect(shortcut(), isNull);
+    });
+
     test('客戶端永不顯示手動訂單表單', () {
       final BookingDetailViewData view = BookingDetailViewData.fromBooking(
         data: <String, dynamic>{
@@ -303,10 +326,7 @@ void main() {
         },
         docId: 'id',
       );
-      expect(
-        pending.canViewDailyCare(daycareCareEnabled: true),
-        isFalse,
-      );
+      expect(pending.canViewDailyCare(daycareCareEnabled: true), isFalse);
       final BookingDetailViewData inStay = BookingDetailViewData.fromBooking(
         data: <String, dynamic>{
           'status': 'checked_in',
@@ -314,10 +334,7 @@ void main() {
         },
         docId: 'id',
       );
-      expect(
-        inStay.canViewDailyCare(daycareCareEnabled: true),
-        isTrue,
-      );
+      expect(inStay.canViewDailyCare(daycareCareEnabled: true), isTrue);
       final BookingDetailViewData unpaid = BookingDetailViewData.fromBooking(
         data: <String, dynamic>{
           'status': 'checked_in',
@@ -326,19 +343,13 @@ void main() {
         },
         docId: 'id',
       );
-      expect(
-        unpaid.canViewDailyCare(daycareCareEnabled: true),
-        isFalse,
-      );
+      expect(unpaid.canViewDailyCare(daycareCareEnabled: true), isFalse);
       final BookingDetailViewData stayPending =
           BookingDetailViewData.fromBooking(
             data: <String, dynamic>{'status': 'confirmed'},
             docId: 'id',
           );
-      expect(
-        stayPending.canViewDailyCare(),
-        isFalse,
-      );
+      expect(stayPending.canViewDailyCare(), isFalse);
     });
 
     test('照護下載期限仍以 checkOutAt 計算', () {
@@ -362,15 +373,14 @@ void main() {
         view.canViewDailyCare(now: checkOut.add(const Duration(hours: 25))),
         isFalse,
       );
-      final BookingDetailViewData oldHours =
-          BookingDetailViewData.fromBooking(
-            data: <String, dynamic>{
-              'status': 'completed',
-              'checkOutAt': checkOut,
-              'downloadHoursAfterCheckout': 72,
-            },
-            docId: 'id',
-          );
+      final BookingDetailViewData oldHours = BookingDetailViewData.fromBooking(
+        data: <String, dynamic>{
+          'status': 'completed',
+          'checkOutAt': checkOut,
+          'downloadHoursAfterCheckout': 72,
+        },
+        docId: 'id',
+      );
       expect(
         oldHours.dailyCareDownloadDeadline(),
         checkOut.add(const Duration(hours: 24)),

@@ -22,9 +22,14 @@ class BookingSuccessContent extends StatelessWidget {
     this.petCount,
     this.roomTypeName,
     this.totalPrice,
+    this.paymentMethodLabel,
+    this.paymentShortcutLabel,
+    this.onOpenPayment,
   });
   final String shopName;
   final VoidCallback onViewOrder, onReturnToShop;
+  final VoidCallback? onOpenPayment;
+  final String? paymentMethodLabel, paymentShortcutLabel;
   final BookingPageAppearance? appearance;
   final HomeThemeModel? theme, frontendTheme;
   final String? message, bookingId, roomTypeName;
@@ -98,6 +103,7 @@ class BookingSuccessContent extends StatelessWidget {
       if (roomTypeName?.trim().isNotEmpty == true) info('入住房型', roomTypeName!),
       if ((petCount ?? 0) > 0) info('入住貓咪', '$petCount 隻'),
       if (totalPrice != null) info('訂單金額', ShopReportFormat.money(totalPrice!)),
+      if (paymentMethodLabel case final label?) info('付款方式', label),
     ];
     final icon = cream
         ? SizedBox(
@@ -279,6 +285,19 @@ class BookingSuccessContent extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (paymentShortcutLabel != null && onOpenPayment != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const ValueKey('success-open-payment'),
+                    onPressed: onOpenPayment,
+                    icon: const Icon(Icons.payment_outlined),
+                    label: Text(paymentShortcutLabel!),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: t.primaryColor,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   key: const ValueKey('success-return-shop'),

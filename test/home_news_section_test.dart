@@ -649,7 +649,11 @@ Future<void> _openDetails(
 ) async {
   await tester.pumpWidget(_PanelHost(initial: setting));
   await tester.pump();
-  await tester.ensureVisible(find.text('目前版型設定'));
+  await tester.scrollUntilVisible(
+    find.text('目前版型設定'),
+    400,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.pump();
   await tester.drag(
     find.byKey(const PageStorageKey<String>('news-section-settings')),

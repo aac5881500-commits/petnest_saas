@@ -7,6 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/widgets/daily_care_photo_gallery.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:petnest_saas/core/models/daily_care_photo_download_model.dart';
 import 'package:petnest_saas/core/models/daily_care_report_mode.dart';
@@ -211,11 +212,7 @@ class _CustomerDailyCareDownloadPageState
                     ],
                     const SizedBox(height: 8),
 
-                    Text(
-                      isExpired
-                          ? '照片保存期限已結束'
-                          : '服務實際結束後 24 小時內可下載',
-                    ),
+                    Text(isExpired ? '照片保存期限已結束' : '服務實際結束後 24 小時內可下載'),
 
                     const SizedBox(height: 8),
 
@@ -344,19 +341,28 @@ class _CustomerDailyCareDownloadPageState
 
                         final int photoCount = photos.length;
 
-                        return _DownloadItemCard(
-                          icon: Icons.photo_library_outlined,
-                          title: '照護照片',
-                          description: photoCount > 0
-                              ? '共有 $photoCount 張高清照護照片可下載。'
-                              : '目前沒有可下載的高清照護照片。',
-                          enabled: !isExpired && photoCount > 0,
-                          onPressed: () async {
-                            await _downloadPhotos(
-                              context: context,
-                              photos: photos,
-                            );
-                          },
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _DownloadItemCard(
+                              icon: Icons.photo_library_outlined,
+                              title: '照護照片（未加框）',
+                              description: photoCount > 0
+                                  ? '共有 $photoCount 張高清照片。不含回報相框、裁切與文字；沿用壓縮後下載版。'
+                                  : '目前沒有可下載的高清照護照片。',
+                              enabled: !isExpired && photoCount > 0,
+                              onPressed: () async => _downloadPhotos(
+                                context: context,
+                                photos: photos,
+                              ),
+                            ),
+                            if (!isExpired && photoCount > 0)
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.open_in_full),
+                                label: const Text('先看未加框照片'),
+                                onPressed: () => _chooseUnframedPhoto(photos),
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -367,6 +373,40 @@ class _CustomerDailyCareDownloadPageState
           },
         );
       },
+    );
+  }
+
+  Future<void> _chooseUnframedPhoto(
+    List<DailyCarePhotoDownloadModel> photos,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(
+              title: Text('查看未加框下載照片'),
+              subtitle: Text('點選後讀取該張高清照片，可放大查看。'),
+            ),
+            for (var i = 0; i < photos.length; i++)
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: Text('照片 ${i + 1}'),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => DailyCareUnframedDownloadPreview(
+                    loadBytes: () => DailyCarePhotoDownloadService.instance
+                        .downloadPhotoBytes(
+                          downloadStoragePath: photos[i].downloadStoragePath,
+                        ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

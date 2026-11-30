@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+// ignore: depend_on_referenced_packages
+import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petnest_saas/features/auth/pages/login_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setupFirebaseCoreMocks();
+  setUpAll(() async => Firebase.initializeApp());
 
   testWidgets('登入頁保留記住帳號，並可打開重設密碼卡片', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

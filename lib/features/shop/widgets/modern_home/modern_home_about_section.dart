@@ -130,6 +130,7 @@ class ModernHomeAboutSection extends StatelessWidget {
       return HomeDiaryAbout(
         theme: theme,
         photo: _photoUrl(imageUrl),
+        title: _brandTitle,
         body: _summary,
         button: setting.entryButton,
         onOpen: _open,

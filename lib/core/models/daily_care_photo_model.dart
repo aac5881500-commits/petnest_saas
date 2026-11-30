@@ -5,6 +5,7 @@
 // 高清下載資料另外存放於 daily_care_photo_downloads。
 // 不保存手機原始超大照片。
 
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'daily_care_date_helper.dart';
@@ -22,6 +23,7 @@ class DailyCarePhotoModel {
     required this.previewUrl,
     required this.previewStoragePath,
     required this.createdAt,
+    this.localBytes,
     this.dailyCareRecordId = '',
     this.dateKey = '',
     this.previewBytes,
@@ -33,6 +35,9 @@ class DailyCarePhotoModel {
 
   /// 照片文件 ID
   final String id;
+
+  /// Local draft only. Never serialized or sent to Firestore.
+  final Uint8List? localBytes;
 
   /// 店家 ID
   final String shopId;

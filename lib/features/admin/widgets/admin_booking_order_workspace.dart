@@ -1,3 +1,4 @@
+import 'booking_report_reminder.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:petnest_saas/core/constants/inventory_constants.dart';
 import 'package:petnest_saas/core/models/daily_care_entitlement.dart';
@@ -81,7 +82,16 @@ class AdminBookingOrderWorkspaceState
   void select(int index) => _experienceKey.currentState?.select(index);
   void showDocuments() => select(3);
 
+  static const cancellationFinanceSlot = ValueKey('stay-cancellation-finance');
   final _orderActionsKey = GlobalKey();
+  final _financeCancellationKey = GlobalKey();
+
+  void showCancellation({required bool checkedIn}) {
+    _experienceKey.currentState?.select(
+      checkedIn ? 2 : 0,
+      scrollTarget: checkedIn ? _financeCancellationKey : _orderActionsKey,
+    );
+  }
 
   void _showOrderConfirmation() {
     select(0);
@@ -198,17 +208,27 @@ class AdminBookingOrderWorkspaceState
                     children: _spaced([
                       ...widget.banners,
                       widget.overview,
-                      if (widget.content.communicationSummary != null)
-                        widget.content.communicationSummary!,
-                      if (schedule.arrived &&
-                          !schedule.ended &&
-                          timeline.isNotEmpty)
-                        scheduleView(
-                          AdminBookingScheduleView.next,
-                          const BookingCareDisplay(),
+                      BookingCareReminderColumns(
+                        timed:
+                            schedule.arrived &&
+                                !schedule.ended &&
+                                timeline.isNotEmpty
+                            ? scheduleView(
+                                AdminBookingScheduleView.next,
+                                const BookingCareDisplay(),
+                              )
+                            : null,
+                        report: BookingReportReminder(
+                          key: ValueKey('booking-report-${schedule.bookingId}'),
+                          shopId: schedule.shopId,
+                          bookingId: schedule.bookingId,
+                          booking: schedule.booking,
+                          canOperate: schedule.canEdit,
                         ),
+                      ),
                     ]),
                   ),
+            worksheetDetails: widget.content.communicationSummary,
             sectionBuilder: (index, experience, display) {
               if (index == 0) {
                 return _overviewLayout(
@@ -288,7 +308,11 @@ class AdminBookingOrderWorkspaceState
                 ],
                 2: [
                   if (widget.nextAction != null) widget.nextAction!,
-                  ...widget.finance,
+                  for (final panel in widget.finance)
+                    if (panel.key == cancellationFinanceSlot)
+                      KeyedSubtree(key: _financeCancellationKey, child: panel)
+                    else
+                      panel,
                   if (hasMedicationFees)
                     AdminBookingMedicationFees(
                       booking: schedule.booking,

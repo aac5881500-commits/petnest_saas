@@ -12,7 +12,7 @@ import 'package:petnest_saas/features/admin/widgets/admin_booking_detail_layout.
 // Temporary testing switch. Restore false together with the server policy switch.
 const temporarilyAllowCheckedInCancellation = true;
 
-enum AdminBookingActionChrome { full, phoneInline, phoneSticky }
+enum AdminBookingActionChrome { full, phoneInline, phoneSticky, finance }
 
 class StayBookingActionFlags {
   const StayBookingActionFlags({
@@ -185,6 +185,13 @@ class AdminBookingActionSection extends StatelessWidget {
       style: danger,
       child: const Text('取消訂單'),
     );
+
+    if (chrome == AdminBookingActionChrome.finance) {
+      if (status != 'checked_in' || !flags.cancel) {
+        return const SizedBox.shrink();
+      }
+      return Align(alignment: Alignment.centerRight, child: cancelButton);
+    }
 
     if (chrome == AdminBookingActionChrome.phoneSticky) {
       if (!flags.hasSticky) {

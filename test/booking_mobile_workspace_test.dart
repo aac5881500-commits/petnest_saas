@@ -41,17 +41,32 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.text('即時預覽')).dy, lessThan(90));
-      await tester.tap(find.byKey(const ValueKey('booking-quick-house')));
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('booking-workspace-1'))).dy,
+        lessThan(90),
+      );
+      await tester.ensureVisible(
+        find.descendant(
+          of: find.byKey(const ValueKey('booking-quick-house')),
+          matching: find.byType(FilledButton),
+        ),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('即時預覽'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('booking-quick-house')),
+          matching: find.byType(FilledButton),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('即時預覽・圓潤小屋'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-1')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('目前套裝：圓潤小屋'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('template-pet-奶茶')));
       await tester.tap(find.byKey(const ValueKey('template-pet-奶茶')));
       await tester.pumpAndSettle();
       expect(find.text('選擇入住貓咪（已選 1 隻）'), findsOneWidget);
-      await tester.tap(find.text('外觀設定'));
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-0')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(TextField).first);
       await tester.enterText(find.byType(TextField).first, '手機草稿標題');
@@ -69,10 +84,10 @@ void main() {
           )
           .position
           .pixels;
-      await tester.tap(find.text('即時預覽'));
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-1')));
       await tester.pumpAndSettle();
       expect(find.text('選擇入住貓咪（已選 1 隻）'), findsOneWidget);
-      await tester.tap(find.text('外觀設定'));
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-0')));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
@@ -115,9 +130,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('即時預覽'));
+    await tester.tap(find.byKey(const ValueKey('booking-workspace-1')));
     await tester.pumpAndSettle();
-    expect(find.text('即時預覽・月曆直選'), findsOneWidget);
+    expect(find.textContaining('目前套裝：'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('render mobile settings and preview', (tester) async {
@@ -164,7 +179,7 @@ void main() {
     }
 
     await capture('settings');
-    await tester.tap(find.text('即時預覽'));
+    await tester.tap(find.byKey(const ValueKey('booking-workspace-1')));
     await tester.pumpAndSettle();
     await capture('preview');
     expect(tester.takeException(), isNull);

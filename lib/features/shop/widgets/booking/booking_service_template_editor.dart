@@ -1,3 +1,4 @@
+import 'booking_addons_helper.dart';
 import 'daily_care_upgrade_card.dart';
 import 'package:petnest_saas/core/models/daily_care_setting_model.dart';
 import 'package:petnest_saas/core/models/daily_care_paid_plan.dart';
@@ -208,7 +209,7 @@ class _BookingServicePreviewState extends State<BookingServicePreview> {
   );
   String? _careId;
   Map<String, dynamic> _room = rooms.last;
-  Map<String, dynamic>? _time;
+  Map<String, dynamic>? _time, _departure;
   final _values = <Map<String, dynamic>>[];
   final _custom = <String, List<String>>{};
   final _daily = <String, Map<String, Map<String, List<String>>>>{};
@@ -250,6 +251,7 @@ class _BookingServicePreviewState extends State<BookingServicePreview> {
       nights: 3,
       selectedPetIds: const ['tea', 'sesame'],
       selectedTimeAddon: _time,
+      selectedDepartureAddon: _departure,
       selectedValueServices: _values,
       selectedCustomServices: _custom,
       selectedDailyTimedServices: _daily,
@@ -324,6 +326,7 @@ class _BookingServicePreviewState extends State<BookingServicePreview> {
                 {'petId': 'sesame', 'name': '芝麻'},
               ],
               selectedTimeAddon: _time,
+              selectedDepartureAddon: _departure,
               selectedValueServices: _values,
               selectedCustomServices: _custom,
               selectedDailyTimedServices: _daily,
@@ -332,7 +335,13 @@ class _BookingServicePreviewState extends State<BookingServicePreview> {
               theme: theme,
               addonTotal: parts['addonTotal'] ?? 0,
               onToggleShowAddons: () {},
-              onSelectTimeAddon: (v) => setState(() => _time = v),
+              onSelectTimeAddon: (option) => setState(() {
+                if (BookingAddonsHelper.isDepartureTimeAddon(option)) {
+                  _departure = BookingAddonsHelper.selectTimeAddon(option);
+                } else {
+                  _time = BookingAddonsHelper.selectTimeAddon(option);
+                }
+              }),
               onToggleValueService: (v) => setState(() {
                 if (_values.any((item) => item['id'] == v['id'])) {
                   _values.removeWhere((item) => item['id'] == v['id']);

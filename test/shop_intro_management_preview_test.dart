@@ -179,54 +179,31 @@ void main() {
         } else {
           // Environment management initially opens the layout tab. Capture the
           // actual overview before opening the separate cover/text editor.
-          expect(
-            find.text(viewport.value.width >= 1100 ? '版型與樣式' : '整頁快速範本'),
-            findsWidgets,
-          );
+          expect(find.text('版型範本'), findsWidgets);
           expect(find.text('環境介紹讀取失敗'), findsNothing);
           final state =
               tester.state(find.byType(ShopEnvironmentManagePage))
                   as ShopDashboardLeaveAware;
           expect(state.dashboardHasUnsavedChanges, isFalse);
           expect(state.dashboardIsBusy, isFalse);
-          if (viewport.value.width < 1100) {
-            final warm = tester.getRect(
-              find.widgetWithText(OutlinedButton, '溫暖旅宿'),
-            );
-            final minimal = tester.getRect(
-              find.widgetWithText(OutlinedButton, '清爽簡約'),
-            );
-            final photo = tester.getRect(
-              find.widgetWithText(OutlinedButton, '照片導覽'),
-            );
-            final care = tester.getRect(
-              find.widgetWithText(OutlinedButton, '安心照護'),
-            );
-            expect((warm.top - minimal.top).abs(), lessThan(1));
-            expect(minimal.left, greaterThanOrEqualTo(warm.right + 9));
-            expect(photo.top, greaterThanOrEqualTo(warm.bottom + 9));
-            expect((photo.top - care.top).abs(), lessThan(1));
-            expect(warm.width, greaterThanOrEqualTo(120));
-            expect(warm.height, greaterThanOrEqualTo(48));
-          }
+          expect(
+            find.byKey(const ValueKey('environment-template-phone')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey('environment-template-desktop')),
+            findsOneWidget,
+          );
+          expect(find.text('快速排版｜溫暖旅宿'), findsOneWidget);
         }
         await _capture(tester, capture, name);
         if (!about) {
           final title = find.widgetWithText(TextField, '主標題');
-          if (viewport.value.width >= 1100) {
-            final coverTab = find.text('封面與文案').first;
-            await tester.ensureVisible(coverTab);
-            await tester.tap(coverTab);
-            await tester.pumpAndSettle();
-          } else {
-            await tester.scrollUntilVisible(
-              title,
-              500,
-              scrollable: find.byType(Scrollable).first,
-              maxScrolls: 30,
-            );
-            await tester.pumpAndSettle();
-          }
+          final coverTab = find.text('封面與文案').first;
+          await tester.ensureVisible(coverTab);
+          await tester.pumpAndSettle();
+          await tester.tap(coverTab);
+          await tester.pumpAndSettle();
           expect(title, findsOneWidget);
           expect(
             tester.widget<TextField>(title).controller!.text,

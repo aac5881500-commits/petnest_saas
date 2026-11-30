@@ -169,85 +169,92 @@ exports.appendBookingPaymentProof = onCall(
 
       const firestore = admin.firestore();
       const bookingRef = firestore.collection("bookings").doc(bookingId);
-      const snap = await bookingRef.get();
-      if (!snap.exists) {
-        throw new HttpsError("not-found", "找不到訂單");
-      }
-      const booking = snap.data() || {};
-      const shopId = normalizeString(booking.shopId);
-      const owner = normalizeString(booking.userId) === uid;
-      const daycare = normalizeString(booking.bookingKind) === "daycare" ||
-        normalizeString(booking.serviceType) === "daycare";
-      const key = daycare ? "manage_daycare_bookings" : "manage_bookings";
-      const staff = isRootAdmin(uid) ||
-        await hasShopPermission(shopId, uid, key) ||
-        await hasShopPermission(shopId, uid, "manage_bookings");
-      if (!owner && !staff) {
-        throw new HttpsError("permission-denied", "沒有上傳付款回傳照片的權限");
-      }
-      if (normalizeString(booking.status) === "cancelled") {
-        throw new HttpsError("failed-precondition", "已取消的訂單無法上傳");
-      }
+      return firestore.runTransaction(async (transaction) => {
+        const snap = await transaction.get(bookingRef);
+        if (!snap.exists) {
+          throw new HttpsError("not-found", "找不到訂單");
+        }
+        const booking = snap.data() || {};
+        const shopId = normalizeString(booking.shopId);
+        const owner = normalizeString(booking.userId) === uid;
+        const daycare = normalizeString(booking.bookingKind) === "daycare" ||
+          normalizeString(booking.serviceType) === "daycare";
+        const key = daycare ? "manage_daycare_bookings" : "manage_bookings";
+        const permitted = owner || isRootAdmin(uid) ||
+          await hasShopPermission(shopId, uid, key) ||
+          (key !== "manage_bookings" && await hasShopPermission(shopId, uid, "manage_bookings"));
+        if (!permitted) {
+          throw new HttpsError("permission-denied", "沒有上傳付款回傳照片的權限");
+        }
+        if (normalizeString(booking.status) === "cancelled") {
+          throw new HttpsError("failed-precondition", "已取消的訂單無法上傳");
+        }
 
-      const now = admin.firestore.FieldValue.serverTimestamp();
-      if (!imageUrl && last5) {
-        const applied = applyLast5ToProofs(
-            booking.paymentProofs,
-            purpose,
-            last5,
-        );
-        const meta = {
+        const now = admin.firestore.FieldValue.serverTimestamp();
+        if (!imageUrl && last5) {
+          const applied = applyLast5ToProofs(
+              booking.paymentProofs,
+              purpose,
+              last5,
+          );
+          const meta = {
+            updatedAt: now,
+            ...last5LegacyMeta(purpose, last5, now),
+          };
+          if (applied.updated) {
+            meta.paymentProofs = applied.proofs;
+          }
+          LEGACY_IMAGE_FIELDS.forEach((key) => {
+            delete meta[key];
+          });
+          transaction.update(bookingRef, meta);
+          return {ok: true, purpose, last5, proofUpdated: applied.updated};
+        }
+        if (!imageUrl || !storagePath) {
+          throw new HttpsError("invalid-argument", "缺少照片資料");
+        }
+
+        const proofId = normalizeString(data.proofId) ||
+          `${purpose}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const proofs = Array.isArray(booking.paymentProofs) ? booking.paymentProofs : [];
+        if (proofs.some((proof) => proof && proof.proofId === proofId &&
+            proof.storagePath === storagePath && proof.purpose === purpose)) {
+          return {ok: true, proofId, imageUrl, storagePath, purpose};
+        }
+        const submittedAt = admin.firestore.Timestamp.now();
+        const record = buildPaymentProofRecord({
+          proofId,
+          imageUrl,
+          storagePath,
+          purpose,
+          amount,
+          last5,
+          submittedAt,
+          submittedBy: uid,
+        });
+        const update = {
+          paymentProofs: admin.firestore.FieldValue.arrayUnion(record),
           updatedAt: now,
-          ...last5LegacyMeta(purpose, last5, now),
         };
-        if (applied.updated) {
-          meta.paymentProofs = applied.proofs;
+        if (isInitialProof(purpose)) {
+          update.depositStatus = "pending_review";
+          update.depositSubmittedAt = now;
+          if (last5) {
+            update.transferLast5 = last5;
+          }
+        }
+        if (purpose === "balance") {
+          update.settlementTopUpStatus = "pending_review";
+          update.settlementTopUpSubmittedAt = now;
+          if (last5) {
+            update.settlementTopUpTransferLast5 = last5;
+          }
         }
         LEGACY_IMAGE_FIELDS.forEach((key) => {
-          delete meta[key];
+          delete update[key];
         });
-        await bookingRef.update(meta);
-        return {ok: true, purpose, last5, proofUpdated: applied.updated};
-      }
-      if (!imageUrl || !storagePath) {
-        throw new HttpsError("invalid-argument", "缺少照片資料");
-      }
-
-      const proofId = normalizeString(data.proofId) ||
-        `${purpose}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      const submittedAt = admin.firestore.Timestamp.now();
-      const record = buildPaymentProofRecord({
-        proofId,
-        imageUrl,
-        storagePath,
-        purpose,
-        amount,
-        last5,
-        submittedAt,
-        submittedBy: uid,
+        transaction.update(bookingRef, update);
+        return {ok: true, proofId, imageUrl, storagePath, purpose};
       });
-      const update = {
-        paymentProofs: admin.firestore.FieldValue.arrayUnion(record),
-        updatedAt: now,
-      };
-      if (purpose === "deposit") {
-        update.depositStatus = "pending_review";
-        update.depositSubmittedAt = now;
-        if (last5) {
-          update.transferLast5 = last5;
-        }
-      }
-      if (purpose === "balance") {
-        update.settlementTopUpStatus = "pending_review";
-        update.settlementTopUpSubmittedAt = now;
-        if (last5) {
-          update.settlementTopUpTransferLast5 = last5;
-        }
-      }
-      LEGACY_IMAGE_FIELDS.forEach((key) => {
-        delete update[key];
-      });
-      await bookingRef.update(update);
-      return {ok: true, proofId, imageUrl, storagePath, purpose};
     },
 );

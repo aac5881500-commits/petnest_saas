@@ -13,6 +13,9 @@ import '../models/daily_care_stay_info.dart';
 import 'daily_care_card_surface.dart';
 import 'daily_care_illustrations.dart';
 import 'platform_media_library_scope.dart';
+import 'daily_care_photo_gallery.dart';
+import 'daily_care_template_chrome.dart';
+import 'daily_care_reference_report.dart';
 
 class DailyCareJournalThemeTokens {
   DailyCareJournalThemeTokens._();
@@ -269,6 +272,157 @@ class DailyCareJournalRenderer extends StatelessWidget {
               )
               .sessionName;
 
+    if (const [
+      'storybook',
+      'forest',
+      'magazine',
+      'bento',
+      'letter',
+    ].contains(setting.journalTemplate)) {
+      final values = record?.values ?? <String, dynamic>{};
+      final groups = <String, List<DailyCareReferenceValue>>{};
+      for (final entry in <String, (List<String>, String)>{
+        'toilet': (_toiletKeys, 'toilet'),
+        'food': (_foodKeys, 'food'),
+        'activity': (_activityKeys, 'activity'),
+        'relax': (_relaxKeys, 'relax'),
+        'other': (const [], 'other'),
+      }.entries) {
+        final items = _itemsFor(
+          values: values,
+          builtInKeys: entry.value.$1,
+          category: entry.value.$2,
+        );
+        if (items.isNotEmpty) {
+          groups[entry.key] = [
+            for (final item in items)
+              DailyCareReferenceValue(
+                item.label,
+                item.value,
+                longText: item.longText,
+                fieldKey: item.fieldKey,
+              ),
+          ];
+        }
+      }
+      groups['environment'] = [
+        DailyCareReferenceValue(
+          '溫度',
+          _stringValue(values['temperature']).isEmpty
+              ? '—'
+              : '${_cleanNumber(values['temperature'])}°C',
+          fieldKey: 'temperature',
+        ),
+        DailyCareReferenceValue(
+          '濕度',
+          _stringValue(values['humidity']).isEmpty
+              ? '—'
+              : '${_cleanNumber(values['humidity'])}%',
+          fieldKey: 'humidity',
+        ),
+      ];
+      if (_fieldEnabled('generalNote')) {
+        groups['generalNote'] = [
+          DailyCareReferenceValue(
+            '',
+            _stringValue(values['generalNote']).isEmpty
+                ? '無'
+                : _stringValue(values['generalNote']),
+            longText: true,
+          ),
+        ];
+      }
+      final photoOn =
+          record != null &&
+          showPhotoSection &&
+          setting.journalDisplay.showPhotoSection;
+      final selectedPhotos = photoOn
+          ? (photosBoundToSelectedRecord
+                ? photos
+                : DailyCarePhotoMatch.recordPhotos(
+                    photos: photos,
+                    dailyCareRecordId: record?.id ?? '',
+                    dateKey: selectedDateKey,
+                    sessionIndex: selectedSessionIndex,
+                  ))
+          : const <DailyCarePhotoModel>[];
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: DailyCareReferenceReport(
+            setting: setting,
+            stay: stay,
+            shopName: shopName,
+            isDaycare: isDaycare,
+            locationName: isDaycare && offerName.isNotEmpty
+                ? offerName
+                : stay.roomName.isEmpty
+                ? fallbackRoomName
+                : stay.roomName,
+            groups: record == null ? {} : groups,
+            photos: selectedPhotos,
+            sessionName: sessionName,
+            dateLabel: selectedDateKey,
+            timeLabel: record?.updatedAt == null
+                ? '—'
+                : _timeText(record!.updatedAt!),
+            filled: record != null,
+            photosLoading: photoOn && photosLoading,
+            photosError: photoOn ? photosError : '',
+            extra: record == null
+                ? const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text('本場回報尚未完成，完成後會顯示實際照護內容與照片。'),
+                  )
+                : Column(
+                    children: [
+                      for (final report
+                          in record!.petReports.values.whereType<Map>())
+                        _publishedPetReportContext(report),
+                    ],
+                  ),
+            footer: footer,
+            navigation: Column(
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final date in dateKeys)
+                      _referenceControl(
+                        _referenceDateLabel(date),
+                        date == selectedDateKey,
+                        onDateSelected == null
+                            ? null
+                            : () => onDateSelected!(date),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final tab in sessionTabs)
+                      _referenceControl(
+                        tab.sessionName,
+                        tab.sessionIndex == selectedSessionIndex,
+                        onSessionSelected == null
+                            ? null
+                            : () => onSessionSelected!(tab.sessionIndex),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final bool showDates = dateKeys.length > 1;
     final bool showSessions = sessionTabs.length > 1;
 
@@ -284,6 +438,13 @@ class DailyCareJournalRenderer extends StatelessWidget {
             Expanded(
               child: CustomScrollView(
                 slivers: <Widget>[
+                  if (setting.journalTemplate.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: DailyCareTemplateBanner(
+                        setting: setting,
+                        petNames: stay.petNamesText,
+                      ),
+                    ),
                   if (showDates || showSessions)
                     SliverToBoxAdapter(
                       child: _buildDateSessionSwitcher(
@@ -324,6 +485,41 @@ class DailyCareJournalRenderer extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _referenceControl(String label, bool selected, VoidCallback? onTap) {
+    final tint = Color(
+      setting.journalHeader.inkColorArgb == 0
+          ? 0xFF62442E
+          : setting.journalHeader.inkColorArgb,
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? tint : Colors.white.withValues(alpha: .65),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: tint.withValues(alpha: .25)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : tint,
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _referenceDateLabel(String date) {
+    final parsed = _parseDateKey(date);
+    return parsed == null
+        ? date
+        : '${parsed.month}/${parsed.day} ${_weekdayShort(parsed)}';
   }
 
   Color get _headerFill {
@@ -845,7 +1041,11 @@ class DailyCareJournalRenderer extends StatelessWidget {
         ),
       );
     }
-    if (photoOn) {
+    if (photoOn &&
+        (setting.journalTemplate.isEmpty ||
+            sessionPhotos.isNotEmpty ||
+            photosLoading ||
+            photosError.isNotEmpty)) {
       built[DailyCareJournalCardKeys.photos] = _LaidCard(
         layout: layouts[DailyCareJournalCardKeys.photos]!,
         forceFull: true,
@@ -872,6 +1072,59 @@ class DailyCareJournalRenderer extends StatelessWidget {
       );
     }
 
+    if (setting.journalTemplate.isNotEmpty) {
+      final groups = <String, (String, List<_CareItem>)>{
+        'environment': (
+          '環境狀況',
+          [
+            _CareItem(
+              label: '溫度',
+              value: _stringValue(values['temperature']).isEmpty
+                  ? '尚未填寫'
+                  : '${_cleanNumber(values['temperature'])}°C',
+              longText: false,
+            ),
+            _CareItem(
+              label: '濕度',
+              value: _stringValue(values['humidity']).isEmpty
+                  ? '尚未填寫'
+                  : '${_cleanNumber(values['humidity'])}%',
+              longText: false,
+            ),
+          ],
+        ),
+        'toilet': ('大小便狀況', toiletItems),
+        'food': ('飲食飲水', foodItems),
+        'activity': ('活動與玩樂', activityItems),
+        'relax': ('放鬆與用品', relaxItems),
+        'other': ('其他紀錄', otherItems),
+        'generalNote': (
+          '管家小記',
+          [
+            _CareItem(
+              label: '',
+              value: generalNote.isEmpty ? '無' : generalNote,
+              longText: true,
+            ),
+          ],
+        ),
+      };
+      for (final entry in groups.entries) {
+        final previous = built[entry.key];
+        if (previous == null) continue;
+        built[entry.key] = _LaidCard(
+          layout: previous.layout,
+          forceFull: previous.forceFull,
+          child: _TemplateValueCard(
+            setting: setting,
+            layout: previous.layout,
+            title: entry.value.$1,
+            items: entry.value.$2,
+          ),
+        );
+      }
+    }
+
     final List<_LaidCard> ordered =
         DailyCareJournalCardLayout.displaySorted(layouts)
             .where((DailyCareJournalCardLayout item) {
@@ -888,6 +1141,75 @@ class DailyCareJournalRenderer extends StatelessWidget {
             .toList();
     if (built.containsKey('other')) {
       ordered.add(built['other']!);
+    }
+
+    if (setting.journalTemplate.isNotEmpty) {
+      final style = setting.journalTemplate;
+      final photoCard = built[DailyCareJournalCardKeys.photos];
+      final topPhoto =
+          const ['storybook', 'forest', 'magazine'].contains(style) &&
+          sessionPhotos.isNotEmpty &&
+          layouts[DailyCareJournalCardKeys.photos]!.visible;
+      final cards = ordered
+          .where(
+            (card) =>
+                !topPhoto || card.layout.key != DailyCareJournalCardKeys.photos,
+          )
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final report in record.petReports.values.whereType<Map>())
+            _publishedPetReportContext(report),
+          if (topPhoto && photoCard != null) ...[
+            photoCard.child,
+            SizedBox(height: setting.cardGap),
+          ],
+          LayoutBuilder(
+            builder: (context, c) {
+              final rows = <Widget>[];
+              for (var i = 0; i < cards.length; i++) {
+                final card = cards[i];
+                final pair =
+                    const ['storybook', 'bento', 'magazine'].contains(style) &&
+                    card.layout.isHalf &&
+                    !card.forceFull &&
+                    c.maxWidth >= 310 &&
+                    i + 1 < cards.length &&
+                    cards[i + 1].layout.isHalf &&
+                    !cards[i + 1].forceFull;
+                if (rows.isNotEmpty) {
+                  rows.add(SizedBox(height: setting.cardGap));
+                }
+                if (pair) {
+                  rows.add(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: card.child),
+                        SizedBox(width: setting.cardGap),
+                        Expanded(child: cards[++i].child),
+                      ],
+                    ),
+                  );
+                } else {
+                  rows.add(
+                    DailyCareTemplateSection(
+                      style: style,
+                      index: i,
+                      child: card.child,
+                    ),
+                  );
+                }
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rows,
+              );
+            },
+          ),
+        ],
+      );
     }
 
     final List<_LaidCard> rest = ordered
@@ -965,6 +1287,9 @@ class DailyCareJournalRenderer extends StatelessWidget {
       },
     );
   }
+
+  Widget _publishedPetReportContext(Map report) =>
+      Builder(builder: (context) => _publishedPetReport(context, report));
 
   Widget _publishedPetReport(BuildContext context, Map report) {
     const labels = {
@@ -1059,6 +1384,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
 
       items.add(
         _CareItem(
+          fieldKey: key,
           label: _labels[key] ?? key,
           value: value.isEmpty ? '尚未填寫' : value,
           longText: value.isNotEmpty && !_shortValues.contains(value),
@@ -1078,6 +1404,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
 
       items.add(
         _CareItem(
+          fieldKey: field.id,
           label: field.label,
           value: value,
           longText: field.inputType == 'text' || !_shortValues.contains(value),
@@ -1163,6 +1490,144 @@ class DailyCareJournalRenderer extends StatelessWidget {
   }
 }
 
+class _TemplateValueCard extends StatelessWidget {
+  const _TemplateValueCard({
+    required this.setting,
+    required this.layout,
+    required this.title,
+    required this.items,
+  });
+  final DailyCareSettingModel setting;
+  final DailyCareJournalCardLayout layout;
+  final String title;
+  final List<_CareItem> items;
+  @override
+  Widget build(BuildContext context) {
+    final fill = DailyCareJournalThemeTokens.fillOf(layout.colorKey);
+    final ink = DailyCareInk.of(
+      layout: layout,
+      fill: fill,
+      colors: Theme.of(context).colorScheme,
+    );
+    final accent = Color(
+      setting.journalHeader.inkColorArgb == 0
+          ? 0xFF5B4937
+          : setting.journalHeader.inkColorArgb,
+    );
+    final soft =
+        setting.journalTemplate == 'storybook' ||
+        setting.journalTemplate == 'bento';
+    return DailyCareCardSurface(
+      setting: setting,
+      layout: layout,
+      fill: fill,
+      padding: EdgeInsets.all(setting.cardPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: soft ? 8 : 0,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: soft
+                    ? Colors.white.withValues(alpha: .75)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DailyCareTitleIcon(layout: layout, color: accent),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, c) => Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final item in items)
+                  if (item.longText)
+                    SizedBox(
+                      width: c.maxWidth,
+                      child: Text(
+                        '${item.label.isEmpty ? '' : '${item.label}：'}${item.value}',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 14,
+                          height: 1.65,
+                        ),
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: c.maxWidth),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            item.label,
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: item.value == '偏少' || item.value == '異常'
+                                  ? const Color(0xFFFFE7B2)
+                                  : item.value == '無'
+                                  ? const Color(0xFFE7E5E1)
+                                  : accent.withValues(alpha: .10),
+                              borderRadius: BorderRadius.circular(
+                                setting.journalTemplate == 'magazine' ? 3 : 14,
+                              ),
+                            ),
+                            child: Text(
+                              item.value,
+                              style: TextStyle(
+                                color: ink,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LaidCard {
   const _LaidCard({
     required this.layout,
@@ -1179,12 +1644,14 @@ class _LaidCard {
 
 class _CareItem {
   const _CareItem({
+    this.fieldKey = '',
     required this.label,
     required this.value,
     required this.longText,
   });
 
   final String label;
+  final String fieldKey;
   final String value;
   final bool longText;
 }
@@ -1824,7 +2291,11 @@ class _SessionPhotoCard extends StatelessWidget {
         ],
       );
     } else {
-      body = _PhotoLayout(photos: photos);
+      body = DailyCarePhotoGallery(
+        photos: photos,
+        style: setting.journalTemplate,
+        radius: setting.photoRadius,
+      );
     }
     return DailyCareIllustratedShell(
       setting: setting,
@@ -1833,199 +2304,6 @@ class _SessionPhotoCard extends StatelessWidget {
       fill: fill,
       ink: ink,
       child: body,
-    );
-  }
-}
-
-class _PhotoLayout extends StatelessWidget {
-  const _PhotoLayout({required this.photos});
-
-  final List<DailyCarePhotoModel> photos;
-
-  @override
-  Widget build(BuildContext context) {
-    if (photos.length == 1) {
-      return AspectRatio(
-        aspectRatio: 16 / 9,
-        child: _PhotoTile(
-          photo: photos.first,
-          onTap: () => _preview(context, photos.first),
-        ),
-      );
-    }
-
-    if (photos.length == 2) {
-      return Row(
-        children: <Widget>[
-          Expanded(
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: _PhotoTile(
-                photo: photos[0],
-                onTap: () => _preview(context, photos[0]),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: _PhotoTile(
-                photo: photos[1],
-                onTap: () => _preview(context, photos[1]),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final int visibleCount = photos.length > 4 ? 4 : photos.length;
-    final int extraCount = photos.length > 4 ? photos.length - 4 : 0;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: visibleCount,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 6,
-        mainAxisSpacing: 6,
-        childAspectRatio: 4 / 3,
-      ),
-      itemBuilder: (BuildContext context, int index) {
-        final DailyCarePhotoModel photo = photos[index];
-        final bool showMore = extraCount > 0 && index == 3;
-
-        return _PhotoTile(
-          photo: photo,
-          overlayText: showMore ? '+$extraCount' : null,
-          onTap: () => _preview(context, photo),
-        );
-      },
-    );
-  }
-
-  void _preview(BuildContext context, DailyCarePhotoModel photo) {
-    if (!photo.canDisplayPreview) {
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return Dialog(
-          insetPadding: const EdgeInsets.all(18),
-          backgroundColor: Colors.black,
-          child: Stack(
-            children: <Widget>[
-              InteractiveViewer(
-                minScale: 1,
-                maxScale: 4,
-                child: Image.network(
-                  photo.previewUrl,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const SizedBox(
-                      height: 300,
-                      child: Center(
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: Colors.white,
-                          size: 42,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: IconButton.filled(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                  },
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({
-    required this.photo,
-    required this.onTap,
-    this.overlayText,
-  });
-
-  final DailyCarePhotoModel photo;
-  final VoidCallback onTap;
-  final String? overlayText;
-
-  @override
-  Widget build(BuildContext context) {
-    if (photo.retentionEnded) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(8),
-          child: Text(
-            '照片保存期限已結束',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-      );
-    }
-    final String url = photo.previewUrl.trim();
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            ColoredBox(
-              color: Colors.grey.shade100,
-              child: url.isEmpty
-                  ? const Center(
-                      child: Icon(Icons.photo_outlined, color: Colors.grey),
-                    )
-                  : Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            color: Colors.grey,
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            if (overlayText != null)
-              ColoredBox(
-                color: Colors.black.withValues(alpha: 0.42),
-                child: Center(
-                  child: Text(
-                    overlayText!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

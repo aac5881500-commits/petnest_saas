@@ -233,9 +233,23 @@ async function restoreSpend(firestore, params) {
       totalUsed: Math.max(0, toInt(pointSnap.exists &&
         pointSnap.data().totalUsedPoints, 0) - spentPoints),
     });
+    // Keep the debit as history and append the matching credit atomically.
+    const refundRef = firestore.collection("shops").doc(shopId)
+        .collection("member_point_logs")
+        .doc(`refund_${params.spendLogId || spendLogId(bookingId)}`);
+    transaction.set(refundRef, {
+      shopId, userId, bookingId, sourceId: bookingId,
+      type: "refunded",
+      points: spentPoints,
+      pointsChange: spentPoints,
+      balanceBefore: balance,
+      balanceAfter: current,
+      reason: "取消訂單退回折抵點數",
+      operatorUid: "system",
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
     transaction.update(spendRef, {
       returned: true,
-      type: "refunded",
       returnedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     transaction.update(bookingRef, {

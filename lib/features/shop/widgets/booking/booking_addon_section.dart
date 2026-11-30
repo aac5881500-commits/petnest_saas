@@ -22,6 +22,7 @@ class BookingAddonSection extends StatelessWidget {
     required this.selectedPetIds,
     required this.pets,
     required this.selectedTimeAddon,
+    this.selectedDepartureAddon,
     required this.selectedValueServices,
     required this.selectedCustomServices,
     this.startDate,
@@ -47,7 +48,7 @@ class BookingAddonSection extends StatelessWidget {
   final List<String> selectedPetIds;
   final List<Map<String, dynamic>> pets;
 
-  final Map<String, dynamic>? selectedTimeAddon;
+  final Map<String, dynamic>? selectedTimeAddon, selectedDepartureAddon;
   final List<Map<String, dynamic>> selectedValueServices;
   final Map<String, List<String>> selectedCustomServices;
 
@@ -74,7 +75,9 @@ class BookingAddonSection extends StatelessWidget {
   Widget _medicationCard(Widget content) => _AddonCategoryCard(
     theme: theme,
     title: '用藥協助',
-    description: medicationRate.isEmpty ? '選填・同一組時間可安排多種用藥及多天。' : '選填・$medicationRate',
+    description: medicationRate.isEmpty
+        ? '選填・同一組時間可安排多種用藥及多天。'
+        : '選填・$medicationRate',
     selectedCount: 0,
     children: [content],
   );
@@ -346,10 +349,42 @@ class BookingAddonSection extends StatelessWidget {
       side: BorderSide(color: BookingEditorial.theme(context).cardBorderColor),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
     );
-    final times = items('timeOptions');
-    final selectedIndex = times.indexWhere(
-      (v) => v['label'] == selectedTimeAddon?['label'],
-    );
+    final times = BookingAddonsHelper.timeChoices(addonData?['timeOptions']);
+    Widget timeChoices(bool departure) {
+      final options = times
+          .where(
+            (item) =>
+                BookingAddonsHelper.isDepartureTimeAddon(item) == departure,
+          )
+          .toList();
+      final selected = departure ? selectedDepartureAddon : selectedTimeAddon;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              departure ? '退房時間' : '入住時間',
+              style: BookingEditorial.body(14, context),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final option in options)
+                  chip(
+                    '${option['label']} · NT\$ ${option['price'] ?? 0}',
+                    BookingAddonsHelper.isTimeChoiceSelected(selected, option),
+                    (_) => onSelectTimeAddon(option),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -361,41 +396,14 @@ class BookingAddonSection extends StatelessWidget {
         if (addonLoading) const LinearProgressIndicator(),
         if (!addonLoading && addonData == null && medication == null)
           Text('目前尚未設定加購服務', style: BookingEditorial.body(15, context)),
-        if (BookingAddonsHelper.parseBool(addonData?['enabled']) &&
-            times.isNotEmpty)
+        if (BookingAddonsHelper.parseBool(addonData?['enabled']))
           row(
             '入退房時間',
-            '選擇入住與退房方式。',
-            'NT\$ ${selectedTimeAddon?['price'] ?? 0}／筆',
-            controls: DropdownButtonFormField<int>(
-              key: const ValueKey('editorial-time-choice'),
-              initialValue: selectedIndex < 0 ? null : selectedIndex,
-              isExpanded: true,
-              style: BookingEditorial.body(15, context),
-              dropdownColor: BookingEditorial.theme(context).backgroundColor,
-              decoration: InputDecoration(
-                hintText: '選擇時間方案',
-                filled: true,
-                fillColor: BookingEditorial.tint(context),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              items: [
-                for (var i = 0; i < times.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text('${times[i]['label']}'),
-                  ),
-              ],
-              onChanged: (i) {
-                if (i != null) onSelectTimeAddon(times[i]);
-              },
+            '入住與退房各可選一個方案。',
+            'NT\$ ${[selectedTimeAddon, selectedDepartureAddon].nonNulls.fold<num>(0, (sum, option) => sum + (option['price'] as num? ?? 0))}',
+            controls: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [timeChoices(false), timeChoices(true)],
             ),
           ),
         for (final v in items('valueServices'))
@@ -591,8 +599,8 @@ class BookingAddonSection extends StatelessWidget {
       addonData?['enabled'],
     );
 
-    final timeOptions = List<Map<String, dynamic>>.from(
-      addonData?['timeOptions'] ?? [],
+    final timeOptions = BookingAddonsHelper.timeChoices(
+      addonData?['timeOptions'],
     );
 
     final valueServices = List<Map<String, dynamic>>.from(
@@ -609,6 +617,7 @@ class BookingAddonSection extends StatelessWidget {
     final serviceDates = _buildServiceDates();
     final int selectedCount = BookingAddonsHelper.selectedItemCount(
       selectedTimeAddon: selectedTimeAddon,
+      selectedDepartureAddon: selectedDepartureAddon,
       selectedValueServices: selectedValueServices,
       selectedCustomServices: selectedCustomServices,
       selectedDailyTimedServices: selectedDailyTimedServices,
@@ -657,45 +666,51 @@ class BookingAddonSection extends StatelessWidget {
             ),
           ),
         if (!addonLoading && addonData != null) ...[
-          if (!addonEnabled || timeOptions.isNotEmpty)
-            _AddonCategoryCard(
-              theme: theme,
-              title: '入退房時間',
-              description: '單選一個時間方案，按所選方案計費。請依預計抵達或接回時間選擇。',
-              selectedCount: selectedTimeAddon == null ? 0 : 1,
-              children: <Widget>[
-                if (!addonEnabled)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      '目前未開放營業時間外入住',
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+          _AddonCategoryCard(
+            theme: theme,
+            title: '入退房時間',
+            description: '入住與退房各可選一個方案。',
+            selectedCount: [
+              selectedTimeAddon,
+              selectedDepartureAddon,
+            ].nonNulls.length,
+            children: <Widget>[
+              if (!addonEnabled)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '目前未開放營業時間外入住',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                if (addonEnabled)
-                  ...timeOptions.map((item) {
-                    final label = item['label']?.toString() ?? '';
-                    final isSelected =
-                        selectedTimeAddon?['label'] == item['label'];
-                    return GestureDetector(
-                      onTap: () {
-                        onSelectTimeAddon(item);
-                      },
-                      child: AddonItemCard(
-                        item: {...item, 'name': label},
-                        isSelected: isSelected,
-                        singleChoice: true,
-                        priceUnit: '每筆預約',
-                        accentColor: theme.primaryColor,
-                      ),
-                    );
-                  }),
-              ],
-            ),
+                ),
+              if (addonEnabled)
+                ...timeOptions.map((item) {
+                  final label = item['label']?.toString() ?? '';
+                  final isSelected = BookingAddonsHelper.isTimeChoiceSelected(
+                    BookingAddonsHelper.isDepartureTimeAddon(item)
+                        ? selectedDepartureAddon
+                        : selectedTimeAddon,
+                    item,
+                  );
+                  return GestureDetector(
+                    onTap: () {
+                      onSelectTimeAddon(item);
+                    },
+                    child: AddonItemCard(
+                      item: {...item, 'name': label, 'desc': ''},
+                      isSelected: isSelected,
+                      singleChoice: true,
+                      priceUnit: '每筆預約',
+                      accentColor: theme.primaryColor,
+                    ),
+                  );
+                }),
+            ],
+          ),
           if (valueServices.isNotEmpty)
             _AddonCategoryCard(
               theme: theme,

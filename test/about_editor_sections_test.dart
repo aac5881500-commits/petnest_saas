@@ -8,7 +8,7 @@ import 'package:petnest_saas/features/shop/widgets/about/about_intro_view.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dart';
 
 void main() {
-  testWidgets('範本只改排列，保留輸入，原儲存與離開取消可用', (tester) async {
+  testWidgets('切換既有版型保留輸入，原儲存與離開取消可用', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1500, 1100));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final writes = <Map<String, dynamic>>[];
@@ -32,17 +32,19 @@ void main() {
     expect(find.text('手機完整排版'), findsOneWidget);
     expect(find.text('電腦完整排版'), findsOneWidget);
     expect(find.text('補齊示範內容與照片'), findsNothing);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('about-apply-daylight-template')),
-    );
-    await tester.tap(
-      find.byKey(const ValueKey('about-apply-daylight-template')),
-    );
+    await tester.tap(find.text('其他整頁版型'));
+    await tester.pumpAndSettle();
+    final storyCard = find
+        .ancestor(of: find.text('故事版'), matching: find.byType(InkWell))
+        .first;
+    await tester.ensureVisible(storyCard);
+    await tester.pumpAndSettle();
+    await tester.tap(storyCard);
     await tester.pumpAndSettle();
     final actual = tester
         .widgetList<AboutIntroView>(find.byType(AboutIntroView))
         .first;
-    expect(actual.setting.layout, 'daylight');
+    expect(actual.setting.layout, 'story');
     expect(actual.shop['aboutTitle'], '修改的店名');
     expect(actual.setting.items('principles'), isEmpty);
     expect(actual.setting.cover.source, isNot('builtin'));
@@ -61,10 +63,10 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).first).controller!.text,
       '修改的店名',
     );
-    await tester.tap(find.widgetWithText(TextButton, '儲存'));
+    await tester.tap(find.widgetWithText(FilledButton, '儲存'));
     await tester.pumpAndSettle();
     expect(writes.single['aboutTitle'], '修改的店名');
-    expect(writes.single['homeAppearance.aboutPage.layout'], 'daylight');
+    expect(writes.single['homeAppearance.aboutPage.layout'], 'story');
     expect(
       writes.single.containsKey('homeAppearance.aboutPage.cover.source'),
       isFalse,

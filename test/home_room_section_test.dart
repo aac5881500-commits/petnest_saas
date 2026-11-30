@@ -140,7 +140,8 @@ void main() {
     expect(back.simple.subtitle, '查看住宿空間與價格');
     expect(back.toMap()['layout'], 'horizontalScroll');
     expect(back.toMap().containsKey('cardGrid'), isTrue);
-    expect(back.toMap().containsKey('compact'), isFalse);
+    expect(back.toMap().containsKey('compact'), isTrue);
+    expect(back.toMap()['compact'], isA<Map>());
   });
 
   test(

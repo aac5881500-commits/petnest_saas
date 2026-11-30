@@ -162,7 +162,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
   /// value：該日期選擇的時段 ID 清單
   final Map<String, Map<String, Map<String, List<String>>>>
   _selectedDailyTimedServices = {};
-  Map<String, dynamic>? _selectedTimeAddon;
+  Map<String, dynamic>? _selectedTimeAddon, _selectedDepartureAddon;
   Map<String, dynamic>? _addonData;
   bool _addonLoading = true;
   DailyCareSettingModel _dailyCareSetting = const DailyCareSettingModel();
@@ -180,9 +180,9 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
   Map<String, dynamic> _medicationDraft = {};
 
   Map<String, dynamic> get _medicationRequest {
-    final preferences = medList(_medicationDraft['preferences'])
-        .where((entry) => _selectedPetIds.contains(entry['petId']))
-        .toList();
+    final preferences = medList(
+      _medicationDraft['preferences'],
+    ).where((entry) => _selectedPetIds.contains(entry['petId'])).toList();
     return preferences.isEmpty ? {} : {'preferences': preferences};
   }
 
@@ -193,11 +193,12 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
     final hadRequest = _medicationRequest.isNotEmpty;
     _medicationDraft = {};
     if (hadRequest) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('住宿日期已變更，請重新確認用藥安排。')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('住宿日期已變更，請重新確認用藥安排。')));
     }
   }
+
   List<Map<String, dynamic>> _pets = [];
 
   Future<void> _loadMemberData() async {
@@ -529,9 +530,9 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
           duration: const Duration(milliseconds: 250),
         );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('請為已勾選的貓咪選擇用藥類型與時段，或取消勾選。')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('請為已勾選的貓咪選擇用藥類型與時段，或取消勾選。')));
       return;
     }
     setState(() {
@@ -545,6 +546,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
   int get _selectedAddonCount {
     return BookingAddonsHelper.selectedItemCount(
       selectedTimeAddon: _selectedTimeAddon,
+      selectedDepartureAddon: _selectedDepartureAddon,
       selectedValueServices: _selectedValueServices,
       selectedCustomServices: _selectedCustomServices,
       selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -559,6 +561,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
       nights: _nights,
       selectedPetIds: _selectedPetIds,
       selectedTimeAddon: _selectedTimeAddon,
+      selectedDepartureAddon: _selectedDepartureAddon,
       selectedValueServices: _selectedValueServices,
       selectedCustomServices: _selectedCustomServices,
       selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -1160,6 +1163,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
             selectedPetIds: _selectedPetIds,
             pets: _pets,
             selectedTimeAddon: _selectedTimeAddon,
+            selectedDepartureAddon: _selectedDepartureAddon,
             selectedValueServices: _selectedValueServices,
             selectedCustomServices: _selectedCustomServices,
             startDate: _startDate,
@@ -1168,7 +1172,8 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
             theme: serviceTheme,
             addonTotal: _addonTotalAmount(),
             medicationRate: medicationBookingRate(medicationSetting),
-            medication: medicationSetting['enabled'] == true &&
+            medication:
+                medicationSetting['enabled'] == true &&
                     _startDate != null &&
                     _endDate != null &&
                     _selectedPetIds.isNotEmpty
@@ -1177,13 +1182,16 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
                     child: BookingMedicationRequestSection(
                       theme: serviceTheme,
                       pets: _pets
-                          .where((pet) => _selectedPetIds.contains(medPetId(pet)))
+                          .where(
+                            (pet) => _selectedPetIds.contains(medPetId(pet)),
+                          )
                           .toList(),
                       setting: medicationSetting,
                       startDate: _startDate!,
                       endDate: _endDate!,
                       initial: _medicationDraft,
-                      onChanged: (draft) => setState(() => _medicationDraft = draft),
+                      onChanged: (draft) =>
+                          setState(() => _medicationDraft = draft),
                     ),
                   )
                 : null,
@@ -1197,7 +1205,15 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
             },
             onSelectTimeAddon: (item) {
               setState(() {
-                _selectedTimeAddon = item;
+                if (BookingAddonsHelper.isDepartureTimeAddon(item)) {
+                  _selectedDepartureAddon = BookingAddonsHelper.selectTimeAddon(
+                    item,
+                  );
+                } else {
+                  _selectedTimeAddon = BookingAddonsHelper.selectTimeAddon(
+                    item,
+                  );
+                }
               });
             },
             onToggleValueService: (item) {
@@ -1505,10 +1521,12 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
           termsConsent: data.termsConsent,
           customFormAnswers: data.customFormAnswers,
           petFormAnswersByPetId: data.petFormAnswersByPetId,
-          medicationRequest: _medicationRequest.isEmpty ? {} : {
-            ..._medicationRequest,
-            'expectedAdvanceAmount': _advanceMedicationAmount(shop),
-          },
+          medicationRequest: _medicationRequest.isEmpty
+              ? {}
+              : {
+                  ..._medicationRequest,
+                  'expectedAdvanceAmount': _advanceMedicationAmount(shop),
+                },
         );
       },
     );
@@ -1863,8 +1881,8 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
       customServices.join('|'),
       _selectedDailyTimedServices.toString(),
       jsonEncode(medicationRequest),
-      (_selectedTimeAddon?['id'] ?? _selectedTimeAddon?['name'] ?? '')
-          .toString(),
+      for (final option in [_selectedTimeAddon, _selectedDepartureAddon])
+        (option?['id'] ?? option?['label'] ?? '').toString(),
       _selectedMemberCoupon?.id ?? '',
       _customerNameController.text.trim(),
       _customerPhoneController.text.trim(),
@@ -2006,6 +2024,9 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
           '[BookingSubmit] start handling coupon ${selectedCoupon.id}',
         );
       }
+      // Balance listeners can reset the point preview as soon as points are
+      // deducted. Keep the submitted amount until the saved order is read.
+      int confirmedTotal = _initialPaymentTotal(shop);
       createdBookingId = await BookingSubmitHelper.submitBooking(
         shopId: widget.shopId,
         customerName: _customerNameController.text,
@@ -2078,6 +2099,18 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
         petFormAnswersByPetId: petFormAnswersByPetId,
         medicationRequest: medicationRequest,
       );
+      Map<String, dynamic>? savedBooking;
+      try {
+        final saved = await FirebaseFirestore.instance
+            .collection('bookings')
+            .doc(createdBookingId)
+            .get();
+        savedBooking = saved.data();
+        final savedTotal = savedBooking?['totalPrice'];
+        if (savedTotal is num) confirmedTotal = savedTotal.round();
+      } catch (error) {
+        debugPrint('讀取已建立訂單金額失敗，沿用送出金額：$error');
+      }
       debugPrint('[BookingSubmit] 13 booking created: $createdBookingId');
       if (!mounted) return;
 
@@ -2090,7 +2123,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
 
       if (isEcpayPayment) {
         debugPrint('[BookingSubmit] 14 processing payment');
-        final int finalTotal = _initialPaymentTotal(shop);
+        final int finalTotal = confirmedTotal;
 
         final int requestedAmount =
             resolvedPayAmountType == PaymentAmountType.deposit
@@ -2167,7 +2200,18 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
             endDate: _endDate,
             petCount: _selectedPetIds.length,
             roomTypeName: _selectedRoomType?['name']?.toString(),
-            totalPrice: _initialPaymentTotal(shop),
+            totalPrice: confirmedTotal,
+            bookingId: createdBookingId,
+            bookingSnapshot:
+                savedBooking ??
+                {
+                  'shopId': widget.shopId,
+                  'status': 'pending',
+                  'paymentMethod': paymentMethod,
+                  'payAmountType': resolvedPayAmountType,
+                  'depositAmount': depositAmount,
+                  'totalPrice': confirmedTotal,
+                },
           ),
         ),
       );
@@ -2529,6 +2573,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
       nights: _nights,
       selectedPetIds: _selectedPetIds,
       selectedTimeAddon: _selectedTimeAddon,
+      selectedDepartureAddon: _selectedDepartureAddon,
       selectedValueServices: _selectedValueServices,
       selectedCustomServices: _selectedCustomServices,
       selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -2888,6 +2933,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
               nights: _nights,
               selectedPetIds: _selectedPetIds,
               selectedTimeAddon: _selectedTimeAddon,
+              selectedDepartureAddon: _selectedDepartureAddon,
               selectedValueServices: _selectedValueServices,
               selectedCustomServices: _selectedCustomServices,
               selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -3007,7 +3053,8 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
           totalPrice: totalPrice,
           medicationEstimate: _medicationEstimate(shop),
           advanceMedication: _advanceMedicationAmount(shop) > 0,
-          medicationNeedsQuote: _medicationRequest.isNotEmpty &&
+          medicationNeedsQuote:
+              _medicationRequest.isNotEmpty &&
               medMap(shop['medicationSetting'])['enabled'] == true &&
               _medicationEstimate(shop) == null,
           originalTotal: discountInfo['originalTotal'],
@@ -3045,6 +3092,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
           pointAmount: _pointDiscountNtd,
 
           selectedTimeAddon: _selectedTimeAddon,
+          selectedDepartureAddon: _selectedDepartureAddon,
           selectedValueServices: _selectedValueServices,
           selectedCustomServices: _selectedCustomServices,
           selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -3094,6 +3142,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
     final List<Map<String, dynamic>> addons =
         BookingAddonsHelper.buildAddonsData(
           selectedTimeAddon: _selectedTimeAddon,
+          selectedDepartureAddon: _selectedDepartureAddon,
           selectedValueServices: _selectedValueServices,
           selectedCustomServices: _selectedCustomServices,
           selectedDailyTimedServices: _selectedDailyTimedServices,

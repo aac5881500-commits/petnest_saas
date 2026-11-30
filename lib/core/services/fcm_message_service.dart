@@ -370,7 +370,9 @@ class FcmMessageService {
 
       bool isShopMember = false;
 
-      if (shopId.isNotEmpty) {
+      // Customers can read their booking, but not another shop's staff roster.
+      // Route their own order without issuing a forbidden staff-membership read.
+      if (!isBookingCustomer && shopId.isNotEmpty) {
         final DocumentSnapshot<Map<String, dynamic>> memberSnapshot =
             await _firestore
                 .collection('shop_members')

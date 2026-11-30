@@ -18,6 +18,9 @@ import '../../../core/models/daily_care_journal_layout.dart';
 import '../../../core/models/daily_care_photo_model.dart';
 import '../../../core/models/daily_care_record_model.dart';
 import '../../../core/models/daily_care_setting_model.dart';
+import '../../../core/models/daily_care_stay_info.dart';
+import '../../../core/models/daily_care_date_helper.dart';
+import '../../../core/widgets/daily_care_card_surface.dart';
 import '../../../core/services/daily_care_photo_function_service.dart';
 import '../../../core/services/daily_care_photo_service.dart';
 import '../../../core/services/daily_care_photo_upload_service.dart';
@@ -51,6 +54,10 @@ class DailyCareRecordEditor extends StatefulWidget {
     this.showHeaderCard = true,
     this.showTaskSummary = true,
     this.onSaved,
+    this.initialSetting,
+    this.initialStay,
+    this.photosOverride,
+    this.pickPhotoOverride,
   });
 
   final String shopId;
@@ -86,6 +93,15 @@ class DailyCareRecordEditor extends StatefulWidget {
   /// 沒有傳入時沿用整頁流程：直接 Navigator.pop(context, true)。
   final VoidCallback? onSaved;
 
+  @visibleForTesting
+  final DailyCareSettingModel? initialSetting;
+  @visibleForTesting
+  final DailyCareStayInfo? initialStay;
+  @visibleForTesting
+  final Stream<List<DailyCarePhotoModel>>? photosOverride;
+  @visibleForTesting
+  final Future<Uint8List?> Function()? pickPhotoOverride;
+
   @override
   State<DailyCareRecordEditor> createState() => _DailyCareRecordEditorState();
 }
@@ -93,8 +109,16 @@ class DailyCareRecordEditor extends StatefulWidget {
 class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
   bool _loading = true;
   bool _saving = false;
+  String? _saveError;
   bool _locked = false;
   bool _hasMultiplePets = false;
+  DailyCareStayInfo _previewStay = const DailyCareStayInfo(
+    roomName: '',
+    pets: [],
+  );
+  String _previewShopName = '';
+  DailyCareRecordModel? _loadedRecord;
+  Stream<List<DailyCarePhotoModel>>? _photoStream;
   DailyCareSettingModel _setting = const DailyCareSettingModel();
 
   bool _uploadingPhoto = false;
@@ -119,7 +143,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
   final TextEditingController _generalNoteController = TextEditingController();
 
   String get _dailyCareRecordId {
-    return DailyCareRecordService.instance.buildRecordId(
+    return DailyCareRecordService.recordId(
       bookingId: widget.bookingId,
       recordDate: widget.recordDate,
       sessionIndex: widget.sessionIndex,
@@ -164,6 +188,15 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
   }
 
   Future<void> _load() async {
+    if (widget.initialSetting != null) {
+      _setting = widget.initialSetting!;
+      _previewStay =
+          widget.initialStay ??
+          DailyCareStayInfo(roomName: widget.roomName, pets: const []);
+      _locked = widget.readOnly;
+      setState(() => _loading = false);
+      return;
+    }
     try {
       _setting = await DailyCareSettingService.instance.getSetting(
         widget.shopId,
@@ -178,6 +211,11 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
               .doc(widget.bookingId)
               .get();
       final booking = bookingSnap.data();
+      _previewStay = DailyCareStayInfo.fromBookingMap(
+        booking ?? {},
+        fallbackRoomName: widget.roomName,
+      );
+      _previewShopName = (booking?['shopName'] ?? '').toString();
       final pets = booking?['pets'];
       final ids = booking?['petIds'];
       _hasMultiplePets =
@@ -221,6 +259,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
         );
 
     if (record == null) return;
+    _loadedRecord = record;
 
     for (final MapEntry<String, dynamic> entry in record.values.entries) {
       switch (entry.key) {
@@ -315,15 +354,20 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     }
 
     try {
-      final XFile? file = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 100,
-      );
-      if (file == null) return;
-      final Uint8List bytes = await file.readAsBytes();
+      final Uint8List? bytes;
+      if (widget.pickPhotoOverride != null) {
+        bytes = await widget.pickPhotoOverride!();
+      } else {
+        final XFile? file = await _imagePicker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 100,
+        );
+        bytes = await file?.readAsBytes();
+      }
+      if (bytes == null) return;
       if (!mounted) return;
       setState(() {
-        _pendingPhotos.add(bytes);
+        _pendingPhotos.add(bytes!);
         _uploadedPendingCount = 0;
       });
     } catch (e) {
@@ -467,6 +511,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
 
     setState(() {
       _saving = true;
+      _saveError = null;
     });
 
     try {
@@ -593,9 +638,11 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('確認完成失敗：$e')));
+      setState(
+        () => _saveError = e is FirebaseException && e.code == 'unauthorized'
+            ? '照片上傳被權限規則拒絕，請確認店家權限與 Storage 規則。所選照片仍保留，可修正後重試。'
+            : '確認完成失敗：$e',
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -622,6 +669,17 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
+        if (_saveError != null)
+          MaterialBanner(
+            content: Text(_saveError!),
+            leading: const Icon(Icons.error_outline),
+            actions: [
+              TextButton(
+                onPressed: () => setState(() => _saveError = null),
+                child: const Text('關閉'),
+              ),
+            ],
+          ),
         Expanded(
           child: ListView(
             padding: widget.padding,
@@ -1139,6 +1197,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
 
   /// 讀取本場照片。Firebase 尚未就緒時回空清單，避免整個面板失敗。
   Stream<List<DailyCarePhotoModel>> _recordPhotoStream() {
+    if (widget.photosOverride != null) return widget.photosOverride!;
     final String roomFilter =
         widget.serviceType == DailyCareServiceTypes.daycare
         ? ''
@@ -1161,7 +1220,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
 
   Widget _photoCard() {
     return StreamBuilder<List<DailyCarePhotoModel>>(
-      stream: _recordPhotoStream(),
+      stream: _photoStream ??= _recordPhotoStream(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           debugPrint('daily care photos stream error: ${snapshot.error}');
@@ -1192,15 +1251,16 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
         return _illustratedSection(
           cardKey: DailyCareJournalCardKeys.photos,
           title: '照護照片',
-          trailing: Text(
-            quotaText,
-            style: TextStyle(
-              fontSize: 12,
-              color: reachedLimit ? Colors.red : Colors.grey.shade700,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          trailing: null,
           children: <Widget>[
+            Text(
+              quotaText,
+              style: TextStyle(
+                fontSize: 12,
+                color: reachedLimit ? Colors.red : Colors.grey.shade700,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             Text(
               '每場最多 3 張，以已成功上傳的照片為準。文字可重複儲存，不會清掉或重複上傳既有照片。',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
@@ -1361,6 +1421,192 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 620) {
+                  return _liveCustomerPreview(photos);
+                }
+                return OutlinedButton.icon(
+                  key: const ValueKey('open-mobile-care-preview'),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('預覽客戶畫面'),
+                  onPressed: () {
+                    FocusScope.of(context).unfocus();
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(title: const Text('預覽客戶畫面')),
+                          body: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: _liveCustomerPreview(
+                              photos,
+                              fullScreen: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _liveCustomerPreview(
+    List<DailyCarePhotoModel> uploaded, {
+    bool fullScreen = false,
+  }) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        _temperatureController,
+        _humidityController,
+        _generalNoteController,
+        ..._customTextControllers.values,
+      ]),
+      builder: (context, _) {
+        final values = <String, dynamic>{
+          ..._values,
+          'temperature': _temperatureController.text.trim(),
+          'humidity': _humidityController.text.trim(),
+          if (_enabled('generalNote'))
+            'generalNote': _generalNoteController.text.trim(),
+          for (final entry in _customTextControllers.entries)
+            entry.key: entry.value.text.trim(),
+        };
+        final photos = <DailyCarePhotoModel>[
+          ...uploaded,
+          for (var i = _uploadedPendingCount; i < _pendingPhotos.length; i++)
+            DailyCarePhotoModel(
+              id: 'local-draft-$i',
+              shopId: widget.shopId,
+              bookingId: widget.bookingId,
+              roomId: widget.roomId,
+              roomName: widget.roomName,
+              recordDate: widget.recordDate,
+              sessionIndex: widget.sessionIndex,
+              sessionName: widget.sessionName,
+              previewUrl: '',
+              previewStoragePath: '',
+              dailyCareRecordId: _dailyCareRecordId,
+              localBytes: _pendingPhotos[i],
+              createdAt: null,
+            ),
+        ];
+        final record = DailyCareRecordModel(
+          id: _dailyCareRecordId,
+          shopId: widget.shopId,
+          bookingId: widget.bookingId,
+          roomId: widget.roomId,
+          roomName: widget.roomName,
+          recordDate: widget.recordDate,
+          sessionIndex: widget.sessionIndex,
+          sessionName: widget.sessionName,
+          values: values,
+          petNotes: _loadedRecord?.petNotes ?? {},
+          petReports: _loadedRecord?.petReports ?? {},
+          photoCount: photos.length,
+          createdAt: _loadedRecord?.createdAt,
+          updatedAt: _loadedRecord?.updatedAt,
+          serviceType: widget.serviceType,
+        );
+        final dateKey = DailyCareDateHelper.dateKey(widget.recordDate);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '顧客端即時預覽',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '選入照片即可預覽，尚未送出。相框只用於顯示；查看與下載照片不含相框。',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            if (fullScreen)
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: DailyCareJournalPageBackground(
+                          setting: _setting,
+                        ),
+                      ),
+                      DailyCareJournalRenderer(
+                        setting: _setting.copyWith(
+                          enabledFields: widget.enabledFields,
+                          customFields: widget.customFields,
+                        ),
+                        stay: _previewStay,
+                        dateKeys: [dateKey],
+                        selectedDateKey: dateKey,
+                        sessionTabs: [
+                          DailyCareJournalSessionTab(
+                            sessionIndex: widget.sessionIndex,
+                            sessionName: widget.sessionName,
+                          ),
+                        ],
+                        selectedSessionIndex: widget.sessionIndex,
+                        record: record,
+                        fallbackRoomName: widget.roomName,
+                        photos: photos,
+                        photosBoundToSelectedRecord: true,
+                        showPhotoSection: widget.photoEnabled,
+                        shopName: _previewShopName,
+                        isDaycare:
+                            widget.serviceType == DailyCareServiceTypes.daycare,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 640,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: DailyCareJournalPageBackground(
+                          setting: _setting,
+                        ),
+                      ),
+                      DailyCareJournalRenderer(
+                        setting: _setting.copyWith(
+                          enabledFields: widget.enabledFields,
+                          customFields: widget.customFields,
+                        ),
+                        stay: _previewStay,
+                        dateKeys: [dateKey],
+                        selectedDateKey: dateKey,
+                        sessionTabs: [
+                          DailyCareJournalSessionTab(
+                            sessionIndex: widget.sessionIndex,
+                            sessionName: widget.sessionName,
+                          ),
+                        ],
+                        selectedSessionIndex: widget.sessionIndex,
+                        record: record,
+                        fallbackRoomName: widget.roomName,
+                        photos: photos,
+                        photosBoundToSelectedRecord: true,
+                        showPhotoSection: widget.photoEnabled,
+                        shopName: _previewShopName,
+                        isDaycare:
+                            widget.serviceType == DailyCareServiceTypes.daycare,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         );
       },

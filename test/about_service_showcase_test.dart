@@ -233,7 +233,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, '服務項目'));
+    await tester.tap(find.widgetWithText(Tab, '服務與資訊'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('service-visual-storybook')));
     await tester.pump();

@@ -17,11 +17,13 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
     required this.bookingId,
     required this.roomName,
     this.shopId = '',
+    this.photoId,
   });
 
   final String bookingId;
   final String roomName;
   final String shopId;
+  final String? photoId;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,7 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('照護照片'),
         actions: <Widget>[
-          if (shopId.trim().isNotEmpty)
+          if (photoId == null && shopId.trim().isNotEmpty)
             TextButton(
               onPressed: () {
                 Navigator.push<void>(
@@ -71,7 +73,9 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
           }
 
           final List<DailyCarePhotoModel> photos =
-              snapshot.data ?? <DailyCarePhotoModel>[];
+              (snapshot.data ?? <DailyCarePhotoModel>[])
+                  .where((photo) => photoId == null || photo.id == photoId)
+                  .toList();
 
           if (photos.isEmpty) {
             return const _EmptyPhotoView();
@@ -165,7 +169,9 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  roomName.trim().isEmpty ? '店家每日回報照片' : '$roomName・店家每日回報照片',
+                  roomName.trim().isEmpty
+                      ? '每日回報、用藥與專屬服務照片'
+                      : '$roomName・每日回報、用藥與專屬服務照片',
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                 ),
               ],

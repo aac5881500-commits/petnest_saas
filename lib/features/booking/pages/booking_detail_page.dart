@@ -119,8 +119,9 @@ class BookingDetailPage extends StatelessWidget {
     required this.data,
     required this.docId,
     this.showCare = false,
+    this.showPayment = false,
   });
-  final bool showCare;
+  final bool showCare, showPayment;
 
   final Map<String, dynamic> data;
   final String docId;
@@ -135,6 +136,7 @@ class BookingDetailPage extends StatelessWidget {
             data: data,
             docId: docId,
             showCare: showCare,
+            showPayment: showPayment,
           ),
         );
       },
@@ -147,8 +149,9 @@ class _BookingDetailBody extends StatefulWidget {
     required this.data,
     required this.docId,
     this.showCare = false,
+    this.showPayment = false,
   });
-  final bool showCare;
+  final bool showCare, showPayment;
 
   final Map<String, dynamic> data;
   final String docId;
@@ -161,16 +164,24 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
     length: BookingDetailTab.values.length,
-    initialIndex: widget.showCare ? BookingDetailTab.services.index : 0,
+    initialIndex: widget.showPayment
+        ? BookingDetailTab.payment.index
+        : widget.showCare
+        ? BookingDetailTab.services.index
+        : 0,
     vsync: this,
   );
   final TextEditingController _last5Controller = TextEditingController();
   final FocusNode _last5FocusNode = FocusNode();
   final GlobalKey _messageSectionKey = GlobalKey();
   final GlobalKey _financeKey = GlobalKey();
+  final GlobalKey _paymentActionKey = GlobalKey();
+  late bool _focusPaymentAction = widget.showPayment;
   final ScrollController _scrollController = ScrollController();
   bool _loading = false;
   bool _creatingPayment = false;
+  Uint8List? _selectedProofBytes;
+  ({String url, String path, String id, String purpose})? _pendingProof;
   bool _autoCancelling = false;
   Timer? _expireTimer;
   Future<DailyCareSettingModel>? _dailyCareSettingFuture;
@@ -361,6 +372,10 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                       onOpenCare: () =>
                           _tabs.index = BookingDetailTab.services.index,
                       onCancel: () => _onCancel(view),
+                      onOpenPayment: () {
+                        _focusPaymentAction = true;
+                        _scrollToFinance();
+                      },
                       onContactShop: _scrollToMessageSection,
                       onRequestRefund: () => _onRequestRefund(view),
                     );
@@ -536,9 +551,18 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                                   bookingAllowsOnlinePayment:
                                       view.canCreateOnlinePaymentCandidate,
                                 );
+                            if (_focusPaymentAction &&
+                                _tabs.index == BookingDetailTab.payment.index &&
+                                (view.showBankTransferForm ||
+                                    shopSnapshot.connectionState !=
+                                        ConnectionState.waiting)) {
+                              _focusPaymentAction = false;
+                              _schedulePaymentScroll();
+                            }
                             return KeyedSubtree(
                               key: _financeKey,
                               child: BookingDetailFinanceSection(
+                                paymentActionKey: _paymentActionKey,
                                 showFeeDetailsInitially: true,
                                 onOpenServices: () => _tabs.index =
                                     BookingDetailTab.services.index,
@@ -549,6 +573,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                                 loading: _loading,
                                 creatingPayment: _creatingPayment,
                                 onUploadImage: _uploadImage,
+                                hasPendingProof: _pendingProof != null,
+                                selectedProofBytes: _selectedProofBytes,
                                 onSubmitDeposit: _submitDeposit,
                                 onDeleteTransferImage:
                                     _remindPaymentProofCannotDelete,
@@ -557,10 +583,18 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                                   flags: flags,
                                 ),
                                 onPayOnline: () =>
-                                    _showOnlinePaymentMethodSheet(
-                                      booking: data,
-                                      flags: flags,
-                                    ),
+                                    PaymentMethodType.isOnlinePayment(
+                                          view.paymentMethod,
+                                        ) &&
+                                        catalog.isEnabled(view.paymentMethod)
+                                    ? _createRemainingPayment(
+                                        booking: data,
+                                        paymentMethod: view.paymentMethod,
+                                      )
+                                    : _showOnlinePaymentMethodSheet(
+                                        booking: data,
+                                        flags: flags,
+                                      ),
                               ),
                             );
                           },
@@ -654,13 +688,21 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
 
   void _scrollToFinance() {
     _tabs.index = BookingDetailTab.payment.index;
+    _schedulePaymentScroll(exact: _focusPaymentAction);
+  }
+
+  void _schedulePaymentScroll({bool exact = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final BuildContext? target = _financeKey.currentContext;
+      if (!mounted || _tabs.index != BookingDetailTab.payment.index) return;
+      final BuildContext? target =
+          (exact ? _paymentActionKey.currentContext : null) ??
+          _financeKey.currentContext;
       if (target == null) {
         return;
       }
       Scrollable.ensureVisible(
         target,
+        alignment: exact ? 0.22 : 0,
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOut,
       );
@@ -1259,197 +1301,105 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
   }
 
   Future<void> _submitDeposit() async {
-    final String last5 = _last5Controller.text.trim();
-    final DocumentSnapshot<Map<String, dynamic>> bookingDoc =
-        await FirebaseFirestore.instance
-            .collection('bookings')
-            .doc(widget.docId)
-            .get();
-    final Map<String, dynamic> bookingData = SafeParse.parseMap(
-      bookingDoc.data(),
-    );
-    final bool settled = BookingSettlementMath.isSettlementConfirmed(
-      bookingData,
-    );
-    final InitialPaymentChoice initial =
-        BookingPaymentStatus.initialPaymentChoice(bookingData);
-    final String purpose = settled ? 'balance' : initial.purpose;
-    if (!BookingPaymentProof.hasImageForPurpose(bookingData, purpose)) {
-      if (!context.mounted) {
-        return;
-      }
-      final bool? confirm = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('尚未上傳轉帳截圖'),
-          content: const Text('你目前沒有上傳轉帳截圖，確定只送出後五碼嗎？'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('返回上傳'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('確定送出'),
-            ),
-          ],
-        ),
-      );
-      if (confirm != true) {
-        return;
-      }
-    }
-    if (last5.length != 5) {
-      if (!context.mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('請輸入正確的後五碼')));
-      return;
-    }
+    if (_loading) return;
+    final last5 = _last5Controller.text.trim();
+    setState(() => _loading = true);
     try {
-      setState(() {
-        _loading = true;
-      });
-      if (settled) {
-        await BookingPaymentProofFunctionService.instance.append(
-          bookingId: widget.docId,
-          imageUrl: '',
-          storagePath: '',
-          purpose: 'balance',
-          last5: last5,
-          amount: BookingSettlementMath.remainingDue(data: bookingData),
-        );
-      } else {
-        await BookingPaymentProofFunctionService.instance.append(
-          bookingId: widget.docId,
-          imageUrl: '',
-          storagePath: '',
-          purpose: initial.purpose,
-          last5: last5,
-          amount: initial.amount,
-        );
-      }
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('付款資料已送出')));
-    } catch (error, stack) {
-      BookingPaymentProofFunctionService.debugFail(
-        error,
-        stack,
-        stage: 'submitLast5',
-      );
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(BookingPaymentProofFunctionService.userMessage(error)),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _uploadImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      imageQuality: 75,
-    );
-    if (picked == null) {
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _loading = true;
-    });
-    try {
-      final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) {
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('圖片太大，請選擇 5MB 以下的圖片')));
-        setState(() {
-          _loading = false;
-        });
-        return;
-      }
-      final Map<String, dynamic> bookingData = SafeParse.parseMap(
+      final bookingData = SafeParse.parseMap(
         (await FirebaseFirestore.instance
                 .collection('bookings')
                 .doc(widget.docId)
                 .get())
             .data(),
       );
-      final bool settled = BookingSettlementMath.isSettlementConfirmed(
-        bookingData,
-      );
-      final InitialPaymentChoice initial =
-          BookingPaymentStatus.initialPaymentChoice(bookingData);
-      final String purpose = settled ? 'balance' : initial.purpose;
-      final int amount = settled
+      if (!mounted) return;
+      final settled = BookingSettlementMath.isSettlementConfirmed(bookingData);
+      final initial = BookingPaymentStatus.initialPaymentChoice(bookingData);
+      final purpose = settled ? 'balance' : initial.purpose;
+      final amount = settled
           ? BookingSettlementMath.remainingDue(data: bookingData)
           : initial.amount;
-      final String stamp = DateTime.now().millisecondsSinceEpoch.toString();
-      final String proofId = '${purpose}_$stamp';
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('booking_images')
-          .child(widget.docId)
-          .child('$stamp.jpg');
-      if (kDebugMode) {
-        debugPrint('[paymentProof] uploading path=${ref.fullPath}');
+      var pending = _pendingProof;
+      if (pending != null && pending.purpose != purpose) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('應付項目已變更，請重新選擇對應的轉帳證明。')));
+        return;
       }
-      await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
-      final String url = await ref.getDownloadURL();
-      try {
-        await BookingPaymentProofFunctionService.instance.append(
-          bookingId: widget.docId,
-          imageUrl: url,
-          storagePath: ref.fullPath,
-          purpose: purpose,
-          amount: amount,
-          last5: _last5Controller.text.trim(),
-          proofId: proofId,
-        );
-      } catch (error, stack) {
-        BookingPaymentProofFunctionService.debugFail(
-          error,
-          stack,
-          storagePath: ref.fullPath,
-          stage: 'append-after-storage',
-        );
-        if (!mounted) {
-          return;
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              BookingPaymentProofFunctionService.writeFailedMessage,
-            ),
+      final bytes = _selectedProofBytes;
+      final hasPhoto =
+          bytes != null ||
+          pending != null ||
+          BookingPaymentProof.hasImageForPurpose(bookingData, purpose);
+      final validLast5 = RegExp(r'^\d{5}$').hasMatch(last5);
+      final accountName = SafeParse.parseString(bookingData['accountName']);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: const Text('請核對轉帳資訊'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('收款戶名：${accountName.isEmpty ? '未提供，請向店家確認' : accountName}'),
+              Text('轉帳後五碼：${last5.isEmpty ? '尚未填寫' : last5}'),
+              const SizedBox(height: 12),
+              const Text(
+                '請核對銀行畫面顯示的收款戶名。若只顯示部分字元，請核對可見字元。戶名不符或有疑問時，請返回並透過訂單聯絡店家。',
+              ),
+              if (bytes != null)
+                BankTransferProofPreview(
+                  bytes: bytes,
+                  accountName: accountName,
+                ),
+              if (!hasPhoto) const Text('這次只送出轉帳後五碼。'),
+              if (!validLast5) const Text('請返回填寫正確的轉帳後五碼。'),
+            ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('返回核對'),
+            ),
+            FilledButton(
+              onPressed: validLast5
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('已核對，送出付款資料'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      if (pending == null && bytes != null) {
+        final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+        final ref = FirebaseStorage.instance
+            .ref()
+            .child('booking_images')
+            .child(widget.docId)
+            .child('$stamp.jpg');
+        await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+        pending = (
+          url: await ref.getDownloadURL(),
+          path: ref.fullPath,
+          id: '${purpose}_$stamp',
+          purpose: purpose,
         );
-        return;
+        _pendingProof = pending;
       }
-      if (!mounted) {
-        return;
-      }
+      await BookingPaymentProofFunctionService.instance.append(
+        bookingId: widget.docId,
+        imageUrl: pending?.url ?? '',
+        storagePath: pending?.path ?? '',
+        proofId: pending?.id ?? '',
+        purpose: purpose,
+        last5: last5,
+        amount: amount,
+      );
+      _pendingProof = null;
+      _selectedProofBytes = null;
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('付款資料已送出')));
@@ -1457,23 +1407,55 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
       BookingPaymentProofFunctionService.debugFail(
         error,
         stack,
-        stage: 'upload',
+        stage: 'submitPaymentProof',
       );
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(BookingPaymentProofFunctionService.userMessage(error)),
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
+      if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _uploadImage() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 75,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('圖片太大，請選擇 5MB 以下的圖片')));
+        return;
+      }
+      _selectedProofBytes = bytes;
+      _pendingProof = null;
+    } catch (error, stack) {
+      BookingPaymentProofFunctionService.debugFail(
+        error,
+        stack,
+        stage: 'pickImage',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('無法讀取照片，請重新選擇。')));
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+    if (mounted) await _submitDeposit();
   }
 
   Future<void> _remindPaymentProofCannotDelete(String _) async {

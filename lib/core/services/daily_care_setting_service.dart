@@ -666,6 +666,7 @@ class DailyCareSettingService {
           categoryIcons: incoming.categoryIcons,
           cardRadius: incoming.cardRadius,
           cardPadding: incoming.cardPadding,
+          journalTemplate: incoming.journalTemplate,
           cardGap: incoming.cardGap,
           showCardBorder: incoming.showCardBorder,
           photoRadius: incoming.photoRadius,

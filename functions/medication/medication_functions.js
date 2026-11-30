@@ -167,7 +167,7 @@ exports.manageBookingMedication = onCall({region}, async (req) => {
         const checkedIn = booking.checkInAt ? parseDate(booking.checkInAt) : null;
         const beforeCheckIn = !allSkipped && checkedIn && Number.isFinite(checkedIn.getTime()) && actual.getTime() < Math.floor(checkedIn.getTime() / 60000) * 60000;
         if (beforeCheckIn) assert(data.lateCheckInBackfill === true, "invalid-argument", "實際時間早於系統辦理入住時間；若為晚辦入住補登，請勾選確認");
-        assert(testWindow || new Date(task.scheduledAt).getTime() <= Date.now() + 30 * 60000 || data.result === "skipped" || (data.medicineResults && Object.values(data.medicineResults).length > 0 && Object.values(data.medicineResults).every((v) => v === "skipped")), "failed-precondition", "尚未到執行時間；若已不需執行請記錄未執行");
+        assert(testWindow || Date.parse(task.scheduledAt) - 60 * 60000 <= Date.now(), "failed-precondition", "用藥時段前 1 小時才開放填寫");
         const medicineResults = {};
         for (const id of task.medicineIds) {
           const value = data.medicineResults ? data.medicineResults[id] : data.result;

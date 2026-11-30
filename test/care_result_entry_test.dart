@@ -138,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TimePickerDialog), findsOneWidget);
     expect(find.byType(DatePickerDialog), findsNothing);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('套用時間'));
     await tester.pumpAndSettle();
     expect(saved, scheduled);
   });
@@ -461,7 +461,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TimePickerDialog), findsOneWidget);
     expect(find.byType(DatePickerDialog), findsNothing);
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('套用時間'));
     await tester.pumpAndSettle();
     expect(find.textContaining('2026-11-11（同上方時程）'), findsOneWidget);
     expect(tester.takeException(), isNull);

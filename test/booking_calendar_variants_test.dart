@@ -209,7 +209,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, '月曆設定'));
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-2')));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '週／分組'));
       await tester.pumpAndSettle();
@@ -258,12 +258,17 @@ void main() {
       await tester.ensureVisible(find.text('取消'));
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, '外觀設定'));
+      await tester.tap(find.byKey(const ValueKey('booking-workspace-0')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('booking-style-original')),
       );
-      await tester.tap(find.byKey(const ValueKey('booking-style-original')));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('booking-style-original')),
+          matching: find.byType(FilledButton),
+        ),
+      );
       await tester.pumpAndSettle();
       final value = tester
           .widget<BookingArrivalPreview>(find.byType(BookingArrivalPreview))

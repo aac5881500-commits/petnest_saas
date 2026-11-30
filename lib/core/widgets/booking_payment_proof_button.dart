@@ -73,6 +73,16 @@ class BookingPaymentProof {
     ).map((BookingPaymentProofRecord e) => e.imageUrl).toList();
   }
 
+  /// Only pending proof needs the prominent shortcut; history stays in finance.
+  static bool hasPendingReview(Map<String, dynamic> data) =>
+      records(data).any((record) {
+        if (record.confirmed) return false;
+        if (normalizePurpose(record.purpose) == 'balance') {
+          return BookingSettlementMath.remainingDue(data: data) > 0;
+        }
+        return !BookingPaymentStatus.initialPaymentChoice(data).settled;
+      });
+
   static String normalizePurpose(String purpose) {
     switch (purpose.trim()) {
       case 'balance':
@@ -295,24 +305,24 @@ class BookingPaymentProofButton extends StatelessWidget {
     super.key,
     required this.data,
     this.onConfirmDeposit,
+    this.summary = false,
   });
 
+  final bool summary;
   final Map<String, dynamic> data;
   final Future<void> Function()? onConfirmDeposit;
 
   @override
   Widget build(BuildContext context) {
-    if (!BookingPaymentProof.shouldShow(data) &&
-        BookingPaymentProof.records(data).isEmpty) {
+    final items = BookingPaymentProof.records(data);
+    if ((summary && !BookingPaymentProof.hasPendingReview(data)) ||
+        (items.isEmpty && (summary || !BookingPaymentProof.shouldShow(data)))) {
       return const SizedBox.shrink();
     }
-    final List<BookingPaymentProofRecord> items = BookingPaymentProof.records(
-      data,
-    );
     return OutlinedButton.icon(
       onPressed: () => _open(context, items),
       icon: const Icon(Icons.photo_outlined, size: 18),
-      label: const Text('查看付款回傳照片'),
+      label: Text(summary ? '付款回傳（${items.length}）' : '查看付款回傳照片'),
     );
   }
 
@@ -400,6 +410,7 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Padding(
@@ -429,7 +440,7 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
                 ],
               ),
             ),
-            Expanded(child: _body()),
+            Flexible(child: _body()),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -471,7 +482,10 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
 
   Widget _body() {
     if (widget.records.isEmpty) {
-      return const Center(child: Text('尚無付款回傳照片'));
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(heightFactor: 1, child: Text('尚無付款回傳照片')),
+      );
     }
     if (_preview != null) {
       return InteractiveViewer(
@@ -479,6 +493,7 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
         maxScale: 4,
         child: Image.network(
           _preview!.imageUrl,
+          height: 560,
           fit: BoxFit.contain,
           errorBuilder:
               (BuildContext context, Object error, StackTrace? stack) {
@@ -488,28 +503,55 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
       );
     }
     return ListView.separated(
+      shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       itemCount: widget.records.length,
-      separatorBuilder: (BuildContext context, int index) =>
-          const Divider(height: 1),
-      itemBuilder: (BuildContext context, int index) {
-        final BookingPaymentProofRecord item = widget.records[index];
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            '${item.purposeLabel}　NT\$ ${item.amount}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final item = widget.records[index];
+        final colors = Theme.of(context).colorScheme;
+        return Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: colors.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: colors.outlineVariant),
           ),
-          subtitle: Text(
-            '${_timeLabel(item.submittedAt)}\n'
-            '轉帳後五碼：${item.last5.isEmpty ? '—' : item.last5}　'
-            '${item.confirmed ? '已確認' : '未確認'}',
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            leading: CircleAvatar(
+              backgroundColor: colors.secondaryContainer,
+              foregroundColor: colors.onSecondaryContainer,
+              child: const Icon(Icons.photo_outlined, size: 20),
+            ),
+            title: Text(
+              '${item.purposeLabel} · NT\$ ${item.amount}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 4),
+                Text(_timeLabel(item.submittedAt)),
+                if (item.last5.isNotEmpty) Text('轉帳後五碼 ${item.last5}'),
+                const SizedBox(height: 5),
+                Text(
+                  item.confirmed ? '已確認' : '待店家確認',
+                  style: TextStyle(
+                    color: item.confirmed ? colors.primary : colors.tertiary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() => _preview = item),
           ),
-          isThreeLine: true,
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => setState(() {
-            _preview = item;
-          }),
         );
       },
     );

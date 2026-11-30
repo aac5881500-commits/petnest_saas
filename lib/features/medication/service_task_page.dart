@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'care_task_photo_field.dart';
+import 'care_opening_notice.dart';
+import 'dart:async';
 import 'booking_time_test_banner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -30,6 +34,8 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
   late final _booking = BookingService.instance.streamBooking(widget.bookingId);
   final _note = TextEditingController();
   String? _result;
+  Uint8List? _photoBytes;
+  bool _resultSaved = false;
   int? _expectedRevision;
   bool _loadedRecord = false;
   late final DateTime _scheduled = DateTime.parse(widget.scheduledAt);
@@ -37,14 +43,33 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
   bool _saving = false;
   String? _error;
   Map<String, dynamic> _latestBooking = const {};
+  DateTime get _opensAt => _scheduled.subtract(const Duration(hours: 1));
+
+  bool get _tooEarly =>
+      _opensAt.isAfter(DateTime.now()) &&
+      activeBookingTimeTest(_latestBooking, widget.bookingId) == null;
+
+  late final CareOpeningClock _openingClock;
+  void _refreshOpening() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _openingClock = CareOpeningClock(opensAt: _opensAt)
+      ..addListener(_refreshOpening);
+  }
+
   @override
   void dispose() {
+    _openingClock.dispose();
     _note.dispose();
     super.dispose();
   }
 
   Future<void> _save(DateTime? checkIn) async {
-    if (_saving) return;
+    if (_saving || _tooEarly) return;
     if (_result == null) {
       setState(() => _error = '請選擇執行結果。');
       return;
@@ -65,19 +90,30 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
       _error = null;
     });
     try {
-      await FirebaseFunctions.instanceFor(
-        region: 'asia-east1',
-      ).httpsCallable('recordBookingServiceTask').call({
-        'bookingId': widget.bookingId,
-        'taskId': widget.taskId,
-        'scheduledAt': widget.scheduledAt,
-        'result': _result,
-        if (_expectedRevision != null) 'expectedRevision': _expectedRevision,
-        'note': _note.text.trim(),
-        'actualAt': (_result == 'skipped' ? DateTime.now() : _actual)
-            .toUtc()
-            .toIso8601String(),
-      });
+      if (!_resultSaved) {
+        await FirebaseFunctions.instanceFor(
+          region: 'asia-east1',
+        ).httpsCallable('recordBookingServiceTask').call({
+          'bookingId': widget.bookingId,
+          'taskId': widget.taskId,
+          'scheduledAt': widget.scheduledAt,
+          'result': _result,
+          if (_expectedRevision != null) 'expectedRevision': _expectedRevision,
+          'note': _note.text.trim(),
+          'actualAt': (_result == 'skipped' ? DateTime.now() : _actual)
+              .toUtc()
+              .toIso8601String(),
+        });
+        _resultSaved = true;
+      }
+      if (_photoBytes case final bytes?) {
+        await uploadCareTaskPhoto(
+          bookingId: widget.bookingId,
+          taskId: widget.taskId,
+          kind: 'service',
+          bytes: bytes,
+        );
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -91,10 +127,17 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
       }
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
-        setState(() => _error = serviceResultErrorMessage(e));
+        setState(
+          () => _error = _resultSaved
+              ? '結果已儲存，照片上傳失敗，可再試一次。'
+              : serviceResultErrorMessage(e),
+        );
       }
     } catch (_) {
-      if (mounted) setState(() => _error = '無法儲存，請檢查連線後再試');
+      if (mounted)
+        setState(
+          () => _error = _resultSaved ? '結果已儲存，照片上傳失敗，可再試一次。' : '無法儲存，請檢查連線後再試',
+        );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -185,6 +228,8 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (writable)
+                        CareOpeningNotice(opensAt: _opensAt, locked: _tooEarly),
                       if (!writable) ...[
                         Text(
                           task.petId.isEmpty
@@ -203,23 +248,75 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
                           icon: Icons.fact_check_outlined,
                           title: '本次執行結果',
                           children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                            Row(
                               children: [
-                                for (final entry in const {
-                                  'done': '已完成',
-                                  'partial': '部分完成',
-                                  'skipped': '未執行',
-                                }.entries)
-                                  ChoiceChip(
-                                    label: Text(entry.value),
-                                    selected: _result == entry.key,
-                                    onSelected: _saving
-                                        ? null
-                                        : (_) => setState(
-                                            () => _result = entry.key,
+                                for (final (value, label, icon, color)
+                                    in const [
+                                      (
+                                        'done',
+                                        '已完成',
+                                        Icons.check_circle_outline,
+                                        Color(0xFF237546),
+                                      ),
+                                      (
+                                        'partial',
+                                        '部分完成',
+                                        Icons.pending_outlined,
+                                        Color(0xFF67469A),
+                                      ),
+                                      (
+                                        'skipped',
+                                        '未執行',
+                                        Icons.pause_circle_outline,
+                                        Color(0xFF626879),
+                                      ),
+                                    ])
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 3,
+                                      ),
+                                      child: OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 76),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 8,
                                           ),
+                                          foregroundColor: _result == value
+                                              ? Colors.white
+                                              : color,
+                                          backgroundColor: _result == value
+                                              ? color
+                                              : color.withValues(alpha: .06),
+                                          side: BorderSide(
+                                            color: color.withValues(alpha: .3),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed:
+                                            _saving || _tooEarly || _resultSaved
+                                            ? null
+                                            : () => setState(
+                                                () => _result = value,
+                                              ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(icon, size: 22),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              label,
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
@@ -236,7 +333,7 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
                               CareActualTimeField(
                                 scheduledAt: _scheduled,
                                 value: _actual,
-                                enabled: !_saving,
+                                enabled: !_saving && !_tooEarly,
                                 onChanged: (value) => setState(() {
                                   _actual = value;
                                   _error = null;
@@ -248,7 +345,7 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton(
-                                  onPressed: _saving
+                                  onPressed: _saving || _tooEarly
                                       ? null
                                       : () => setState(() {
                                           _actual = initialCareActualTime(
@@ -308,14 +405,32 @@ class _ServiceTaskPageState extends State<ServiceTaskPage> {
                               ),
                             ),
                           ),
+                        CareTaskPhotoField(
+                          bytes: _photoBytes,
+                          enabled: !_saving && !_tooEarly,
+                          hasPhoto:
+                              (_latestBooking['careTaskPhotos']
+                                  as Map?)?['service:${widget.taskId}'] !=
+                              null,
+                          onChanged: (bytes) =>
+                              setState(() => _photoBytes = bytes),
+                        ),
                         const SizedBox(height: 20),
                         FilledButton.icon(
-                          onPressed: _saving ? null : () => _save(checkIn),
+                          onPressed: _saving || _tooEarly || _result == null
+                              ? null
+                              : () => _save(checkIn),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 48),
                           ),
                           icon: const Icon(Icons.check),
-                          label: Text(_saving ? '正在儲存…' : '確認結果並同步給客戶'),
+                          label: Text(
+                            _saving
+                                ? '正在儲存…'
+                                : _resultSaved
+                                ? '完成照片上傳'
+                                : '確認結果並同步給客戶',
+                          ),
                         ),
                       ],
                     ],

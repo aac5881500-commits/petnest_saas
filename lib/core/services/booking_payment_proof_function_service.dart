@@ -39,7 +39,7 @@ class BookingPaymentProofFunctionService {
         storagePath: storagePath,
         stage: 'appendBookingPaymentProof',
       );
-      throw DaycareFunctionException(writeFailedMessage);
+      rethrow;
     }
   }
 
@@ -55,7 +55,9 @@ class BookingPaymentProofFunctionService {
         case 'internal':
         case 'unknown':
         case 'unavailable':
-          return writeFailedMessage;
+          return '目前無法儲存付款資料，請稍後再送出。';
+        case 'not-found':
+          return '找不到訂單或付款回傳服務尚未上線。';
         default:
           final String message = (error.message ?? '').trim();
           if (message.isNotEmpty &&

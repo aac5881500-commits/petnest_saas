@@ -336,7 +336,13 @@ void main() {
                   theme: theme,
                   setting: const HomeFaqSectionSetting(),
                   items: const [],
-                  phase: HomeInfoSectionPhase.empty,
+                  phase: resolveHomeInfoPhase(
+                    showOnHome: true,
+                    editorPreview: false,
+                    ready: true,
+                    failed: false,
+                    hasContent: false,
+                  ),
                   onOpen: () {},
                 ),
                 ModernHomeNewsSection(

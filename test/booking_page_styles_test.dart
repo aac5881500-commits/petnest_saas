@@ -97,13 +97,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '保留這段提醒');
     for (final style in BookingPageAppearance.styles.keys) {
-      final quick = style == 'cream' || style == 'house';
-      final picker = quick
-          ? find.descendant(
-              of: find.byKey(ValueKey('booking-quick-$style')),
-              matching: find.byType(FilledButton),
-            )
-          : find.byKey(ValueKey('booking-style-$style'));
+      final card = find.byKey(
+        ValueKey(
+          style == 'editorial'
+              ? 'booking-editorial-suite'
+              : style == 'cream' || style == 'house'
+              ? 'booking-quick-$style'
+              : 'booking-style-$style',
+        ),
+      );
+      final picker = find.descendant(
+        of: card,
+        matching: find.byType(FilledButton),
+      );
       await tester.ensureVisible(picker);
       await tester.tap(picker);
       await tester.pumpAndSettle();
@@ -112,7 +118,7 @@ void main() {
         '保留這段提醒',
       );
       expect(
-        find.text('即時預覽・${BookingPageAppearance.styles[style]}'),
+        find.textContaining('目前套裝：${BookingPageAppearance.styles[style]}'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

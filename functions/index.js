@@ -987,6 +987,8 @@ exports.manageDailyCarePetReport =
 exports.repairDailyCareRecordDates =
   require("./daily_care/repair_daily_care_record_dates")
       .repairDailyCareRecordDates;
+exports.uploadBookingCareTaskPhoto =
+    require("./daily_care/upload_booking_care_task_photo").uploadBookingCareTaskPhoto;
 exports.cleanupExpiredDailyCarePhotos =
   require("./daily_care/cleanup_expired_daily_care_photos")
       .cleanupExpiredDailyCarePhotos;

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // 檔案名稱：lib/features/booking/widgets/booking_detail/booking_detail_finance_section.dart
 // 功能說明：費用與付款：摘要、付款操作、明細展開、轉帳、付款紀錄、退房追加費用。
 
@@ -57,6 +59,9 @@ class BookingDetailFinanceSection extends StatefulWidget {
     required this.onDeleteTransferImage,
     required this.onPayOnline,
     this.onChangePayment,
+    this.paymentActionKey,
+    this.hasPendingProof = false,
+    this.selectedProofBytes,
     this.showFeeDetailsInitially = false,
     this.onOpenServices,
   });
@@ -72,6 +77,9 @@ class BookingDetailFinanceSection extends StatefulWidget {
   final void Function(String imageUrl) onDeleteTransferImage;
   final VoidCallback onPayOnline;
   final VoidCallback? onChangePayment;
+  final Key? paymentActionKey;
+  final bool hasPendingProof;
+  final Uint8List? selectedProofBytes;
   final bool showFeeDetailsInitially;
   final VoidCallback? onOpenServices;
 
@@ -281,6 +289,7 @@ class _BookingDetailFinanceSectionState
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
+                key: view.isBankTransfer ? null : widget.paymentActionKey,
                 onPressed: widget.creatingPayment ? null : widget.onPayOnline,
                 icon: widget.creatingPayment
                     ? const SizedBox(
@@ -600,6 +609,7 @@ class _BookingDetailFinanceSectionState
       children: <Widget>[
         Text(
           '銀行轉帳',
+          key: widget.paymentActionKey,
           style: TextStyle(
             fontSize: BookingDetailUi.bodySize,
             fontWeight: FontWeight.w600,
@@ -609,6 +619,19 @@ class _BookingDetailFinanceSectionState
         const SizedBox(height: 8),
         _copyRow('銀行', bankName),
         _copyRow('戶名', accountName),
+        if (accountName.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              '轉帳前請核對銀行畫面顯示的收款戶名。若戶名不同或有疑問，請先暫停轉帳，透過訂單聯絡店家。',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: Color(0xFFB42318),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         _copyRow('帳號', accountNumber),
         const SizedBox(height: 8),
         TextField(
@@ -625,6 +648,11 @@ class _BookingDetailFinanceSectionState
           ),
         ),
         const SizedBox(height: 10),
+        if (widget.hasPendingProof) const Text('照片已上傳。請按下方「送出付款資料」重試。'),
+        if (widget.selectedProofBytes case final bytes?) ...[
+          BankTransferProofPreview(bytes: bytes, accountName: accountName),
+          const SizedBox(height: 8),
+        ],
         if (BookingPaymentProof.records(view.raw).isEmpty)
           OutlinedButton.icon(
             onPressed: widget.loading ? null : widget.onUploadImage,
@@ -868,4 +896,57 @@ class _BookingDetailFinanceSectionState
       }).toList(),
     );
   }
+}
+
+class BankTransferProofPreview extends StatelessWidget {
+  const BankTransferProofPreview({
+    super.key,
+    required this.bytes,
+    required this.accountName,
+  });
+
+  final Uint8List bytes;
+  final String accountName;
+
+  static Widget _image(Uint8List bytes) => Image.memory(
+    bytes,
+    fit: BoxFit.contain,
+    errorBuilder: (_, _, _) => const Text('無法預覽這張照片'),
+  );
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    icon: const Icon(Icons.image_search_outlined),
+    label: const Text('查看這次回傳的截圖'),
+    onPressed: () => showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('轉帳截圖'),
+            if (accountName.isNotEmpty)
+              Text(
+                '收款戶名：' + accountName,
+                style: Theme.of(dialogContext).textTheme.bodyMedium,
+              ),
+          ],
+        ),
+        content: SizedBox(
+          width: 520,
+          height: MediaQuery.sizeOf(dialogContext).height * .55,
+          child: InteractiveViewer(
+            maxScale: 5,
+            child: Center(child: _image(bytes)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('返回核對'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

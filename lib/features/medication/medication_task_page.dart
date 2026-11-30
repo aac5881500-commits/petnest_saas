@@ -68,12 +68,6 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
   late String? _selectedTaskId = widget.inlineResult ? widget.taskId : null;
   bool _pendingOnly = false;
   bool? _medicationFilter;
-  late final _reportSetting = DailyCareSettingService.instance.streamSetting(
-    widget.shopId,
-  );
-
-  late final _reportProgress = DailyCareReportCenterService.instance
-      .streamToday(shopId: widget.shopId, canOperate: widget.canManage);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -197,79 +191,13 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
     ),
   );
 
-  Widget _buildDailyReport(Map<String, dynamic> booking) {
-    return StreamBuilder<DailyCareSettingModel>(
-      stream: _reportSetting,
-      builder: (context, snapshot) {
-        final setting = snapshot.data;
-        if (snapshot.hasError) {
-          return const Center(child: Text('無法讀取每日回報設定'));
-        }
-        if (setting == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final daycare = BookingKind.isDaycare(booking);
-        final enabled = daycare ? setting.daycareEnabled : setting.enabled;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!enabled)
-              const Card.outlined(
-                child: ListTile(
-                  leading: Icon(Icons.assignment_outlined),
-                  title: Text('店家尚未開啟每日回報'),
-                ),
-              )
-            else if (!AdminDailyCareReportShortcut.shouldShow(
-              booking,
-              setting: setting,
-            ))
-              const Card.outlined(
-                child: ListTile(
-                  leading: Icon(Icons.assignment_outlined),
-                  title: Text('本訂單目前沒有可填寫的每日回報'),
-                ),
-              )
-            else
-              StreamBuilder<DailyCareReportCenterSnapshot>(
-                stream: _reportProgress,
-                builder: (context, reports) {
-                  if (reports.hasError || (reports.data?.hasError ?? false)) {
-                    return const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('無法讀取回報進度，請稍後重試'),
-                    );
-                  }
-                  if (!reports.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  return OrderDailyCareProgressTable(
-                    sessions: reports.data!.items
-                        .where((item) => item.bookingId == widget.bookingId)
-                        .toList(),
-                    onSelect: (item) => DailyCareRecordEditLauncher.open(
-                      context: context,
-                      shopId: item.shopId,
-                      bookingId: item.bookingId,
-                      recordDate: item.recordDate,
-                      sessionIndex: item.sessionIndex,
-                      roomId: item.roomId,
-                      roomName: item.roomName,
-                      serviceType: item.serviceType,
-                      petIds: item.petIds,
-                      setting: setting,
-                      entitlement: item.entitlement,
-                      readOnly: item.reportsLocked,
-                      asDialog: true,
-                    ),
-                  );
-                },
-              ),
-          ],
-        );
-      },
-    );
-  }
+  Widget _buildDailyReport(Map<String, dynamic> booking) => _OrderDailyReport(
+    key: ValueKey<String>('daily-report-${widget.bookingId}'),
+    bookingId: widget.bookingId,
+    shopId: widget.shopId,
+    booking: booking,
+    canManage: widget.canManage,
+  );
 
   Widget _buildOrderRecords(
     BuildContext context,
@@ -704,6 +632,108 @@ class _OrderCareCount extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Own subscriptions with the rendered subtree. Lazy list children can unmount
+// when scrolling or when medication confirmation changes preceding sections.
+class _OrderDailyReport extends StatefulWidget {
+  const _OrderDailyReport({
+    super.key,
+    required this.shopId,
+    required this.bookingId,
+    required this.booking,
+    required this.canManage,
+  });
+  final String shopId, bookingId;
+  final Map<String, dynamic> booking;
+  final bool canManage;
+  @override
+  State<_OrderDailyReport> createState() => _OrderDailyReportState();
+}
+
+class _OrderDailyReportState extends State<_OrderDailyReport> {
+  late final _reportSetting = DailyCareSettingService.instance.streamSetting(
+    widget.shopId,
+  );
+
+  late final _reportProgress = DailyCareReportCenterService.instance
+      .streamToday(shopId: widget.shopId, canOperate: widget.canManage);
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = widget.booking;
+    return StreamBuilder<DailyCareSettingModel>(
+      stream: _reportSetting,
+      builder: (context, snapshot) {
+        final setting = snapshot.data;
+        if (snapshot.hasError) {
+          return const Center(child: Text('無法讀取每日回報設定'));
+        }
+        if (setting == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final daycare = BookingKind.isDaycare(booking);
+        final enabled = daycare ? setting.daycareEnabled : setting.enabled;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!enabled)
+              const Card.outlined(
+                child: ListTile(
+                  leading: Icon(Icons.assignment_outlined),
+                  title: Text('店家尚未開啟每日回報'),
+                ),
+              )
+            else if (!AdminDailyCareReportShortcut.shouldShow(
+              booking,
+              setting: setting,
+            ))
+              const Card.outlined(
+                child: ListTile(
+                  leading: Icon(Icons.assignment_outlined),
+                  title: Text('本訂單目前沒有可填寫的每日回報'),
+                ),
+              )
+            else
+              StreamBuilder<DailyCareReportCenterSnapshot>(
+                stream: _reportProgress,
+                builder: (context, reports) {
+                  if (reports.hasError || (reports.data?.hasError ?? false)) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('無法讀取回報進度，請稍後重試'),
+                    );
+                  }
+                  if (!reports.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return OrderDailyCareProgressTable(
+                    sessions: reports.data!.items
+                        .where((item) => item.bookingId == widget.bookingId)
+                        .toList(),
+                    onSelect: (item) => DailyCareRecordEditLauncher.open(
+                      context: context,
+                      shopId: item.shopId,
+                      bookingId: item.bookingId,
+                      recordDate: item.recordDate,
+                      sessionIndex: item.sessionIndex,
+                      roomId: item.roomId,
+                      roomName: item.roomName,
+                      serviceType: item.serviceType,
+                      petIds: item.petIds,
+                      setting: setting,
+                      entitlement: item.entitlement,
+                      readOnly: item.reportsLocked,
+                      asDialog: true,
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }

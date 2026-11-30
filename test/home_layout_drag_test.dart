@@ -154,7 +154,7 @@ void main() {
       scrollable.position.jumpTo(80);
       await tester.pump();
       expect(scrollable.position.pixels, 80);
-      final Rect viewport = tester.getRect(find.byType(ListView));
+      final Rect viewport = tester.getRect(find.byType(Scrollable));
       await _dragSection(tester, sectionId: 'rooms', target: viewport.center);
       expect(scrollable.position.pixels, greaterThan(40));
       expect(tester.takeException(), isNull);

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/booking/booking_addons_helper.dart';
 import 'package:petnest_saas/features/medication/medication_widgets.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dart';
@@ -162,7 +163,6 @@ class _ShopAddonPageState extends State<ShopAddonPage>
   /// 🔥 預設時間
   List<Map<String, dynamic>> _defaultTimeOptions() {
     return [
-      {"label": "正常入住", "price": 0, "desc": "一般營業時間內入住"},
       {"label": "09:00 - 09:59 入住", "price": 400, "desc": "提早入住（早上）"},
       {"label": "10:00 - 10:59 入住", "price": 200, "desc": "提早入住"},
       {"label": "20:01 - 21:00 退房", "price": 200, "desc": "延後退房"},
@@ -186,9 +186,15 @@ class _ShopAddonPageState extends State<ShopAddonPage>
         setState(() {
           enabled = data['enabled'] ?? false;
 
-          timeOptions = List<Map<String, dynamic>>.from(
-            data['timeOptions'] ?? _defaultTimeOptions(),
-          );
+          timeOptions = [
+            for (final item in List<Map<String, dynamic>>.from(
+              data['timeOptions'] ?? _defaultTimeOptions(),
+            ))
+              if (!BookingAddonsHelper.isStandardTimeAddon(item))
+                Map<String, dynamic>.of(item)
+                  ..remove('useInventory')
+                  ..remove('inventoryBindings'),
+          ];
 
           valueServices = _normalizeServices(
             data['valueServices'],
@@ -338,7 +344,9 @@ class _ShopAddonPageState extends State<ShopAddonPage>
           .doc('main')
           .set(<String, dynamic>{
             'enabled': enabled,
-            'timeOptions': timeOptions,
+            'timeOptions': timeOptions
+                .where((item) => !BookingAddonsHelper.isStandardTimeAddon(item))
+                .toList(),
             'valueServices': normalizedValueServices,
             'customServices': normalizedCustomServices,
             'dailyTimedServices': normalizedDailyTimedServices,
@@ -757,7 +765,7 @@ class _ShopAddonPageState extends State<ShopAddonPage>
   String _billingText(_AddonKind kind) {
     switch (kind) {
       case _AddonKind.time:
-        return '顧客每次預約只能選擇一個入住／退房時間方案。';
+        return '顧客每次預約可各選一個入住及退房時間方案。';
       case _AddonKind.value:
         return '整筆預約每項收一次，不乘寵物數或住宿晚數。範例：接送 NT\$300，兩隻住三晚仍為 NT\$300；不同項目分別計費。';
       case _AddonKind.custom:
@@ -883,10 +891,7 @@ class _ShopAddonPageState extends State<ShopAddonPage>
                 child: desktop
                     ? IndexedStack(
                         index: _tabController.index == 1 ? 1 : 0,
-                        children: [
-                          _desktopBody(),
-                          _medicationSettings(),
-                        ],
+                        children: [_desktopBody(), _medicationSettings()],
                       )
                     : _mobileBody(),
               ),
@@ -1481,7 +1486,7 @@ class _ShopAddonPageState extends State<ShopAddonPage>
                 ),
                 SizedBox(height: 2),
                 Text(
-                  '未啟用時，前台不會顯示時間加購方案',
+                  '啟用後自動提供免費的正常入住與正常退房。',
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ],
@@ -1651,7 +1656,7 @@ class _ShopAddonPageState extends State<ShopAddonPage>
     final String second = entry.kind == _AddonKind.daily
         ? '依寵物 × 入住日期 × 選擇時段計費'
         : entry.kind == _AddonKind.time
-        ? '顧客只能單選一個時間方案'
+        ? '入住與退房各可選一個時段。'
         : entry.kind == _AddonKind.value
         ? '整筆預約每項收一次，不乘寵物數或晚數'
         : '每隻勾選寵物收一次，不乘住宿天數';
@@ -1698,7 +1703,7 @@ class _ShopAddonPageState extends State<ShopAddonPage>
                     second,
                     style: const TextStyle(color: Color(0xFF4B5563)),
                   ),
-                  third,
+                  if (entry.kind != _AddonKind.time) third,
                 ],
               ),
             ),
@@ -1730,7 +1735,10 @@ class _ShopAddonPageState extends State<ShopAddonPage>
                     initialValue: (item['name'] ?? item['label'] ?? '')
                         .toString(),
                     decoration: InputDecoration(
-                      labelText: entry.kind == _AddonKind.time ? '時間名稱' : '名稱',
+                      labelText: entry.kind == _AddonKind.time ? '時段名稱' : '名稱',
+                      hintText: entry.kind == _AddonKind.time
+                          ? '例如 09:00–09:59 入住或 21:00 退房'
+                          : null,
                     ),
                     onChanged: (String value) {
                       if (item.containsKey('label') &&
@@ -1771,46 +1779,52 @@ class _ShopAddonPageState extends State<ShopAddonPage>
                         );
                 },
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: ValueKey<String>('${entry.key}-desc'),
-                initialValue: (item['desc'] ?? '').toString(),
-                minLines: 3,
-                maxLines: 5,
-                decoration: const InputDecoration(labelText: '前台介紹'),
-                onChanged: (String value) {
-                  item['desc'] = value;
-                  _markDirty();
-                },
-              ),
-              _applicableServicesField(item),
+              if (entry.kind != _AddonKind.time) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: ValueKey<String>('${entry.key}-desc'),
+                  initialValue: (item['desc'] ?? '').toString(),
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: '前台介紹'),
+                  onChanged: (String value) {
+                    item['desc'] = value;
+                    _markDirty();
+                  },
+                ),
+                _applicableServicesField(item),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        _formCard(
-          title: '此服務如何計費',
-          child: Text(
-            _billingText(entry.kind),
-            style: const TextStyle(height: 1.45),
+        if (entry.kind != _AddonKind.time) ...[
+          const SizedBox(height: 10),
+          _formCard(
+            title: '此服務如何計費',
+            child: Text(
+              _billingText(entry.kind),
+              style: const TextStyle(height: 1.45),
+            ),
           ),
-        ),
+        ],
         if (entry.kind == _AddonKind.daily) ...<Widget>[
           const SizedBox(height: 10),
           _dailySlotCard(item),
         ],
-        const SizedBox(height: 10),
-        ExpansionTile(
-          key: ValueKey('${entry.key}-inventory'),
-          initiallyExpanded: item['useInventory'] == true,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-          leading: const Icon(Icons.inventory_2_outlined),
-          title: const Text('進階設定：庫存連動'),
-          subtitle: Text(
-            item['useInventory'] == true ? '已開啟庫存扣除' : '選用 · 不使用庫存可略過',
+        if (entry.kind != _AddonKind.time) ...[
+          const SizedBox(height: 10),
+          ExpansionTile(
+            key: ValueKey('${entry.key}-inventory'),
+            initiallyExpanded: item['useInventory'] == true,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: const Text('進階設定：庫存連動'),
+            subtitle: Text(
+              item['useInventory'] == true ? '已開啟庫存扣除' : '選用 · 不使用庫存可略過',
+            ),
+            children: [_inventoryRow(item)],
           ),
-          children: [_inventoryRow(item)],
-        ),
+        ],
       ],
     );
   }

@@ -42,6 +42,7 @@ class BookingSummaryCard extends StatelessWidget {
     this.pointAmount = 0,
     this.petNames = const <String>[],
     required this.timeAddon,
+    this.departureAddon,
     required this.valueServices,
     required this.customServices,
     required this.customServicePrices,
@@ -84,7 +85,7 @@ class BookingSummaryCard extends StatelessWidget {
   final int couponDiscountAmount;
   final int pointAmount;
   final List<String> petNames;
-  final Map<String, dynamic>? timeAddon;
+  final Map<String, dynamic>? timeAddon, departureAddon;
   final List<Map<String, dynamic>> valueServices;
   final Map<String, List<String>> customServices;
   final Map<String, int> customServicePrices;
@@ -196,10 +197,10 @@ class BookingSummaryCard extends StatelessWidget {
       ),
     );
     final lines = <MapEntry<String, int>>[
-      if (timeAddon != null)
+      for (final option in [timeAddon, departureAddon].nonNulls)
         MapEntry(
-          timeAddon!['label']?.toString() ?? '入退房時間',
-          ((timeAddon!['price'] ?? 0) as num).toInt(),
+          option['label']?.toString() ?? '入退房時間',
+          ((option['price'] ?? 0) as num).toInt(),
         ),
       for (final v in valueServices)
         MapEntry(
@@ -398,6 +399,7 @@ class BookingSummaryCard extends StatelessWidget {
           title: '加值服務',
           children: <Widget>[
             if (timeAddon == null &&
+                departureAddon == null &&
                 valueServices.isEmpty &&
                 customServices.isEmpty &&
                 !_hasDailyTimedSelections())
@@ -409,8 +411,11 @@ class BookingSummaryCard extends StatelessWidget {
                 ),
               )
             else ...<Widget>[
-              if (timeAddon != null)
-                _infoRow('時間加購', '+NT\$ ${timeAddon!['price'] ?? 0}'),
+              for (final option in [timeAddon, departureAddon].nonNulls)
+                _infoRow(
+                  '${option['label'] ?? '時間加購'}',
+                  '+NT\$ ${option['price'] ?? 0}',
+                ),
               if (valueServices.isNotEmpty)
                 ...valueServices.map(
                   (e) => Padding(

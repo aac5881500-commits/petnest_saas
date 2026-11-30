@@ -17,6 +17,7 @@ class BookingSummaryHelper {
     required int nights,
     required List<String> selectedPetIds,
     required Map<String, dynamic>? selectedTimeAddon,
+    Map<String, dynamic>? selectedDepartureAddon,
     required List<Map<String, dynamic>> selectedValueServices,
     required Map<String, List<String>> selectedCustomServices,
 
@@ -43,8 +44,8 @@ class BookingSummaryHelper {
     int addonTotal = 0;
 
     /// 營業時間外入住
-    if (selectedTimeAddon != null) {
-      addonTotal += ((selectedTimeAddon['price'] ?? 0) as num).toInt();
+    for (final option in [selectedTimeAddon, selectedDepartureAddon].nonNulls) {
+      addonTotal += ((option['price'] ?? 0) as num).toInt();
     }
 
     /// 一般加值服務
@@ -131,6 +132,7 @@ class BookingSummaryHelper {
     required int nights,
     required List<String> selectedPetIds,
     required Map<String, dynamic>? selectedTimeAddon,
+    Map<String, dynamic>? selectedDepartureAddon,
     required List<Map<String, dynamic>> selectedValueServices,
     required Map<String, List<String>> selectedCustomServices,
 
@@ -147,6 +149,7 @@ class BookingSummaryHelper {
       nights: nights,
       selectedPetIds: selectedPetIds,
       selectedTimeAddon: selectedTimeAddon,
+      selectedDepartureAddon: selectedDepartureAddon,
       selectedValueServices: selectedValueServices,
       selectedCustomServices: selectedCustomServices,
       selectedDailyTimedServices: selectedDailyTimedServices,
@@ -192,6 +195,7 @@ class BookingSummaryHelper {
     int pointAmount = 0,
 
     required Map<String, dynamic>? selectedTimeAddon,
+    Map<String, dynamic>? selectedDepartureAddon,
     required List<Map<String, dynamic>> selectedValueServices,
     required Map<String, List<String>> selectedCustomServices,
 
@@ -242,6 +246,7 @@ class BookingSummaryHelper {
       nights: nights,
       selectedPetIds: selectedPetIds,
       selectedTimeAddon: selectedTimeAddon,
+      selectedDepartureAddon: selectedDepartureAddon,
       selectedValueServices: selectedValueServices,
       selectedCustomServices: selectedCustomServices,
       selectedDailyTimedServices: selectedDailyTimedServices,
@@ -282,6 +287,7 @@ class BookingSummaryHelper {
       pointAmount: pointAmount,
 
       timeAddon: selectedTimeAddon,
+      departureAddon: selectedDepartureAddon,
       // Display the whole stay amount, rather than the per-day unit price.
       valueServices: <Map<String, dynamic>>[
         ...selectedValueServices,

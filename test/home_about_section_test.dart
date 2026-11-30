@@ -364,6 +364,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('進階外觀'));
+      await tester.pumpAndSettle();
       if (find.text('文字對齊').evaluate().isEmpty) {
         await tester.tap(find.text('進階外觀'));
         await tester.pumpAndSettle();

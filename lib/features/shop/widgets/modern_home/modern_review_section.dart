@@ -55,6 +55,7 @@ class ModernReviewSection extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            key: const Key('home-review-see-all'),
             onTap: onOpen,
             borderRadius: BorderRadius.circular(16),
             child: Padding(

@@ -182,7 +182,21 @@ class BookingPaymentStatus {
 
   /// 安親「不收訂金／舊店員手動」不顯示付款期限；住宿維持訂金＋deadline。
   static bool showPaymentDeadline(Map<String, dynamic> data) {
-    if (isDepositConfirmed(data)) {
+    // This deadline belongs to the initial payment, never to a later settlement.
+    final status = (data['status'] ?? '').toString();
+    if (const {
+          'checked_in',
+          'checked_out',
+          'completed',
+          'cancelled',
+        }.contains(status) ||
+        isDepositConfirmed(data)) {
+      return false;
+    }
+    final target = resolvePayAmountType(data) == 'full'
+        ? resolveTotal(data)
+        : resolveDepositAmount(data);
+    if (target > 0 && resolvePaid(data) >= target) {
       return false;
     }
     if (isDaycare(data)) {

@@ -1,3 +1,7 @@
+import 'care_task_photo_field.dart';
+import 'care_opening_notice.dart';
+import 'dart:async';
+import 'dart:typed_data';
 import 'booking_time_test_banner.dart';
 import 'medication_fee_summary.dart';
 import 'medication_execution_overview.dart';
@@ -309,6 +313,7 @@ class MedicationSettingsPageState extends State<MedicationSettingsPage>
         'mixFree': false,
         'successOnly': false,
         'splitTypes': false,
+        'allowMultipleTypesPerArrangement': true,
         'dayRule': 'service_dates',
         'paymentTiming': 'checkout',
         ...raw,
@@ -490,6 +495,11 @@ class MedicationSettingsPageState extends State<MedicationSettingsPage>
                         ),
                         if (setting['enabled'] == true) ...[
                           const Divider(height: 28),
+                          _ruleSwitch(
+                            '同一筆安排可複選用藥類型',
+                            '關閉後每筆只選一種類型；可另外新增安排。費用依下方收費設定計算。',
+                            'allowMultipleTypesPerArrangement',
+                          ),
                           Text(
                             '接受的服務 · 已選 ${types.length} 項',
                             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -2239,6 +2249,9 @@ class _BookingMedicationRequestSectionState
     _items.removeWhere((item) => !pets.contains(item.petId));
   }
 
+  bool get _allowsMultipleTypes =>
+      widget.setting['allowMultipleTypesPerArrangement'] != false;
+
   List<String> get _allowedTypes => (widget.setting['types'] as List? ?? [])
       .whereType<String>()
       .where(medicationTypes.containsKey)
@@ -2287,6 +2300,9 @@ class _BookingMedicationRequestSectionState
       .join('、');
 
   String? _itemError(_MedicationDraftItem item, List<String> available) {
+    if (!_allowsMultipleTypes && item.types.length > 1) {
+      return '本店每筆安排限選一種類型，請重新選擇。';
+    }
     if (item.commonTimes.isEmpty &&
         !item.dates.values.any((times) => times.isNotEmpty)) {
       return '請先選擇用藥時間';
@@ -2634,33 +2650,60 @@ class _BookingMedicationRequestSectionState
                     'types',
                     '用藥',
                     draft.types.isEmpty ? '選擇用藥類型' : _arrangementTypes(draft),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
                       children: [
-                        for (final type in {...allowedTypes, ...draft.types})
-                          FilterChip(
-                            label: Text(
-                              medicationTypes[type] ?? type,
-                              style: style,
-                            ),
-                            shape: shape,
-                            selected: draft.types.contains(type),
-                            selectedColor: theme.primaryColor.withValues(
-                              alpha: .15,
-                            ),
-                            onSelected:
-                                !draft.types.contains(type) &&
-                                    draft.types.length >= capacity
-                                ? null
-                                : (selected) => change(() {
-                                    if (selected) {
-                                      draft.types.add(type);
-                                    } else {
-                                      draft.types.remove(type);
-                                    }
-                                  }),
-                          ),
+                        Text(
+                          _allowsMultipleTypes ? '可複選用藥類型' : '每筆安排限選一種',
+                          style: style,
+                        ),
+                        Text(
+                          [
+                                'visit',
+                                'day',
+                                'night',
+                              ].contains(widget.setting['mode'])
+                              ? _medCountRule(widget.setting)
+                              : medRule(widget.setting),
+                          style: style.copyWith(fontSize: 12),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final type in {
+                              ...allowedTypes,
+                              ...draft.types,
+                            })
+                              FilterChip(
+                                label: Text(
+                                  medicationTypes[type] ?? type,
+                                  style: style,
+                                ),
+                                shape: shape,
+                                selected: draft.types.contains(type),
+                                selectedColor: theme.primaryColor.withValues(
+                                  alpha: .15,
+                                ),
+                                onSelected:
+                                    !draft.types.contains(type) &&
+                                        (_allowsMultipleTypes
+                                            ? draft.types.length >= capacity
+                                            : capacity <= 0)
+                                    ? null
+                                    : (selected) => change(() {
+                                        if (selected) {
+                                          if (!_allowsMultipleTypes)
+                                            draft.types.clear();
+                                          draft.types.add(type);
+                                        } else {
+                                          draft.types.remove(type);
+                                        }
+                                      }),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -2869,22 +2912,34 @@ class _BookingMedicationRequestSectionState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final pet in widget.pets) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  "${pet['name'] ?? '貓咪'}",
-                  style: bodyStyle.copyWith(fontWeight: FontWeight.w700),
+          Container(
+            margin: const EdgeInsets.only(top: 6, bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: ShapeDecoration(color: theme.cardColor, shape: shape),
+            child: Row(
+              children: [
+                Icon(Icons.pets_outlined, size: 17, color: theme.primaryColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "${pet['name'] ?? '貓咪'}",
+                    style: bodyStyle.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-              TextButton.icon(
-                onPressed: _itemCount >= 20
-                    ? null
-                    : () => _editArrangement(pet),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('新增安排'),
-              ),
-            ],
+                FilledButton.tonalIcon(
+                  onPressed: _itemCount >= 20
+                      ? null
+                      : () => _editArrangement(pet),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    backgroundColor: theme.primaryColor.withValues(alpha: .12),
+                    foregroundColor: theme.textColor,
+                  ),
+                  icon: Icon(Icons.add, size: 18, color: theme.primaryColor),
+                  label: const Text('安排用藥'),
+                ),
+              ],
+            ),
           ),
           for (final item in _items.where(
             (item) => item.petId == medPetId(pet),
@@ -4180,6 +4235,8 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
   late DateTime actual =
       DateTime.tryParse('${task['actualAt'] ?? ''}') ??
       initialCareActualTime(scheduled, DateTime.now());
+  Uint8List? _carePhotoBytes;
+  Map<String, dynamic>? _savedResultResponse;
   bool saving = false;
   bool lateCheckInBackfill = false;
   DateTime? _recordDate(Object? value) {
@@ -4203,8 +4260,27 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
             checkIn.millisecondsSinceEpoch ~/ 60000;
   }
 
+  DateTime get _opensAt => scheduled.subtract(const Duration(hours: 1));
+
+  bool get _tooEarly =>
+      _opensAt.isAfter(DateTime.now()) &&
+      activeBookingTimeTest(widget.booking, widget.bookingId) == null;
+
+  late final CareOpeningClock _openingClock;
+  void _refreshOpening() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _openingClock = CareOpeningClock(opensAt: _opensAt)
+      ..addListener(_refreshOpening);
+  }
+
   @override
   void dispose() {
+    _openingClock.dispose();
     note.dispose();
     super.dispose();
   }
@@ -4368,7 +4444,7 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
   }
 
   Future<void> _save() async {
-    if (saving) return;
+    if (saving || _tooEarly) return;
     FocusScope.of(context).unfocus();
     final values = medicines.length > 1 ? results.values : [result ?? ''];
     if (medicines.isEmpty || values.any((value) => value.isEmpty)) {
@@ -4403,6 +4479,7 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
     final onRecorded = widget.onRecorded;
     try {
       final response =
+          _savedResultResponse ??
           await (widget.recordTask ??
               (payload) => medCall('manageBookingMedication', payload))({
             'bookingId': widget.bookingId,
@@ -4422,6 +4499,15 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
           });
       if (!mounted) return;
       if (response['ok'] != true) throw StateError('尚未確認儲存成功，請重新讀取紀錄確認');
+      _savedResultResponse = response;
+      if (_carePhotoBytes case final bytes?) {
+        await uploadCareTaskPhoto(
+          bookingId: widget.bookingId,
+          taskId: '${task['id']}',
+          kind: 'medication',
+          bytes: bytes,
+        );
+      }
       var saved = medMap(response['medication']);
       if (saved.isEmpty && widget.onSaved != null) {
         final fresh = await FirebaseFirestore.instance
@@ -4458,7 +4544,9 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
       if (mounted) {
         setState(() {
           saving = false;
-          validation = medicationErrorMessage(error);
+          validation = _savedResultResponse != null
+              ? '結果已儲存，照片上傳失敗，可再試一次。'
+              : medicationErrorMessage(error);
         });
       }
     }
@@ -4489,6 +4577,7 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                     booking: widget.booking,
                     bookingId: widget.bookingId,
                   ),
+                  CareOpeningNotice(opensAt: _opensAt, locked: _tooEarly),
                   Text('記錄執行結果', style: Theme.of(ctx).textTheme.titleLarge),
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
@@ -4548,6 +4637,7 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                     ),
                   ),
                   const SizedBox(height: 20),
+
                   if (medicines.length > 1) const Text('請分別選擇每種藥品的結果。'),
                   for (final medicine in medicines) ...[
                     ListTile(
@@ -4563,7 +4653,9 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                         '${medicineDetails['${medicine['id']}']?['instruction'] ?? _recordedMedicine(task, medicine)['instruction'] ?? ''}',
                       ),
                       trailing: TextButton.icon(
-                        onPressed: () => _editMedicine(medicine),
+                        onPressed: _tooEarly
+                            ? null
+                            : () => _editMedicine(medicine),
                         icon: Icon(
                           medicineDetails.containsKey('${medicine['id']}')
                               ? Icons.check_circle_outline
@@ -4587,13 +4679,15 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                     const SizedBox(height: 10),
                     resultChoices(
                       medicines.length == 1 ? result : results[medicine['id']],
-                      (value) => update(() {
-                        if (medicines.length == 1) {
-                          result = value;
-                        } else {
-                          results['${medicine['id']}'] = value;
-                        }
-                      }),
+                      _tooEarly
+                          ? null
+                          : (value) => update(() {
+                              if (medicines.length == 1) {
+                                result = value;
+                              } else {
+                                results['${medicine['id']}'] = value;
+                              }
+                            }),
                       canMix: medicine['mix'] == true,
                     ),
                     const SizedBox(height: 20),
@@ -4607,13 +4701,14 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                     CareActualTimeField(
                       scheduledAt: scheduled,
                       value: actual,
+                      enabled: !_tooEarly && !saving,
                       onChanged: (value) => update(() => actual = value),
                     ),
                   if (_beforeCheckIn)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: lateCheckInBackfill,
-                      onChanged: saving
+                      onChanged: saving || _tooEarly
                           ? null
                           : (value) => update(
                               () => lateCheckInBackfill = value == true,
@@ -4623,8 +4718,21 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
                         '系統辦理入住：${medDate(widget.booking['checkInAt'])}。若確實在此之前已入住並執行，請勾選確認；說明可不填。否則請修正實際時間。',
                       ),
                     ),
+                  if (entry != null)
+                    CareTaskPhotoField(
+                      bytes: _carePhotoBytes,
+                      enabled: !saving && !_tooEarly,
+                      hasPhoto:
+                          medMap(
+                            widget.booking['careTaskPhotos'],
+                          )['medication:${task['id']}'] !=
+                          null,
+                      onChanged: (bytes) =>
+                          update(() => _carePhotoBytes = bytes),
+                    ),
                   TextField(
                     controller: note,
+                    enabled: !saving,
                     maxLines: 3,
                     onChanged: (_) {
                       if (validation != null) update(() => validation = null);
@@ -4644,7 +4752,11 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Text(
-                saving ? '正在儲存，請稍候…完成後會自動關閉' : '尚未儲存成功：$validation',
+                saving
+                    ? '正在儲存，請稍候…完成後會自動關閉'
+                    : _savedResultResponse != null
+                    ? validation!
+                    : '尚未儲存成功：$validation',
                 style: TextStyle(
                   color: saving
                       ? Theme.of(ctx).colorScheme.primary
@@ -4657,8 +4769,14 @@ class _MedicationResultFormState extends State<_MedicationResultForm> {
             child: Align(
               alignment: Alignment.centerRight,
               child: FilledButton(
-                onPressed: saving ? null : _save,
-                child: Text(saving ? '儲存中…' : '儲存結果'),
+                onPressed: saving || _tooEarly ? null : _save,
+                child: Text(
+                  saving
+                      ? '儲存中…'
+                      : _savedResultResponse != null
+                      ? '完成照片上傳'
+                      : '儲存結果',
+                ),
               ),
             ),
           ),

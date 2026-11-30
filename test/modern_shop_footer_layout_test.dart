@@ -48,8 +48,8 @@ void main() {
       expect(find.text('營業時間・地址・聯絡方式'), findsOneWidget);
       await tester.tap(find.text('店家資訊'));
       await tester.pumpAndSettle();
-      expect(find.text('開啟地圖'), findsOneWidget);
-      expect(find.text('LINE'), findsOneWidget);
+      expect(find.text('查看地圖'), findsOneWidget);
+      expect(find.text('加入 LINE'), findsOneWidget);
       expect(
         find
             .textContaining('12345678')
@@ -60,9 +60,9 @@ void main() {
             ),
         isFalse,
       );
-      await tester.ensureVisible(find.text('撥打電話'));
+      await tester.ensureVisible(find.text('電話聯絡'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('撥打電話'));
+      await tester.tap(find.text('電話聯絡'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
@@ -104,8 +104,8 @@ void main() {
       await tester.tap(find.text('店家資訊'));
       await tester.pumpAndSettle();
       expect(find.text('貓咪旅店很長的店名也可以完整閱讀'), findsOneWidget);
-      expect(find.text('撥打電話'), findsNothing);
-      expect(find.text('LINE'), findsNothing);
+      expect(find.text('電話聯絡'), findsNothing);
+      expect(find.text('加入 LINE'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

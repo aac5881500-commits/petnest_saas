@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/stay_booking_preparation.dart';
 // 檔案名稱：lib/core/services/booking_service.dart
 // 功能說明：預約服務層（區間預約版）
 
@@ -812,6 +813,10 @@ class BookingService {
 
     if (status == 'cancelled') {
       throw Exception('訂單已取消，無法入住');
+    }
+
+    if (StayBookingPreparation.needsMedicationReview(data)) {
+      throw StateError('請先完成用藥核對，再辦理入住');
     }
 
     if (shopId.isEmpty) {

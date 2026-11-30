@@ -15,6 +15,7 @@ class BookingDetailSummaryCard extends StatefulWidget {
     super.key,
     required this.view,
     required this.onCancel,
+    this.onOpenPayment,
     required this.onContactShop,
     this.onRequestRefund,
     this.onOpenCare,
@@ -22,6 +23,7 @@ class BookingDetailSummaryCard extends StatefulWidget {
 
   final BookingDetailViewData view;
   final VoidCallback onCancel;
+  final VoidCallback? onOpenPayment;
   final VoidCallback onContactShop;
   final VoidCallback? onRequestRefund;
   final VoidCallback? onOpenCare;
@@ -309,6 +311,20 @@ class _BookingDetailSummaryCardState extends State<BookingDetailSummaryCard> {
             ),
           ),
           const SizedBox(height: 18),
+          if (view.paymentShortcutLabel case final label?)
+            if (widget.onOpenPayment != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: widget.onOpenPayment,
+                  icon: Icon(
+                    view.isBankTransfer
+                        ? Icons.account_balance_outlined
+                        : Icons.payment,
+                  ),
+                  label: Text(label),
+                ),
+              ),
           if (view.canCancel) ...<Widget>[
             const SizedBox(height: 8),
             Align(
@@ -320,10 +336,17 @@ class _BookingDetailSummaryCardState extends State<BookingDetailSummaryCard> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: view.contactShopInsteadOfCancel
                       ? BookingDetailUi.of(context).primary
-                      : BookingDetailUi.of(context).muted,
-                  side: BorderSide(color: BookingDetailUi.of(context).border),
+                      : Theme.of(context).colorScheme.error,
+                  side: BorderSide(
+                    color: view.contactShopInsteadOfCancel
+                        ? BookingDetailUi.of(context).border
+                        : Theme.of(context).colorScheme.error,
+                  ),
                 ),
-                child: Text(view.contactShopInsteadOfCancel ? '聯絡店家' : '取消訂單'),
+                child: Text(
+                  view.contactShopInsteadOfCancel ? '聯絡店家' : '取消訂單',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ] else if (view.canRequestRefund) ...<Widget>[

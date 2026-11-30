@@ -110,7 +110,8 @@ class DailyCareJournalDemoData {
               recordDate: recordDate,
               sessionIndex: safeSession,
               sessionName: tabs[safeSession].sessionName,
-              previewUrl: '',
+              previewUrl:
+                  'assets/images/care_demo_${const ['rest', 'meal', 'play'][index]}_v2.png',
               previewStoragePath: '',
               createdAt: DateTime(2026, 9, 16, 10, 32),
             );
@@ -215,6 +216,7 @@ class DailyCareFullJournalPreview extends StatefulWidget {
     required this.sessionIndex,
     this.showPhotos = true,
     this.usePhoneFrame = true,
+    this.canvasOnly = false,
     this.shopName = '',
     this.shopLogoUrl = '',
     this.phoneSize = DailyCarePreviewPhoneSize.standard,
@@ -228,6 +230,7 @@ class DailyCareFullJournalPreview extends StatefulWidget {
   final int sessionIndex;
   final bool showPhotos;
   final bool usePhoneFrame;
+  final bool canvasOnly;
   final String shopName;
   final String shopLogoUrl;
   final DailyCarePreviewPhoneSize phoneSize;
@@ -300,7 +303,7 @@ class _DailyCareFullJournalPreviewState
       shopLogoUrl: widget.shopLogoUrl,
       isDaycare: widget.isDaycare,
       offerName: widget.isDaycare ? '示範安親' : 'A1',
-      footer: const DailyCarePreviewServiceButtons(),
+      footer: widget.canvasOnly ? null : const DailyCarePreviewServiceButtons(),
       onDateSelected: (String dateKey) {
         setState(() {
           _selectedDateKey = dateKey;
@@ -312,6 +315,13 @@ class _DailyCareFullJournalPreviewState
         });
       },
     );
+
+    if (widget.canvasOnly) {
+      return ColoredBox(
+        color: widget.setting.resolvedPageColor(),
+        child: journal,
+      );
+    }
 
     final Widget phoneScreen = Stack(
       children: <Widget>[

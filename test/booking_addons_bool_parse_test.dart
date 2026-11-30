@@ -5,6 +5,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_addons_helper.dart';
 
 void main() {
+  test('正常入退房自動補齊，舊的正常方案不重複列出', () {
+    final choices = BookingAddonsHelper.timeChoices([
+      {'label': '正常入住', 'price': 0},
+      {'label': '正常退房', 'price': 0},
+      {'label': '09:00 入住', 'price': 200},
+      {'label': '21:00 退房', 'price': 300},
+    ]);
+    expect(BookingAddonsHelper.timeChoices(null), hasLength(2));
+    expect(choices.map((item) => item['label']), [
+      '正常入住',
+      '正常退房',
+      '09:00 入住',
+      '21:00 退房',
+    ]);
+    expect(BookingAddonsHelper.isDepartureTimeAddon(choices[1]), isTrue);
+    expect(BookingAddonsHelper.isTimeChoiceSelected(null, choices[1]), isTrue);
+    expect(BookingAddonsHelper.selectTimeAddon(choices[1]), isNull);
+    expect(BookingAddonsHelper.selectTimeAddon(choices[3]), choices[3]);
+    expect(
+      BookingAddonsHelper.isTimeChoiceSelected(choices[3], choices[1]),
+      isFalse,
+    );
+  });
+
   group('BookingAddonsHelper.parseBool', () {
     test('bool 維持原值', () {
       expect(BookingAddonsHelper.parseBool(true), isTrue);

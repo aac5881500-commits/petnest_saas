@@ -42,7 +42,7 @@ void main() {
         expect(s.resolvedMode(false), s.resolvedMode(true));
         expect(s.isFixed(false), ['pull', 'compact'].contains(mode));
       }
-      expect(legacy.copyWith(enabled: false).isFixed(false), isFalse);
+      expect(legacy.copyWith(enabled: false).isFixed(false), isTrue);
     },
   );
 
@@ -197,7 +197,7 @@ void main() {
   );
 
   testWidgets(
-    'hidden fields and actions are omitted and field order is respected',
+    'required shop fields remain visible and preferred field order is respected',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -221,9 +221,9 @@ void main() {
           ),
         ),
       );
-      expect(find.text('貓咪旅店很長的店家名稱'), findsNothing);
-      expect(find.text('撥打電話'), findsNothing);
-      expect(find.text('聯絡電話'), findsNothing);
+      expect(find.text('貓咪旅店很長的店家名稱'), findsOneWidget);
+      expect(find.text('電話聯絡'), findsOneWidget);
+      expect(find.text('02-12345678'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('地址')).dy,
         lessThan(tester.getTopLeft(find.text('營業時間')).dy),

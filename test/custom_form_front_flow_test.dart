@@ -174,9 +174,7 @@ void main() {
 
   testWidgets('新增寵物不再顯示店家自訂題目', (WidgetTester tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AddPetPage(shopId: 'shop-a'),
-      ),
+      const MaterialApp(home: AddPetPage(shopId: 'shop-a')),
     );
     await tester.pump();
     expect(find.text('飲食習慣'), findsNothing);
@@ -189,9 +187,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AddPetPage(shopId: 'shop-a'),
-      ),
+      const MaterialApp(home: AddPetPage(shopId: 'shop-a')),
     );
     await tester.pump();
     expect(find.textContaining('飲食習慣'), findsNothing);
@@ -202,18 +198,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AddPetPage(
-          shopId: 'shop-a',
-        ),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(home: AddPetPage(shopId: 'shop-a')));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '新增寵物'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('請完成必填'), findsWidgets);
+    expect(find.textContaining('請填寫：'), findsWidgets);
   });
 
   testWidgets('送出訂單表單關閉時維持原送單流程', (WidgetTester tester) async {
@@ -309,13 +299,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AddPetPage(
-          shopId: 'shop-a',
-        ),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(home: AddPetPage(shopId: 'shop-a')));
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

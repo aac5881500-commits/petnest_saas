@@ -51,7 +51,7 @@ exports.recordBookingServiceTask = onCall({region: "asia-east1"}, async (req) =>
         "invalid-argument", "實際時間早於入住時間，請修改時間");
     check(testWindow || actual.getTime() <= now + 60000,
         "invalid-argument", "實際時間晚於現在，請修改時間");
-    check(testWindow || result === "skipped" || Date.parse(task.scheduledAt) <= actual.getTime() + 30 * 60000, "failed-precondition", "尚未到服務時間，若取消請填寫未執行原因");
+    check(testWindow || Date.parse(task.scheduledAt) - 60 * 60000 <= now, "failed-precondition", "預約時段前 1 小時才開放填寫");
     const record = {revision: Number(task.record?.revision || 0) + 1, scheduledAt: task.scheduledAt, actualAt: actual.toISOString(), result, note,
       by: req.auth.uid, byName: String((req.auth.token || {}).name || "店家人員").slice(0, 100),
       recordedAt: new Date(now).toISOString(), title: task.title, petId: task.petId, ...(testWindow ? {timeTest: testWindow} : {})};

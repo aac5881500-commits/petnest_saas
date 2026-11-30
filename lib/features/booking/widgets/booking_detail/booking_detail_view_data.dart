@@ -714,6 +714,20 @@ class BookingDetailViewData {
     return ShopPaymentMethods.isManualBankTransferPayment(paymentMethod);
   }
 
+  String? get paymentShortcutLabel {
+    if (dueNowAmount <= 0 ||
+        status == 'cancelled' ||
+        BookingSettlementMath.isSettlementLocked(raw))
+      return null;
+    if (showBankTransferForm) return '查看轉帳帳號';
+    if (PaymentMethodType.isOnlinePayment(paymentMethod) &&
+        canCreateOnlinePaymentCandidate &&
+        depositStatus != 'pending_review') {
+      return '繼續付款';
+    }
+    return null;
+  }
+
   bool get showBankTransferForm {
     if (!isBankTransfer) {
       return false;

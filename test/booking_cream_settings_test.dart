@@ -147,11 +147,11 @@ void main() {
         find.byKey(const ValueKey('booking-service-template-premium')),
         findsNothing,
       );
-      final preview = find.widgetWithText(ChoiceChip, '即時預覽');
+      final preview = find.byKey(const ValueKey('booking-workspace-1'));
       await tester.ensureVisible(preview);
       await tester.tap(preview);
       await tester.pumpAndSettle();
-      final third = find.byKey(const ValueKey('suite-preview-3'));
+      final third = find.byKey(const ValueKey('booking-step-3'));
       await tester.ensureVisible(third);
       await tester.tap(third);
       await tester.pumpAndSettle();

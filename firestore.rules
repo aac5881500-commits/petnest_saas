@@ -6604,7 +6604,7 @@ allow read: if signedIn() && (
 
 allow create: if signedIn()
 
-  && !request.resource.data.keys().hasAny(['medication', 'medicationRequest', 'careServiceRecords'])
+  && !request.resource.data.keys().hasAny(['medication', 'medicationRequest', 'careServiceRecords', 'careTaskPhotos'])
 
   && validCatBooking(request.resource.data)
 
@@ -6628,7 +6628,7 @@ allow create: if signedIn()
 
 allow update: if signedIn() &&
 
-  !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careServiceRecords']) &&
+  !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careServiceRecords', 'careTaskPhotos']) &&
 
   (
 
@@ -7780,7 +7780,8 @@ match /daily_care_photos/{photoId} {
 
   // 只有店家人員 / Root Admin 可以建立照片紀錄
 
-  allow create: if signedIn()
+  allow create: if signedIn() && !photoId.matches('task_.*')
+    && !request.resource.data.keys().hasAny(['taskKey'])
 
     && request.resource.data.shopId is string
 
@@ -7818,7 +7819,8 @@ match /daily_care_photos/{photoId} {
 
   // 店員誤傳照片時允許刪除；訂單結清／完成後不可刪。
 
-  allow delete: if signedIn()
+  allow delete: if signedIn() && !photoId.matches('task_.*')
+    && !resource.data.keys().hasAny(['taskKey'])
 
     && (
 

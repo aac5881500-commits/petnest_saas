@@ -11,7 +11,8 @@ class HttpsError extends Error {
     super(message); this.code = code;
   }
 }
-function fixture() {
+function fixture(now = Date.now) {
+  class Clock extends Date { static now() { return now(); } }
   const docs = {"bookings/b": booking(), "shops/s": {ownerUid: "owner"}, "shops/s/addons/main": {enabled: true, dailyTimedServices: [{id: "play"}]}};
   const ref = (path) => ({path, get: async () => ({exists: !!docs[path], data: () => structuredClone(docs[path])}),
     collection: (name) => ({doc: (id) => ref(`${path}/${name}/${id}`)}), delete: async () => {
@@ -24,7 +25,7 @@ function fixture() {
   }};
   const firestore = () => db; firestore.FieldValue = {serverTimestamp: () => "server-now"};
   const exports = {};
-  vm.runInNewContext(fs.readFileSync(require.resolve("./service_task_functions"), "utf8"), {exports, Buffer, Date, require: (name) => {
+  vm.runInNewContext(fs.readFileSync(require.resolve("./service_task_functions"), "utf8"), {exports, Buffer, Date: Clock, require: (name) => {
     if (name === "firebase-admin") return {firestore};
     if (name.includes("inspection_write_guard")) return {onCall: (_, fn) => fn, HttpsError};
     if (name.includes("platform/booking_time_test")) return require("../platform/booking_time_test");
@@ -84,11 +85,23 @@ test("cancelled, checkout and finalized bookings cannot accept new results", asy
     const f = fixture(); f.docs["bookings/b"][flag] = true; await assert.rejects(f.call(), {code: "failed-precondition"});
   }
 });
-test("future services cannot be pre-completed; skipped can be recorded", async () => {
+test("future services reject completion and skipped results", async () => {
   const f = fixture(); f.docs["bookings/b"].addons[0].selections[0].dates[0].date = "2099-01-01";
   const t = serviceTasks(f.docs["bookings/b"])[0];
   await assert.rejects(f.call({taskId: t.id, scheduledAt: t.scheduledAt}), {code: "failed-precondition"});
-  await f.call({taskId: t.id, scheduledAt: t.scheduledAt, result: "skipped", note: "已取消此項"});
+  await assert.rejects(f.call({taskId: t.id, scheduledAt: t.scheduledAt, result: "skipped", note: "已取消此項"}), {code: "failed-precondition"});
+});
+test("service recording opens one hour before the schedule", async () => {
+  let now;
+  const f = fixture(() => now);
+  const scheduled = Date.parse(f.task.scheduledAt);
+  const opening = scheduled - 60 * 60000;
+  const data = {actualAt: new Date(opening).toISOString()};
+  now = opening - 1;
+  await assert.rejects(f.call(data), {code: "failed-precondition"});
+  now = opening;
+  await f.call(data);
+  assert.equal(f.docs["bookings/b"].careServiceRecords[f.task.id].actualAt, data.actualAt);
 });
 test("soon/due transitions and completion stop service reminders", () => {
   const t = serviceTasks(booking())[0]; const at = Date.parse(t.scheduledAt);

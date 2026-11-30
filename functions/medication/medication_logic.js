@@ -31,6 +31,7 @@ function settings(raw = {}) {
       "advance" : "checkout",
     mixFree: raw.mixFree === true, successOnly: raw.successOnly === true,
     splitTypes: raw.splitTypes === true,
+    allowMultipleTypesPerArrangement: raw.allowMultipleTypesPerArrangement !== false,
     includedTimes: integer(raw.includedTimes || 0, 0, 24, "每日包含次數不正確"),
     includedPills: integer(raw.includedPills || 0, 0, 100, "包含顆數不正確"),
     dayRule: raw.dayRule === "stay_days" ? "stay_days" : raw.dayRule === "all_dates" ? "all_dates" : "service_dates",

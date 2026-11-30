@@ -4,6 +4,34 @@ import '../models/booking_medication_task.dart';
 import '../models/booking_service_task.dart';
 import '../models/daily_care_stay_info.dart';
 import '../../features/medication/care_task_dialog.dart';
+import '../../features/booking/pages/customer_daily_care_photo_page.dart';
+
+List<({String title, String label})> _medicationResultGroups(
+  String title,
+  String label,
+  List<({String name, String result})> outcomes,
+) {
+  if (outcomes.isEmpty) return [(title: title, label: label)];
+  const labels = {
+    'done': '成功',
+    'failed': '未成功',
+    'skipped': '未執行',
+    'mixed': '待確認食用',
+    'partial': '部分完成',
+    'pending': '待執行',
+    '': '未單獨記錄',
+  };
+  final groups = <String, Set<String>>{};
+  for (final outcome in outcomes) {
+    final key = labels.containsKey(outcome.result) ? outcome.result : '';
+    groups.putIfAbsent(key, () => {}).add(outcome.name);
+  }
+  return [
+    for (final entry in labels.entries)
+      if (groups[entry.key] case final names?)
+        (title: names.join('、'), label: entry.value),
+  ];
+}
 
 class BookingCareActivity extends StatefulWidget {
   const BookingCareActivity({
@@ -62,10 +90,15 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
               DateTime? actual,
               String note,
               bool medication,
+              String review,
+              List<({String name, String result})> medicineOutcomes,
             })
           >[
             if (widget.showMedication)
-              for (final t in BookingMedicationTask.fromBooking(b))
+              for (final t in BookingMedicationTask.fromBooking(
+                b,
+                includeRequested: !widget.staff && !widget.recordedOnly,
+              ))
                 (
                   id: t.id,
                   petId: t.petId,
@@ -79,6 +112,8 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   note:
                       '${BookingServiceTask.maps((b['medication'] as Map?)?['tasks']).where((r) => r['id'] == t.id).firstOrNull?['note'] ?? ''}',
                   medication: true,
+                  review: t.reviewLabel,
+                  medicineOutcomes: t.medicineOutcomes,
                 ),
             if (widget.showServices)
               for (final t in BookingServiceTask.fromBooking(b))
@@ -94,6 +129,8 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   actual: t.actualAt,
                   note: '${t.record['note'] ?? ''}',
                   medication: false,
+                  review: '',
+                  medicineOutcomes: const <({String name, String result})>[],
                 ),
           ]
           ..sort((a, b) => a.time.compareTo(b.time));
@@ -170,6 +207,17 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   : '依日期查看用藥與專屬服務的最新紀錄。',
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
+            if (rows.any((row) => row.review.isNotEmpty))
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  '先顯示送出的用藥需求；核對或調整後，這裡會同步更新最新安排。',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             if (widget.dateKey == null)
               Wrap(
@@ -245,16 +293,22 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   final active = !ended && b['status'] == 'checked_in';
                   final soon =
                       active &&
+                      row.review.isEmpty &&
                       row.pending &&
                       row.time.isAfter(now) &&
                       row.time.difference(now) <=
                           BookingMedicationTask.advanceNotice;
                   final overdue =
-                      active && row.pending && !row.time.isAfter(now);
+                      active &&
+                      row.review.isEmpty &&
+                      row.pending &&
+                      !row.time.isAfter(now);
                   final recorded = row.actual != null;
                   final exception =
                       recorded && !{'成功', '已完成'}.contains(row.result);
-                  final color = exception || overdue
+                  final color = row.result == '未執行'
+                      ? colors.onSurfaceVariant
+                      : exception || overdue
                       ? colors.error
                       : soon
                       ? const Color(0xFFAA6200)
@@ -269,6 +323,8 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                       ? row.result
                       : ended
                       ? (b['status'] == 'cancelled' ? '訂單已取消' : '未留執行紀錄')
+                      : row.review.isNotEmpty
+                      ? row.review
                       : b['status'] != 'checked_in'
                       ? '等待入住'
                       : overdue
@@ -276,6 +332,9 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                       : soon
                       ? '即將到點'
                       : '已排定';
+                  final kind = row.medication ? 'medication' : 'service';
+                  final photoId =
+                      (b['careTaskPhotos'] as Map?)?['$kind:${row.id}'];
                   final pet = BookingServiceTask.maps(b['pets'])
                       .where(
                         (p) => '${p['petId'] ?? p['id'] ?? ''}' == row.petId,
@@ -373,6 +432,10 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                                       title: row.title,
                                       medication: row.medication,
                                       taskId: row.id,
+                                      outcomes: row.medicineOutcomes,
+                                      recordedResult: row.actual == null
+                                          ? ''
+                                          : row.result,
                                     ),
                                   const SizedBox(height: 4),
                                   Container(
@@ -408,6 +471,36 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                             child: Text(
                               '實際 ${BookingMedicationTask.dateKey(BookingMedicationTask.taipei(time))} ${BookingMedicationTask.timeLabel(time)}',
                             ),
+                          ),
+                        if (!widget.staff &&
+                            photoId is String &&
+                            photoId.isNotEmpty)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              icon: const Icon(Icons.photo_outlined, size: 18),
+                              label: Text(
+                                row.medication ? '查看本次用藥照片' : '查看本次服務照片',
+                              ),
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => CustomerDailyCarePhotoPage(
+                                    bookingId: widget.bookingId,
+                                    shopId: '${b['shopId'] ?? ''}',
+                                    roomName: '${b['roomName'] ?? ''}',
+                                    photoId: photoId,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (!widget.staff &&
+                            row.medication &&
+                            row.medicineOutcomes.isEmpty &&
+                            row.result == '部分完成')
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text('這筆紀錄未提供逐項結果，請向店家確認。'),
                           ),
                         if (row.note.trim().isNotEmpty)
                           Container(
@@ -493,8 +586,11 @@ class _CareIdentity extends StatelessWidget {
     required this.title,
     required this.medication,
     required this.taskId,
+    required this.outcomes,
+    required this.recordedResult,
   });
-  final String pet, title, taskId;
+  final String pet, title, taskId, recordedResult;
+  final List<({String name, String result})> outcomes;
   final bool medication;
   @override
   Widget build(BuildContext context) {
@@ -507,35 +603,61 @@ class _CareIdentity extends StatelessWidget {
         color: colors.onSurface,
       ),
     );
-    final tag = Container(
-      key: ValueKey('care-type-$taskId'),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.primary.withValues(alpha: .45)),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            medication ? Icons.medication_outlined : Icons.pets_outlined,
-            size: 14,
-            color: colors.primary,
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.primary,
-                fontWeight: FontWeight.w600,
+    Widget buildTag(({String title, String label}) group) {
+      final tint = switch (group.label) {
+        '成功' || '已完成' => const Color(0xFF26704B),
+        '未成功' => colors.error,
+        '未執行' => colors.onSurfaceVariant,
+        _ => colors.primary,
+      };
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: group.label.isEmpty
+              ? colors.surface
+              : Color.alphaBlend(tint.withValues(alpha: .07), colors.surface),
+          border: Border.all(color: tint.withValues(alpha: .45)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              medication ? Icons.medication_outlined : Icons.pets_outlined,
+              size: 14,
+              color: tint,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                outcomes.isEmpty
+                    ? group.title
+                    : '${group.label} · ${group.title}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: tint,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      );
+    }
+
+    final tags = Column(
+      key: ValueKey('care-type-$taskId'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        for (final group in _medicationResultGroups(
+          title,
+          recordedResult,
+          outcomes,
+        ))
+          buildTag(group),
+      ],
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -544,7 +666,7 @@ class _CareIdentity extends StatelessWidget {
             spacing: 10,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [name, tag],
+            children: [name, tags],
           );
         }
         return Row(
@@ -554,7 +676,7 @@ class _CareIdentity extends StatelessWidget {
             const SizedBox(width: 10),
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: constraints.maxWidth * .6),
-              child: tag,
+              child: tags,
             ),
           ],
         );

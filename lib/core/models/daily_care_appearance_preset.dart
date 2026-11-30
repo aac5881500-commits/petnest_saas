@@ -13,6 +13,7 @@ class DailyCareAppearancePreset {
     required this.tint,
     required this.colors,
     this.fullCards = const [],
+    this.template = '',
     this.radius = 16,
     this.padding = 12,
     this.gap = 12,
@@ -23,10 +24,12 @@ class DailyCareAppearancePreset {
   final List<String> colors, fullCards;
   final double radius, padding, gap;
   final bool border;
+  final String template;
 
   DailyCareSettingModel apply(DailyCareSettingModel current) {
     final cards = current.resolvedJournalCards;
     return current.copyWith(
+      journalTemplate: template,
       cardRadius: radius,
       cardPadding: padding,
       cardGap: gap,
@@ -86,6 +89,7 @@ class DailyCareAppearancePreset {
     'iconSize',
     'iconColorKey',
     'categoryIcons',
+    'journalTemplate',
     'cardRadius',
     'cardPadding',
     'cardGap',
@@ -131,6 +135,68 @@ class DailyCareAppearancePreset {
 }
 
 const dailyCareAppearancePresets = [
+  DailyCareAppearancePreset(
+    id: 'storybook',
+    template: 'storybook',
+    name: '可愛貓咪繪本',
+    description: '雲朵與貓咪插畫、照片拼貼與繪本分類卡。',
+    pageColor: 'warm',
+    tint: Color(0xFF73503A),
+    colors: ['blue', 'pink', 'cream', 'blue', 'cream', 'pink', 'theme'],
+    radius: 22,
+    gap: 14,
+    border: false,
+  ),
+  DailyCareAppearancePreset(
+    id: 'forest',
+    template: 'forest',
+    name: '森林旅宿手札',
+    description: '植物與小屋、麻布色分類紀錄與照片手札。',
+    pageColor: 'warm',
+    tint: Color(0xFF58613B),
+    colors: ['cream', 'mint', 'cream', 'mint', 'cream', 'cream', 'theme'],
+    fullCards: ['food', 'activity', 'relax'],
+    radius: 8,
+    gap: 10,
+  ),
+  DailyCareAppearancePreset(
+    id: 'magazine',
+    template: 'magazine',
+    name: '精品生活雜誌',
+    description: '黑金標題、不對稱照片與俐落分欄紀錄。',
+    pageColor: 'warm',
+    tint: Color(0xFF423B31),
+    colors: ['theme'],
+    radius: 8,
+    gap: 12,
+    border: true,
+  ),
+  DailyCareAppearancePreset(
+    id: 'bento',
+    template: 'bento',
+    name: '可愛照護便當盒',
+    description: '粉彩分類盒、對話式備註，照片集中在下方。',
+    pageColor: 'warm',
+    tint: Color(0xFF6C4935),
+    colors: ['blue', 'mint', 'orange', 'blue', 'mint', 'cream', 'blue'],
+    fullCards: ['food', 'activity', 'relax'],
+    radius: 24,
+    gap: 12,
+    border: false,
+  ),
+  DailyCareAppearancePreset(
+    id: 'letter',
+    template: 'letter',
+    name: '溫柔照護信箋',
+    description: '信封與郵戳、藍灰信紙清單，照片保留完整構圖。',
+    pageColor: 'warm',
+    tint: Color(0xFF526A83),
+    colors: ['blue', 'cream', 'blue', 'cream', 'blue', 'orange', 'theme'],
+    fullCards: ['food', 'activity', 'relax'],
+    radius: 10,
+    gap: 8,
+    border: false,
+  ),
   DailyCareAppearancePreset(
     id: 'classic',
     name: '經典分區',

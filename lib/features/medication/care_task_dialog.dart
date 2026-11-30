@@ -40,6 +40,19 @@ void openCareReportResult(
   _openOrderReportPage(context, target);
 }
 
+/// Shared order-wide entry used by both reminders and timed care actions.
+Future<void> openOrderCareReport(
+  BuildContext context, {
+  required String shopId,
+  required String bookingId,
+  bool canManage = true,
+}) => _openOrderReportPage(context, (
+  shopId: shopId,
+  bookingId: bookingId,
+  taskKey: null,
+  canManage: canManage,
+));
+
 Future<void> _openOrderReportPage(
   BuildContext context,
   CareReportTarget target,

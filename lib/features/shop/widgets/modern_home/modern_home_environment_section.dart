@@ -146,10 +146,17 @@ class ModernHomeEnvironmentSection extends StatelessWidget {
   );
 
   Widget _resolved(BuildContext context, String imageUrl) {
-    if (!ShopIntroContent.environment({'environmentIntro': environmentIntro})) {
+    if (!preview &&
+        !ShopIntroContent.environment({
+          'environmentIntro': {
+            ...environmentIntro,
+            'facilityKeys': facilityKeys,
+          },
+        })) {
       return const SizedBox.shrink();
     }
-    if (setting.layout == HomeEnvironmentLayouts.facilityScroll &&
+    if (!preview &&
+        setting.layout == HomeEnvironmentLayouts.facilityScroll &&
         setting
             .selectedFacilities(
               facilitiesFor(facilityKeys, introduction: environmentIntro),

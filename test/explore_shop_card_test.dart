@@ -156,7 +156,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('我的旅店'), findsOneWidget);
-    expect(find.text('收起'), findsOneWidget);
+    expect(find.byTooltip('關閉會員選單'), findsOneWidget);
     expect(find.text('你還沒有瀏覽過店家'), findsOneWidget);
     await tester.binding.setSurfaceSize(null);
   });

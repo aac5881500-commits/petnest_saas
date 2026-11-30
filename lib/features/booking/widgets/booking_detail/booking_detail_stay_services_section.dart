@@ -23,16 +23,22 @@ class BookingDetailStayServicesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool canView = view.canViewDailyCare(
-      daycareCareEnabled: daycareCareEnabled,
-    );
+    final bool hasTaskPhotos =
+        (view.raw['careTaskPhotos'] as Map?)?.isNotEmpty == true;
+    final bool canViewTaskPhotos =
+        hasTaskPhotos &&
+        {'checked_in', 'checked_out', 'completed'}.contains(view.status) &&
+        (view.dailyCareDownloadDeadline()?.isAfter(DateTime.now()) ?? true);
+    final bool canView =
+        canViewTaskPhotos ||
+        view.canViewDailyCare(daycareCareEnabled: daycareCareEnabled);
     final bool expired = view.dailyCareDownloadExpired();
     final DateTime? deadline = view.dailyCareDownloadDeadline();
 
     final bool canViewRecord = view.canViewDailyCareRecord(
       daycareCareEnabled: daycareCareEnabled,
     );
-    if (!canViewRecord) {
+    if (!canViewRecord && !canViewTaskPhotos) {
       return const SizedBox.shrink();
     }
 
@@ -45,7 +51,7 @@ class BookingDetailStayServicesSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _sectionTitle(context),
-          _journalRow(context),
+          if (canViewRecord) _journalRow(context),
           if (tellExpired)
             BookingDetailCard(
               child: Column(
@@ -81,13 +87,13 @@ class BookingDetailStayServicesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _sectionTitle(context),
-        _journalRow(context),
+        if (canViewRecord) _journalRow(context),
         BookingDetailEntryRow(
           icon: Icons.photo_library_outlined,
           title: '照護照片',
           subtitle: deadline != null
               ? '上傳完成即可查看與下載，可使用至 ${view.formatDateTime(deadline)}'
-              : '上傳完成即可查看與下載預覽／高清版',
+              : '查看每日回報、用藥與專屬服務照片',
           onTap: () {
             Navigator.push(
               context,
@@ -145,9 +151,7 @@ class BookingDetailStayServicesSection extends StatelessWidget {
       title: view.isDaycare ? '本次安親回報' : '每日照護紀錄',
       subtitle: view.isDaycare
           ? '查看本次安親回報'
-          : (view.status == 'checked_in'
-                ? '查看最新照護紀錄'
-                : '查看住宿期間照護紀錄'),
+          : (view.status == 'checked_in' ? '查看最新照護紀錄' : '查看住宿期間照護紀錄'),
       onTap: () {
         Navigator.push(
           context,

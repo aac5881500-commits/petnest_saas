@@ -163,3 +163,20 @@ test("非取消、未扣點、已退點及自身回寫事件均不觸發資料�
   assert.equal(db.reads, 0);
   assert.equal(db.documents.get(pointPath).currentPoints, 70);
 });
+
+
+test("返點保留原扣點並建立唯一正向流水，重送不重複", async () => {
+  const db = fixture();
+  await reconcile(db);
+  await reconcile(db);
+  const debit = db.documents.get(spendPath);
+  const credit = db.documents.get("shops/s/member_point_logs/refund_spend_store_o");
+  assert.equal(debit.points, -30);
+  assert.equal(debit.returned, true);
+  assert.equal(credit.type, "refunded");
+  assert.equal(credit.points, 30);
+  assert.equal(credit.balanceBefore, 70);
+  assert.equal(credit.balanceAfter, 100);
+  assert.equal([...db.documents.keys()].filter((key) =>
+    key.includes("/refund_")).length, 1);
+});

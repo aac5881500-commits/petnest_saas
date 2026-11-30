@@ -23,6 +23,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/services/member_avatar_service.dart';
+import 'package:petnest_saas/core/services/auth_service.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
 import 'package:petnest_saas/core/models/fixed_image_spec.dart';
 import 'package:petnest_saas/core/services/pet_service.dart';
@@ -1073,6 +1074,42 @@ class _MemberPageState extends State<_MemberPageBody> {
     );
   }
 
+  bool _signingOut = false;
+
+  Future<void> _confirmLogout() async {
+    setState(() => _signingOut = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('登出'),
+          content: const Text('要登出目前的帳號嗎？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('確認登出'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        await AuthService.instance.logout();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('登出失敗，請稍後再試。')));
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -1093,6 +1130,11 @@ class _MemberPageState extends State<_MemberPageBody> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: _signingOut ? null : _confirmLogout,
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('登出'),
+          ),
           StreamBuilder<int>(
             stream: NotificationService.instance.unreadCountStream(),
             builder: (context, snapshot) {

@@ -562,7 +562,7 @@ void main() {
       expect(find.text('用藥協助'), findsOneWidget);
       expect(find.text('目前尚未設定加購服務'), findsNothing);
       expect(menu, findsNothing);
-      await tapVisible(find.text('新增安排'));
+      await tapVisible(find.text('安排用藥'));
       expect(inDialog('時間'), findsOneWidget);
       expect(inDialog('用藥'), findsOneWidget);
       expect(inDialog('日期'), findsOneWidget);
@@ -638,7 +638,7 @@ void main() {
       draft = {};
       const boundaries = {'checkInFrom': '15:30', 'checkOutUntil': '11:30'};
       await openAddons('original', boundaries: boundaries);
-      await tapVisible(find.text('新增安排'));
+      await tapVisible(find.text('安排用藥'));
       await tapVisible(inDialog('時間'));
       await pickTime('09:30');
       await tapVisible(inDialog('用藥'));
@@ -678,7 +678,7 @@ void main() {
         },
       ]);
 
-      await tapVisible(find.text('新增安排'));
+      await tapVisible(find.text('安排用藥'));
       await tapVisible(inDialog('時間'));
       await pickTime('09:30');
       await tapVisible(inDialog('用藥'));

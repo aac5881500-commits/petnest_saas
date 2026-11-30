@@ -2,6 +2,46 @@
 // 功能說明：前台預約加值服務 helper：整理送出訂單用的 addons 資料
 
 class BookingAddonsHelper {
+  static bool isDepartureTimeAddon(Map<String, dynamic> option) =>
+      '${option['label'] ?? option['name'] ?? ''} ${option['desc'] ?? ''}'
+          .contains('退房');
+
+  static bool isStandardTimeAddon(Map<String, dynamic> option) {
+    final label = (option['label'] ?? option['name'] ?? '').toString().trim();
+    return label == '正常入住' || label == '正常退房';
+  }
+
+  static const standardArrival = <String, dynamic>{'label': '正常入住', 'price': 0};
+  static const standardDeparture = <String, dynamic>{
+    'label': '正常退房',
+    'price': 0,
+  };
+
+  static Map<String, dynamic>? selectTimeAddon(Map<String, dynamic> option) =>
+      isStandardTimeAddon(option) ? null : option;
+
+  static bool isTimeChoiceSelected(
+    Map<String, dynamic>? selected,
+    Map<String, dynamic> option,
+  ) => selected == null
+      ? isStandardTimeAddon(option)
+      : sameTimeAddon(selected, option);
+
+  static List<Map<String, dynamic>> timeChoices(Object? raw) => [
+    standardArrival,
+    standardDeparture,
+    if (raw is List)
+      for (final item in raw.whereType<Map<String, dynamic>>())
+        if (!isStandardTimeAddon(item)) item,
+  ];
+
+  static bool sameTimeAddon(
+    Map<String, dynamic>? first,
+    Map<String, dynamic> second,
+  ) =>
+      first != null &&
+      (first['id'] ?? first['label']) == (second['id'] ?? second['label']);
+
   /// 相容 Firestore 把開關存成 bool / 0 / 1 / 字串的讀法。
   static bool parseBool(dynamic value, {bool fallback = false}) {
     if (value is bool) {
@@ -24,6 +64,7 @@ class BookingAddonsHelper {
 
   static List<Map<String, dynamic>> buildAddonsData({
     required Map<String, dynamic>? selectedTimeAddon,
+    Map<String, dynamic>? selectedDepartureAddon,
     required List<Map<String, dynamic>> selectedValueServices,
     required Map<String, List<String>> selectedCustomServices,
     required Map<String, Map<String, Map<String, List<String>>>>
@@ -34,11 +75,12 @@ class BookingAddonsHelper {
   }) {
     final List<Map<String, dynamic>> addons = [];
 
-    if (selectedTimeAddon != null) {
+    for (final option in [selectedTimeAddon, selectedDepartureAddon].nonNulls) {
       addons.add({
-        'name': selectedTimeAddon['label'],
-        'price': selectedTimeAddon['price'],
+        'name': option['label'],
+        'price': option['price'],
         'type': 'time',
+        'timeKind': isDepartureTimeAddon(option) ? 'departure' : 'arrival',
       });
     }
 
@@ -199,12 +241,13 @@ class BookingAddonsHelper {
   /// 已選加值服務項數：入退房時間、一般加值、客製、每日分時段各算一項。
   static int selectedItemCount({
     required Map<String, dynamic>? selectedTimeAddon,
+    Map<String, dynamic>? selectedDepartureAddon,
     required List<Map<String, dynamic>> selectedValueServices,
     required Map<String, List<String>> selectedCustomServices,
     required Map<String, Map<String, Map<String, List<String>>>>
     selectedDailyTimedServices,
   }) {
-    int count = selectedTimeAddon == null ? 0 : 1;
+    int count = [selectedTimeAddon, selectedDepartureAddon].nonNulls.length;
     count += selectedValueServices.length;
     count += selectedCustomServices.length;
 

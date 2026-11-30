@@ -338,6 +338,9 @@ class DailyCareJournalPageBackground extends StatelessWidget {
         imageOverride ??
         (look.hasImage ? NetworkImage(look.resolvedUrl) : null);
     if (image == null) {
+      if (setting.journalTemplate.isNotEmpty) {
+        return ColoredBox(color: setting.resolvedPageColor());
+      }
       return Stack(
         fit: StackFit.expand,
         children: <Widget>[

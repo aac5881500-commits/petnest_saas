@@ -205,8 +205,14 @@ class AdminBookingScheduleData {
       final name = '${addon['name'] ?? addon['label'] ?? '分時服務'}';
       if (!daycare && addon['type'] == 'time') {
         final label = '${addon['label'] ?? name}';
-        final departure = label.contains('退房') || name.contains('退房');
-        final arrival = label.contains('入住') || name.contains('入住');
+        final departure =
+            addon['timeKind'] == 'departure' ||
+            label.contains('退房') ||
+            name.contains('退房');
+        final arrival =
+            addon['timeKind'] == 'arrival' ||
+            label.contains('入住') ||
+            name.contains('入住');
         if (!departure && !arrival) continue;
         final time = _slotTime(departure ? lastDay : firstDay, label);
         if (time == null) continue;
@@ -629,13 +635,16 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
     final result = entry.service?.result ?? entry.medication?.result;
     final failed = result == 'failed';
     final skipped = result == 'skipped';
-    final partial = result == 'partial' || result == 'mixed';
+    final partial = result == 'partial';
+    final mixed = result == 'mixed';
     final requested = entry.requestStatus != null;
     final tone = failed
         ? const Color(0xFFFCE9E7)
         : skipped
         ? const Color(0xFFECEEF2)
         : partial
+        ? const Color(0xFFF0E8FA)
+        : mixed
         ? const Color(0xFFFFF0D8)
         : requested
         ? const Color(0xFFF0EDFA)
@@ -651,6 +660,8 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
         : skipped
         ? const Color(0xFF626879)
         : partial
+        ? const Color(0xFF67469A)
+        : mixed
         ? const Color(0xFF995A00)
         : requested
         ? const Color(0xFF534176)
@@ -779,6 +790,80 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
         ),
       );
     }
+    if (featured) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: tone,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: ink.withValues(alpha: .22)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: ink),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    '${entry.timeLabel} · ${entry.kind == BookingScheduleKind.medication ? '用藥' : '照護'}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Tooltip(
+              message: entry.title,
+              child: Text(
+                entry.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (entry.detail.isNotEmpty)
+              Text(
+                entry.detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11),
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    status,
+                    style: TextStyle(fontSize: 11, color: ink),
+                  ),
+                ),
+                if (action != null)
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      filledButtonTheme: FilledButtonThemeData(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ),
+                    child: action,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -803,7 +888,9 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
               ),
               if (featured)
                 Text(
-                  entry.medication != null ? '下一項用藥' : '下一個預約時段',
+                  entry.kind == BookingScheduleKind.medication
+                      ? '下一項用藥'
+                      : '下一個預約時段',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               Text(
@@ -1137,9 +1224,35 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
                   !_servicePassed(entry, now),
             )
             .firstOrNull;
-        return next == null
-            ? const SizedBox.shrink()
-            : _item(next, now, featured: true);
+        if (next == null) return const SizedBox.shrink();
+        final simultaneous = entries
+            .where(
+              (entry) =>
+                  entry.requestStatus == null &&
+                  !entry.completed &&
+                  !_servicePassed(entry, now) &&
+                  entry.time.year == next.time.year &&
+                  entry.time.month == next.time.month &&
+                  entry.time.day == next.time.day &&
+                  entry.time.hour == next.time.hour &&
+                  entry.time.minute == next.time.minute,
+            )
+            .toList();
+        return LayoutBuilder(
+          builder: (context, c) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final entry in simultaneous)
+                SizedBox(
+                  width: simultaneous.length > 1 && c.maxWidth >= 310
+                      ? (c.maxWidth - 8) / 2
+                      : c.maxWidth,
+                  child: _item(entry, now, featured: true),
+                ),
+            ],
+          ),
+        );
       case AdminBookingScheduleView.progress:
         final requests = entries
             .where((entry) => entry.requestStatus != null)

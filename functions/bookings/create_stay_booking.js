@@ -52,6 +52,7 @@ const {
   readCampaignUsedCount,
 } = require("./campaign_usage");
 const {computeEarnPoints} = require("../points/booking_points");
+const {stayCampaignExtraAmount} = require("./stay_campaign_amount");
 const {
   resolveDailyCareEntitlement,
   applyAuthoritativeCare,
@@ -342,7 +343,7 @@ async function resolveStayCampaign(firestore, input) {
     roomTypeId: input.roomTypeId,
     roomAmount: toInt(booking.roomSubtotal, 0),
     petAmount: toInt(booking.extraPetTotal, 0),
-    extraServiceAmount: 0,
+    extraServiceAmount: stayCampaignExtraAmount(booking.addons),
     isFirstBooking,
     memberJoinedAt,
     memberCampaignUsage,
@@ -418,14 +419,19 @@ exports.createStayBooking = onCall(
       }
       const booking = data.booking && typeof data.booking === "object" ?
         data.booking : {};
-      const stayCampaign = await resolveStayCampaign(firestore, {
-        shopId,
-        userId,
-        roomTypeId,
-        startDate,
-        endDate,
-        booking,
-      });
+      const timeOptions = (Array.isArray(booking.addons) ? booking.addons : [])
+          .filter((item) => item && ["time", "time_addon"].includes(item.type));
+      const timeKinds = new Set();
+      const timeLabels = new Set();
+      for (const item of timeOptions) {
+        const label = normalizeString(item.label || item.name);
+        const kind = label.includes("退房") || item.timeKind === "departure" ? "departure" : "arrival";
+        if (timeKinds.has(kind) || timeLabels.has(label)) {
+          throw new HttpsError("invalid-argument", "入住與退房時間各只能選擇一個方案");
+        }
+        timeKinds.add(kind);
+        timeLabels.add(label);
+      }
       const pointSettingSnap = await firestore.collection("shops").doc(shopId)
           .collection("settings").doc("points").get();
       const pointSetting = pointSettingSnap.data() || {};
@@ -467,6 +473,13 @@ exports.createStayBooking = onCall(
             error && error.message ? error.message : "照護回報無法使用",
         );
       }
+      // Quote discounts after replacing care-report prices with server values.
+      booking.addons = stayCareAddons;
+      booking.totalPrice = stayPayableAfterCoupon;
+      const stayCampaign = await resolveStayCampaign(firestore, {
+        shopId, userId, roomTypeId, startDate, endDate, booking,
+      });
+      stayPayableAfterCoupon = Math.max(0, toInt(booking.totalPrice, 0));
       try {
         await firestore.runTransaction(async (transaction) => {
           const again = await transaction.get(bookingRef);
@@ -566,6 +579,8 @@ exports.createStayBooking = onCall(
             nights: toInt(booking.nights, stayNightKeys(startDate, endDate)
                 .length),
             totalPrice,
+            quotedTotalPrice: stayTotal,
+            medication,
             paidAmount: 0,
             pointAmount,
           }, {isAppMember: memberState.isAppMember, preview: true});
@@ -574,7 +589,7 @@ exports.createStayBooking = onCall(
             careServiceRecords: {},
             medicationRequest: null,
             medication,
-            ...(medication ? {quotedTotalPrice: stayTotal} : {}),
+            quotedTotalPrice: stayTotal,
             autoCleaningAfterCheckout: stayAutoCleaning,
             requestId: requestId || bookingRef.id,
             bookingId: bookingRef.id,

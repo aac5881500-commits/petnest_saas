@@ -20,6 +20,9 @@ class DailyCareCustomField {
     required this.label,
     required this.category,
     required this.inputType,
+    this.iconKey = '',
+    this.iconUrl = '',
+    this.iconStoragePath = '',
   });
 
   /// 自訂欄位固定 ID
@@ -52,6 +55,7 @@ class DailyCareCustomField {
   /// condition = 正常／偏少／偏多／異常
   /// text      = 自由文字
   final String inputType;
+  final String iconKey, iconUrl, iconStoragePath;
 
   /// 從 Firestore Map 建立自訂欄位
   factory DailyCareCustomField.fromMap(Map<String, dynamic> map) {
@@ -60,6 +64,9 @@ class DailyCareCustomField {
       label: map['label']?.toString().trim() ?? '',
       category: map['category']?.toString().trim() ?? 'other',
       inputType: map['inputType']?.toString().trim() ?? 'yesNo',
+      iconKey: map['iconKey']?.toString() ?? '',
+      iconUrl: map['iconUrl']?.toString() ?? '',
+      iconStoragePath: map['iconStoragePath']?.toString() ?? '',
     );
   }
 
@@ -70,6 +77,9 @@ class DailyCareCustomField {
       'label': label,
       'category': category,
       'inputType': inputType,
+      if (iconKey.isNotEmpty) 'iconKey': iconKey,
+      if (iconUrl.isNotEmpty) 'iconUrl': iconUrl,
+      if (iconStoragePath.isNotEmpty) 'iconStoragePath': iconStoragePath,
     };
   }
 
@@ -79,12 +89,18 @@ class DailyCareCustomField {
     String? label,
     String? category,
     String? inputType,
+    String? iconKey,
+    String? iconUrl,
+    String? iconStoragePath,
   }) {
     return DailyCareCustomField(
       id: id ?? this.id,
       label: label ?? this.label,
       category: category ?? this.category,
       inputType: inputType ?? this.inputType,
+      iconKey: iconKey ?? this.iconKey,
+      iconUrl: iconUrl ?? this.iconUrl,
+      iconStoragePath: iconStoragePath ?? this.iconStoragePath,
     );
   }
 }
@@ -301,6 +317,7 @@ class DailyCareSettingModel {
     this.iconSize = 18,
     this.iconColorKey = 'brown',
     this.categoryIcons = const <String, String>{},
+    this.journalTemplate = '',
     this.cardRadius = 16,
     this.cardPadding = 12,
     this.cardGap = 12,
@@ -447,6 +464,9 @@ class DailyCareSettingModel {
   final double cardRadius;
   final double cardPadding;
   final double cardGap;
+
+  /// Customer journal layout; empty keeps the existing layout.
+  final String journalTemplate;
   final bool showCardBorder;
   final double photoRadius;
 
@@ -591,6 +611,7 @@ class DailyCareSettingModel {
       categoryIcons: _readStringMap(map['categoryIcons']),
       cardRadius: _readDouble(map['cardRadius'], 16, min: 8, max: 28),
       cardPadding: _readDouble(map['cardPadding'], 12, min: 8, max: 24),
+      journalTemplate: map['journalTemplate']?.toString() ?? '',
       cardGap: _readDouble(map['cardGap'], 12, min: 4, max: 24),
       showCardBorder: map['showCardBorder'] != false,
       photoRadius: _readDouble(map['photoRadius'], 10, min: 0, max: 20),
@@ -668,6 +689,7 @@ class DailyCareSettingModel {
       'categoryIcons': categoryIcons,
       'cardRadius': cardRadius,
       'cardPadding': cardPadding,
+      'journalTemplate': journalTemplate,
       'cardGap': cardGap,
       'showCardBorder': showCardBorder,
       'photoRadius': photoRadius,
@@ -716,6 +738,7 @@ class DailyCareSettingModel {
     Map<String, String>? categoryIcons,
     double? cardRadius,
     double? cardPadding,
+    String? journalTemplate,
     double? cardGap,
     bool? showCardBorder,
     double? photoRadius,
@@ -774,6 +797,7 @@ class DailyCareSettingModel {
       categoryIcons: categoryIcons ?? this.categoryIcons,
       cardRadius: cardRadius ?? this.cardRadius,
       cardPadding: cardPadding ?? this.cardPadding,
+      journalTemplate: journalTemplate ?? this.journalTemplate,
       cardGap: cardGap ?? this.cardGap,
       showCardBorder: showCardBorder ?? this.showCardBorder,
       photoRadius: photoRadius ?? this.photoRadius,
