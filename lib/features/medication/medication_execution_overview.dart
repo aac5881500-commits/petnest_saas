@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+class _ExecutionStatus {
+  const _ExecutionStatus(this.label, this.color, this.icon);
+  final String label;
+  final Color color;
+  final IconData icon;
+}
+
 class MedicationExecutionOverview extends StatefulWidget {
   const MedicationExecutionOverview({
     super.key,
@@ -37,12 +44,24 @@ class _MedicationExecutionOverviewState
   }
 
   static const statuses = {
-    'done': ('成功', Color(0xFF237546), Icons.check_circle_outline),
-    'failed': ('未成功', Color(0xFFB33B34), Icons.error_outline),
-    'skipped': ('未執行', Color(0xFF626975), Icons.pause_circle_outline),
-    'pending': ('待補登', Color(0xFF365FA5), Icons.edit_note),
-    'partial': ('部分成功', Color(0xFF946000), Icons.rule),
-    'review': ('待確認', Color(0xFF946000), Icons.pending_outlined),
+    'done': _ExecutionStatus(
+      '成功',
+      Color(0xFF237546),
+      Icons.check_circle_outline,
+    ),
+    'failed': _ExecutionStatus('未成功', Color(0xFFB33B34), Icons.error_outline),
+    'skipped': _ExecutionStatus(
+      '未執行',
+      Color(0xFF626975),
+      Icons.pause_circle_outline,
+    ),
+    'pending': _ExecutionStatus('待補登', Color(0xFF365FA5), Icons.edit_note),
+    'partial': _ExecutionStatus('部分成功', Color(0xFF946000), Icons.rule),
+    'review': _ExecutionStatus(
+      '待確認',
+      Color(0xFF946000),
+      Icons.pending_outlined,
+    ),
   };
   String state(Map<String, dynamic> task) => switch (task['result']) {
     'done' => 'done',
@@ -109,16 +128,20 @@ class _MedicationExecutionOverviewState
           children: [
             for (final entry in statuses.entries)
               ChoiceChip(
-                avatar: Icon(entry.value.$3, size: 18, color: entry.value.$2),
+                avatar: Icon(
+                  entry.value.icon,
+                  size: 18,
+                  color: entry.value.color,
+                ),
                 label: Text(
-                  '${entry.value.$1} ${widget.tasks.where((t) => state(t) == entry.key).length}',
+                  '${entry.value.label} ${widget.tasks.where((t) => state(t) == entry.key).length}',
                 ),
                 labelStyle: TextStyle(
-                  color: entry.value.$2,
+                  color: entry.value.color,
                   fontWeight: FontWeight.w700,
                 ),
-                backgroundColor: entry.value.$2.withValues(alpha: .06),
-                selectedColor: entry.value.$2.withValues(alpha: .18),
+                backgroundColor: entry.value.color.withValues(alpha: .06),
+                selectedColor: entry.value.color.withValues(alpha: .18),
                 selected: filter == entry.key,
                 onSelected: (_) => setState(
                   () => filter = filter == entry.key ? 'all' : entry.key,
@@ -162,9 +185,11 @@ class _MedicationExecutionOverviewState
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(
-                    border: Border.all(color: status.$2.withValues(alpha: .25)),
+                    border: Border.all(
+                      color: status.color.withValues(alpha: .25),
+                    ),
                     borderRadius: BorderRadius.circular(12),
-                    color: status.$2.withValues(alpha: .035),
+                    color: status.color.withValues(alpha: .035),
                   ),
                   child: Column(
                     children: [
@@ -184,6 +209,19 @@ class _MedicationExecutionOverviewState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(widget.medicineLabel(task)),
+                                if (task['earlyCheckout'] == true) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '提早退房・後續未執行',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
                               ],
                             );
                             final badge = Container(
@@ -192,18 +230,22 @@ class _MedicationExecutionOverviewState
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: status.$2.withValues(alpha: .12),
+                                color: status.color.withValues(alpha: .12),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(status.$3, size: 17, color: status.$2),
+                                  Icon(
+                                    status.icon,
+                                    size: 17,
+                                    color: status.color,
+                                  ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    status.$1,
+                                    status.label,
                                     style: TextStyle(
-                                      color: status.$2,
+                                      color: status.color,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -274,9 +316,13 @@ class _MedicationExecutionOverviewState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   if (task['actualAt'] != null)
-                                    Text('實際時間：${clock(task['actualAt'])}'),
+                                    Text(
+                                      '${task['earlyCheckout'] == true ? '未執行確認時間' : '實際時間'}：${clock(task['actualAt'])}',
+                                    ),
                                   if (task['by'] != null)
-                                    Text('執行人：${task['byName'] ?? '店家人員'}'),
+                                    Text(
+                                      '${task['earlyCheckout'] == true ? '登錄人' : '執行人'}：${task['byName'] ?? '店家人員'}',
+                                    ),
                                   if ('${task['note'] ?? ''}'.trim().isNotEmpty)
                                     Text('${task['note']}'),
                                 ],

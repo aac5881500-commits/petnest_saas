@@ -1960,6 +1960,13 @@ class _DailyCareSettingPageState extends State<DailyCareSettingPage>
                       : '預覽 ${_inspectedPreset!.name}・尚未套用',
                   style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, bottom: 4),
+                  child: Text(
+                    '已送出的回報保留原版型；儲存後的新外觀套用於尚未送出的回報。',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ),
                 Wrap(
                   spacing: 6,
                   children: [

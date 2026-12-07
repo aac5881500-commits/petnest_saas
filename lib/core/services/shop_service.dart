@@ -1,3 +1,4 @@
+import '../models/about_page_setting.dart' show aboutShopPhotos;
 import 'inspection_owner_context.dart';
 // 檔案名稱：lib/core/services/shop_service.dart
 // 功能說明：店家服務層（含營業資訊 / Logo / 封面 / 預約設定）
@@ -180,6 +181,7 @@ class ShopService {
         'platformHomeCoverUrl': shopData['platformHomeCoverUrl'] ?? '',
         'platformHomeLogoUrl': shopData['platformHomeLogoUrl'] ?? '',
         'houseAppearance': shopData['houseAppearance'] ?? <String, dynamic>{},
+        'homeGalleryUrls': aboutShopPhotos(shopData),
 
         'city': shopData['city'] ?? '',
         'district': shopData['district'] ?? '',

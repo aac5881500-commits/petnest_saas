@@ -1,3 +1,5 @@
+import '../../../core/models/daily_care_journal_snapshot.dart';
+import '../../../core/models/care_photo_category.dart';
 // 檔案名稱：lib/features/booking/pages/customer_daily_care_page.dart
 // 功能說明：讓會員在入住期間，以日誌方式查看店家每日照護紀錄。
 // 🐾 客戶端每日照護紀錄頁
@@ -8,7 +10,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:petnest_saas/core/widgets/daily_care_medication_summary.dart';
 
 import '../../../core/constants/shop_permission_keys.dart';
 import '../../../core/models/booking_kind.dart';
@@ -361,13 +362,17 @@ class _CustomerDailyCarePageState extends State<CustomerDailyCarePage> {
                             entitlement.offerName.trim().isNotEmpty
                             ? entitlement.offerName.trim()
                             : stay.roomName;
+                        final displaySetting = DailyCareJournalSnapshot.resolve(
+                          setting,
+                          record,
+                        );
                         return _journalScaffold(
-                          setting: setting,
+                          setting: displaySetting,
                           shopName: shopName,
                           previewPending:
                               record == null || record.completedAt == null,
                           child: _journalRenderer(
-                            setting: setting,
+                            setting: displaySetting,
                             stay: stay,
                             dateKeys: dateKeys,
                             selectedDateKey: selectedDateKey,
@@ -577,11 +582,6 @@ class _CustomerDailyCarePageState extends State<CustomerDailyCarePage> {
     final Widget footer = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (record?.countsAsCompleted == true && !widget.previewMode)
-          DailyCareMedicationSummary(
-            booking: bookingData,
-            dateKey: selectedDateKey,
-          ),
         _journalServiceRow(setting: setting, bookingData: bookingData),
       ],
     );
@@ -696,6 +696,7 @@ class _CustomerDailyCarePageState extends State<CustomerDailyCarePage> {
                 context,
                 MaterialPageRoute<void>(
                   builder: (_) => CustomerDailyCarePhotoPage(
+                    initialCategory: CarePhotoCategory.reports,
                     shopId: widget.shopId,
                     bookingId: widget.bookingId,
                     roomName: widget.roomName,
@@ -704,7 +705,7 @@ class _CustomerDailyCarePageState extends State<CustomerDailyCarePage> {
               );
             },
             icon: const Icon(Icons.photo_library_outlined),
-            label: const Text('查看全部照護照片'),
+            label: const Text('查看回報照片'),
           )
         : const SizedBox.shrink();
 

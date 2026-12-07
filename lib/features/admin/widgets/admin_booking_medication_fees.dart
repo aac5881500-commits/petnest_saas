@@ -32,15 +32,24 @@ class AdminBookingMedicationFees extends StatelessWidget {
         const {'declined', 'cancelled'}.contains(state) ||
         booking['status'] == 'cancelled';
     final finalized = medication['finalized'] == true;
-    final canRecord = inFinance && canEdit && shopId.isNotEmpty && bookingId.isNotEmpty &&
+    final canRecord =
+        inFinance &&
+        canEdit &&
+        shopId.isNotEmpty &&
+        bookingId.isNotEmpty &&
         BookingMedicationTask.canRecord(booking);
     final pending = canRecord
-        ? BookingMedicationTask.fromBooking(booking).where((task) => task.pending).toList()
+        ? BookingMedicationTask.fromBooking(
+            booking,
+          ).where((task) => task.pending).toList()
         : const <BookingMedicationTask>[];
     final estimate = medMap(medication['estimate'])['amount'];
     final agreed = medication['agreedAmount'];
     final finalAmount = medication['finalAmount'];
     final advance = BookingSettlementMath.advanceMedicationAmount(booking);
+    final setting = medMap(medication['setting']);
+    final collectsAdvance =
+        advance > 0 || setting['paymentTiming'] == 'advance';
     final colors = Theme.of(context).colorScheme;
     final status = finalized ? '已確認最終費用' : medicationStates[state] ?? '待店家確認';
     return Card(
@@ -74,29 +83,67 @@ class AdminBookingMedicationFees extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (estimate is num) _amount('預估用藥費', estimate),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                collectsAdvance
+                    ? '收款方式：預約先收預估用藥費\n退房以最終費用取代原列金額，只核算差額，不會再收一次。'
+                    : '收款方式：退房依結果收費',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (estimate is num) _amount('原預估用藥費', estimate),
             if (agreed is num) _amount('店家提出的報價', agreed),
-            if (advance > 0) _amount('已列入預約應付', advance),
-            if (finalized && finalAmount is num) _amount('最終用藥費', finalAmount),
+            if (advance > 0) _amount('原已含於訂單的用藥費', advance),
+            if (finalized && finalAmount is num)
+              _amount('最終用藥費（已含總額）', finalAmount),
             if (finalized && finalAmount is num && advance > 0)
-              _amount('用藥差額（併入整筆結算）', finalAmount - advance),
+              _amount(
+                finalAmount < advance ? '已扣回整筆應收' : '用藥增加應收',
+                (finalAmount - advance).abs(),
+              ),
+            if (advance > 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  '原列金額代表已納入應付，不代表已實際入帳；已收多少與是否退款，請以整筆收退款紀錄為準。',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             if (pending.isNotEmpty) ...[
               const Divider(height: 24),
-              Text('待補登用藥 · ${pending.length} 筆', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                '待補登用藥 · ${pending.length} 筆',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               for (final task in pending)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text([task.pet, task.types].where((part) => part.isNotEmpty).join(' · ')),
-                  subtitle: Text('${BookingMedicationTask.dateKey(BookingMedicationTask.taipei(task.scheduledAt))}  ${BookingMedicationTask.timeLabel(task.scheduledAt)}'),
+                  title: Text(
+                    [
+                      task.pet,
+                      task.types,
+                    ].where((part) => part.isNotEmpty).join(' · '),
+                  ),
+                  subtitle: Text(
+                    '${BookingMedicationTask.dateKey(BookingMedicationTask.taipei(task.scheduledAt))}  ${BookingMedicationTask.timeLabel(task.scheduledAt)}',
+                  ),
                   trailing: const Icon(Icons.edit_note),
-                  onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                    builder: (_) => MedicationTaskPage(
-                      shopId: shopId,
-                      bookingId: bookingId,
-                      taskId: task.id,
-                      scheduledAt: task.scheduledAt.toIso8601String(),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => MedicationTaskPage(
+                        shopId: shopId,
+                        bookingId: bookingId,
+                        taskId: task.id,
+                        scheduledAt: task.scheduledAt.toIso8601String(),
+                      ),
                     ),
-                  )),
+                  ),
                 ),
             ],
             const SizedBox(height: 8),

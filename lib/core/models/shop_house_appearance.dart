@@ -6,6 +6,7 @@ import 'platform_media_asset.dart';
 class ShopHouseAppearance {
   const ShopHouseAppearance({
     this.mode = houseMode,
+    this.homeTemplateId = '',
     this.roofAssetId = '',
     this.wallAssetId = '',
     this.windowFrameAssetId = '',
@@ -21,6 +22,7 @@ class ShopHouseAppearance {
   static const String houseMode = 'house';
   static const String minimalPlainMode = 'minimal_plain';
   final String mode;
+  final String homeTemplateId;
   bool get isMinimalPlain => mode == minimalPlainMode;
 
   static const String fieldName = 'houseAppearance';
@@ -44,6 +46,7 @@ class ShopHouseAppearance {
     final Map<String, dynamic> map = Map<String, dynamic>.from(raw);
     return ShopHouseAppearance(
       mode: _id(map['mode']).isEmpty ? houseMode : _id(map['mode']),
+      homeTemplateId: _id(map['homeTemplateId']),
       roofAssetId: _id(map['roofAssetId']),
       wallAssetId: _id(map['wallAssetId']),
       windowFrameAssetId: _id(map['windowFrameAssetId']),
@@ -60,6 +63,7 @@ class ShopHouseAppearance {
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'mode': mode,
+      'homeTemplateId': homeTemplateId,
       'roofAssetId': roofAssetId,
       'wallAssetId': wallAssetId,
       'windowFrameAssetId': windowFrameAssetId,
@@ -100,6 +104,7 @@ class ShopHouseAppearance {
 
   ShopHouseAppearance copyWith({
     String? mode,
+    String? homeTemplateId,
     String? roofAssetId,
     String? wallAssetId,
     String? windowFrameAssetId,
@@ -113,6 +118,7 @@ class ShopHouseAppearance {
   }) {
     return ShopHouseAppearance(
       mode: mode ?? this.mode,
+      homeTemplateId: homeTemplateId ?? this.homeTemplateId,
       roofAssetId: roofAssetId ?? this.roofAssetId,
       wallAssetId: wallAssetId ?? this.wallAssetId,
       windowFrameAssetId: windowFrameAssetId ?? this.windowFrameAssetId,

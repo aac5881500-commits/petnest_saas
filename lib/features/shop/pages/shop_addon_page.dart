@@ -286,6 +286,22 @@ class _ShopAddonPageState extends State<ShopAddonPage>
   /// 🔥 儲存
   Future<void> _save() async {
     if (_saving || !_hasUnsavedChanges) return;
+    if (timeOptions.any(
+      (item) =>
+          item.containsKey('timeKind') &&
+          (item['timeKind'] == null ||
+              item['startTime'] == null ||
+              item['endTime'] == null ||
+              (item['endTime'] as String).compareTo(
+                    item['startTime'] as String,
+                  ) <
+                  0),
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('請選擇入住或退房，並填好時段。結束時間須等於或晚於開始時間。')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final List<Map<String, dynamic>> normalizedValueServices =
@@ -546,7 +562,12 @@ class _ShopAddonPageState extends State<ShopAddonPage>
     late final String prefix;
     switch (kind) {
       case _AddonKind.time:
-        item = <String, dynamic>{'label': '', 'price': 0, 'desc': ''};
+        item = <String, dynamic>{
+          'id': _createServiceId('time'),
+          'label': '',
+          'timeKind': null,
+          'price': 0,
+        };
         list = timeOptions;
         prefix = 'time';
       case _AddonKind.value:
@@ -642,6 +663,93 @@ class _ShopAddonPageState extends State<ShopAddonPage>
       onChanged: () {
         setState(() => _hasUnsavedChanges = true);
       },
+    );
+  }
+
+  Widget _timeOptionFields(Map<String, dynamic> item) {
+    final times = RegExp(r'(?:[01]?\d|2[0-3]):[0-5]\d')
+        .allMatches((item['label'] ?? item['name'] ?? '').toString())
+        .map((match) => match.group(0)!.padLeft(5, '0'))
+        .toList();
+    final String? start = item['startTime'] as String? ?? times.firstOrNull;
+    final String? end = item['endTime'] as String? ?? times.lastOrNull;
+    final String? kind = item.containsKey('timeKind')
+        ? item['timeKind'] as String?
+        : BookingAddonsHelper.isDepartureTimeAddon(item)
+        ? 'departure'
+        : 'arrival';
+
+    void update(String? nextKind, String? nextStart, String? nextEnd) {
+      item['timeKind'] = nextKind;
+      item['startTime'] = nextStart;
+      item['endTime'] = nextEnd;
+      if (nextKind != null && nextStart != null && nextEnd != null) {
+        final action = nextKind == 'departure' ? '退房' : '入住';
+        item['label'] = nextStart == nextEnd
+            ? '$nextStart $action'
+            : '$nextStart - $nextEnd $action';
+        if (item.containsKey('name')) item['name'] = item['label'];
+      }
+      _markDirty();
+    }
+
+    Widget timeButton({required bool isStart}) {
+      final current = isStart ? start : end;
+      final title = isStart ? '開始時間' : '結束時間';
+      return OutlinedButton(
+        onPressed: () async {
+          final initial = current ?? start ?? '09:00';
+          final time = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay(
+              hour: int.parse(initial.substring(0, 2)),
+              minute: int.parse(initial.substring(3)),
+            ),
+            helpText: '選擇$title',
+            cancelText: '取消',
+            confirmText: '確定',
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(alwaysUse24HourFormat: true),
+              child: child!,
+            ),
+          );
+          if (!mounted || time == null) return;
+          final label =
+              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+          update(kind, isStart ? label : start, isStart ? end : label);
+        },
+        child: Text(current == null ? title : '$title $current'),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('適用類型'),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('入住'),
+              selected: kind == 'arrival',
+              onSelected: (_) => update('arrival', start, end),
+            ),
+            ChoiceChip(
+              label: const Text('退房'),
+              selected: kind == 'departure',
+              onSelected: (_) => update('departure', start, end),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [timeButton(isStart: true), timeButton(isStart: false)],
+        ),
+      ],
     );
   }
 
@@ -1730,28 +1838,23 @@ class _ShopAddonPageState extends State<ShopAddonPage>
             children: <Widget>[
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final name = TextFormField(
-                    key: ValueKey<String>('${entry.key}-name'),
-                    initialValue: (item['name'] ?? item['label'] ?? '')
-                        .toString(),
-                    decoration: InputDecoration(
-                      labelText: entry.kind == _AddonKind.time ? '時段名稱' : '名稱',
-                      hintText: entry.kind == _AddonKind.time
-                          ? '例如 09:00–09:59 入住或 21:00 退房'
-                          : null,
-                    ),
-                    onChanged: (String value) {
-                      if (item.containsKey('label') &&
-                          !item.containsKey('name')) {
-                        item['label'] = value;
-                      } else if (entry.kind == _AddonKind.time) {
-                        item['label'] = value;
-                      } else {
-                        item['name'] = value;
-                      }
-                      _markDirty();
-                    },
-                  );
+                  final name = entry.kind == _AddonKind.time
+                      ? _timeOptionFields(item)
+                      : TextFormField(
+                          key: ValueKey<String>('${entry.key}-name'),
+                          initialValue: (item['name'] ?? item['label'] ?? '')
+                              .toString(),
+                          decoration: const InputDecoration(labelText: '名稱'),
+                          onChanged: (String value) {
+                            final key =
+                                item.containsKey('label') &&
+                                    !item.containsKey('name')
+                                ? 'label'
+                                : 'name';
+                            item[key] = value;
+                            _markDirty();
+                          },
+                        );
                   final price = TextFormField(
                     key: ValueKey<String>('${entry.key}-price'),
                     initialValue: _priceOf(item).toString(),

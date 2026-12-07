@@ -1,3 +1,4 @@
+const {customerScheduleError}=require("./customer_schedule_cutoff");
 const {isStayCancellationStatusAllowed} = require("./stay_cancellation_policy");
 const {loadEligiblePets} = require("./pet_species_guard");
 // 檔案名稱：functions/bookings/create_stay_booking.js
@@ -551,6 +552,10 @@ exports.createStayBooking = onCall(
             medication = medicationLogic.initial(booking.medicationRequest,
                 {...booking, shopId, startDate, endDate},
                 (shopInTx.data() || {}).medicationSetting, userId);
+            if (source === "customer") {
+              const scheduleError=customerScheduleError({...booking, startDate, endDate}, medication);
+              if(scheduleError) throw new Error(scheduleError);
+            }
             const expected = booking.medicationRequest?.expectedAdvanceAmount;
             if (expected != null && expected !== (medication?.advanceAmount || 0)) {
               throw new Error("店家的用藥收費已變更，請返回確認新的費用");

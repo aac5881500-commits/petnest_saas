@@ -7,7 +7,9 @@ class AdminInitialPaymentConfirmDialog extends StatelessWidget {
     super.key,
     required this.choice,
     required this.methodLabel,
+    this.onRequestCorrection,
   });
+  final Future<bool> Function()? onRequestCorrection;
   final InitialPaymentChoice choice;
   final String methodLabel;
 
@@ -102,6 +104,17 @@ class AdminInitialPaymentConfirmDialog extends StatelessWidget {
       ),
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       actions: [
+        if (onRequestCorrection != null)
+          TextButton.icon(
+            key: const Key('initial-payment-request-correction'),
+            onPressed: () async {
+              final done = await onRequestCorrection!();
+              if (done && context.mounted) Navigator.pop(context, false);
+            },
+            icon: const Icon(Icons.upload_file_outlined, size: 18),
+            label: const Text('請客戶重新回傳'),
+          ),
+
         TextButton(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('返回'),

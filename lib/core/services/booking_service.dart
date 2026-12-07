@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/services/booking_payment_status.dart';
 import 'package:petnest_saas/core/models/stay_booking_preparation.dart';
 // 檔案名稱：lib/core/services/booking_service.dart
 // 功能說明：預約服務層（區間預約版）
@@ -629,6 +630,11 @@ class BookingService {
 
     final status = data['status']?.toString() ?? '';
     final cancelledAt = data['cancelledAt'];
+    if (cancelBy != 'admin' &&
+        status != 'cancelled' &&
+        BookingPaymentStatus.cancellationNeedsShopContact(data)) {
+      throw StateError('已回傳付款資料或已有收款紀錄，請聯絡店家協助取消與退款。');
+    }
 
     bool releasedByServer = false;
     if (BookingKind.isAccommodation(data)) {

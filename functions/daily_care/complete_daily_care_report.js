@@ -1,3 +1,5 @@
+const {publicationSnapshot} = require("./journal_snapshot");
+const {dailyReportDateAllowed} = require("../platform/booking_time_test");
 /* eslint-disable require-jsdoc */
 // 檔案名稱：functions/daily_care/complete_daily_care_report.js
 // 功能說明：店家人員確認完成每日照護回報。用 Admin SDK 寫入完整內容，
@@ -199,6 +201,9 @@ exports.completeDailyCareReport = onCall(
 
       const serviceDate =
         `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
+      if (!dailyReportDateAllowed(booking, dateKey)) {
+        throwHttp("failed-precondition", "尚未到這場回報日期（台灣時間），入住中可補填已過日期的回報");
+      }
       const careDecision = validateDailyCareSession(booking, {
         shopId,
         roomId,
@@ -239,7 +244,9 @@ exports.completeDailyCareReport = onCall(
             Object.keys(draftRecord?.drafts || {}).length) {
           throwHttp("failed-precondition", "這場已開始逐貓回報，請從個別貓咪送出");
         }
+        const shopSetting = (await tx.get(admin.firestore().collection("shops").doc(shopId))).data()?.dailyCareSetting || {};
         const payload = {
+          journalSnapshot: publicationSnapshot(previous, shopSetting),
           shopId,
           bookingId: bookingSnap.id,
           roomId,
@@ -345,7 +352,7 @@ exports.manageDailyCarePetReport = onCall(
         const decision = validateDailyCareSession(booking, {
           shopId, roomId, sessionIndex, recordDate: serviceDate,
         });
-        const writable = canWriteBooking(booking) && decision.ok && !sharedCompleted;
+        const writable = canWriteBooking(booking) && decision.ok && !sharedCompleted && dailyReportDateAllowed(booking, dateKey);
         if (mode === "read") {
           return {
             pets: [...pets].map(([id, name]) => ({id, name})),
@@ -385,8 +392,10 @@ exports.manageDailyCarePetReport = onCall(
           Object.hasOwn(petReports, id));
         const remaining = {...drafts};
         delete remaining[petId];
+        const shopSetting = (await tx.get(db.collection("shops").doc(shopId))).data()?.dailyCareSetting || {};
         tx.set(privateRef, {drafts: remaining});
         tx.set(ref, {
+          journalSnapshot: publicationSnapshot(record, shopSetting),
           shopId, bookingId, roomId,
           roomName: normalizeString(input.roomName),
           recordDate: admin.firestore.Timestamp.fromDate(

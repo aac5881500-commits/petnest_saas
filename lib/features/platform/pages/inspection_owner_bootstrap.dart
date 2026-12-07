@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 import 'package:petnest_saas/core/services/inspection_browser_bridge.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:async';
@@ -246,7 +247,10 @@ class _BootstrapState extends State<InspectionOwnerBootstrap> {
     key: ValueKey(ready),
     title: 'PetNest 店家唯讀查核',
     debugShowCheckedModeBanner: false,
-    navigatorObservers: [_InspectionRouteAudit()],
+    navigatorObservers: [
+      _InspectionRouteAudit(),
+      ShopChatGlobalSession.observer,
+    ],
     theme: PetNestAppTheme.build(),
     onGenerateRoute: (settings) {
       if (const {'/home', '/entry', '/admin'}.contains(settings.name)) {
@@ -315,7 +319,11 @@ class _BootstrapState extends State<InspectionOwnerBootstrap> {
                       ),
                     ),
                   ),
-                  Expanded(child: child ?? const SizedBox.shrink()),
+                  Expanded(
+                    child: ShopChatGlobalHost(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
                 ],
               ),
             ),

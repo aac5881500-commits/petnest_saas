@@ -160,10 +160,10 @@ SettlementNextAction _collectAction(Map<String, dynamic> data, int remain) {
     return SettlementNextAction(
       kind: SettlementNextActionKind.waitingCustomerPayment,
       title: '待補款 NT\$$remain',
-      description: '等待客戶上傳轉帳證明',
+      description: '等待客戶回傳轉帳資料後才能核對。已查帳確認入帳？點「更多 → 現場已核對入帳」；改收現金請點「更換補款方式」。',
       amount: remain,
       enabled: false,
-      primaryLabel: '等待客戶付款',
+      primaryLabel: '等待客戶回傳轉帳資料',
       secondaries: const <SettlementSecondaryAction>[
         SettlementSecondaryAction.switchMethod,
         SettlementSecondaryAction.adjust,

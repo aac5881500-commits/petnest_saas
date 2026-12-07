@@ -192,10 +192,17 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
               children: [
                 Icon(Icons.event_available_outlined, color: colors.primary),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '每日照護動態',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    !widget.showServices
+                        ? '用藥紀錄'
+                        : !widget.showMedication
+                        ? '加值服務紀錄'
+                        : '每日照護動態',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
@@ -204,6 +211,10 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
             Text(
               widget.staff
                   ? '填寫一次，同步到客戶訂單；本訂單有照護回報時自動帶入。'
+                  : !widget.showServices
+                  ? '依日期查看用藥的執行結果。'
+                  : !widget.showMedication
+                  ? '依日期查看加值服務的執行結果。'
                   : '依日期查看用藥與專屬服務的最新紀錄。',
               style: TextStyle(color: colors.onSurfaceVariant),
             ),

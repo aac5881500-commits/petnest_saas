@@ -56,10 +56,7 @@ class HomeShortcutGate {
     final String savedType = ShopChatService.savedFloatingType(shop);
     return HomeShortcutGate(
       storeEnabled: state.storeEnabled,
-      chatProvisioned:
-          chatProvisioned ??
-          (shop['storeChatEnabled'] == true ||
-              savedType == ShopChatService.floatingTypePetnestChat),
+      chatProvisioned: chatProvisioned ?? ShopChatService.isEnabled(shop),
       phoneReady: _text(shop['phone']).isNotEmpty,
       lineReady: _text(shop['lineUrl']).isNotEmpty,
       facebookReady: _text(shop['fbUrl']).isNotEmpty,

@@ -37,6 +37,20 @@ class InitialPaymentChoice {
 class BookingPaymentStatus {
   BookingPaymentStatus._();
 
+  static bool cancellationNeedsShopContact(Map<String, dynamic> data) {
+    return const [
+          'pending',
+          'pending_review',
+          'confirmed',
+        ].contains(data['depositStatus']) ||
+        isDepositConfirmed(data) ||
+        resolvePaid(data) > 0 ||
+        data['depositSubmittedAt'] != null ||
+        SafeParse.parseList(data['paymentProofs']).isNotEmpty ||
+        SafeParse.parseString(data['transferImageUrl']).isNotEmpty ||
+        SafeParse.parseString(data['transferImagePath']).isNotEmpty;
+  }
+
   static bool isDaycare(Map<String, dynamic> data) {
     return BookingKind.resolve(data) == BookingKind.daycare;
   }
@@ -182,6 +196,9 @@ class BookingPaymentStatus {
 
   /// 安親「不收訂金／舊店員手動」不顯示付款期限；住宿維持訂金＋deadline。
   static bool showPaymentDeadline(Map<String, dynamic> data) {
+    if (const ['pending', 'pending_review'].contains(data['depositStatus'])) {
+      return false;
+    }
     // This deadline belongs to the initial payment, never to a later settlement.
     final status = (data['status'] ?? '').toString();
     if (const {

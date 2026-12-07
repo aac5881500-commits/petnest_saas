@@ -70,4 +70,29 @@ void main() {
     );
     expect(activeBookingTimeTest(testOrder, 'other', now: start), isNull);
   });
+  test('B000032獨立測試開通，不接受同店其他訂單', () {
+    const id = 'n5Dcti3ly2f9X3vi8LuQ';
+    final data = <String, dynamic>{
+      'shopId': 'SHOP0017',
+      'bookingCode': 'SHOP0017-B000032',
+      'temporaryTimeTest': {
+        'mode': 'permanent',
+        'enabled': true,
+        'syncCustomer': true,
+        'bookingId': id,
+        'shopId': 'SHOP0017',
+        'bookingCode': 'SHOP0017-B000032',
+        'startedAt': start.toIso8601String(),
+      },
+    };
+    expect(
+      activeBookingTimeTest(
+        data,
+        id,
+        now: start.add(const Duration(days: 365)),
+      ),
+      isNotNull,
+    );
+    expect(activeBookingTimeTest(data, 'other', now: start), isNull);
+  });
 }

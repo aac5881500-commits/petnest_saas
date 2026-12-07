@@ -335,6 +335,8 @@ class _BookingCardsState extends State<_BookingCards> {
                               guide: guide,
                               progressScope: shortcut.scope,
                               backLabel: '返回',
+                              shortcut: shortcut,
+                              askToPinOnReturn: false,
                             ),
                           ),
                         );

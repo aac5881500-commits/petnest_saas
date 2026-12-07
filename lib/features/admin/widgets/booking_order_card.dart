@@ -1,3 +1,4 @@
+import 'booking_stay_date_cards.dart';
 import 'package:petnest_saas/features/medication/medication_widgets.dart';
 // 檔案名稱：lib/features/admin/widgets/booking_order_card.dart
 // 功能說明：後台訂單卡片（展開式升級版）
@@ -74,6 +75,13 @@ class _BookingOrderCardState extends State<BookingOrderCard> {
     final String dateLine = daycare
         ? _daycareWhen(serviceStart, serviceEnd)
         : _stayWhen(stayStart, stayEnd);
+    final Widget stayDateCards = BookingStayDateCards(
+      compact: true,
+      startLabel: stayStart == null ? '-' : _formatMd(stayStart),
+      endLabel: stayEnd == null ? '-' : _formatMd(stayEnd),
+      start: stayStart,
+      end: stayEnd,
+    );
     final int idCut = widget.bookingId.length < 8 ? widget.bookingId.length : 8;
     final String codeText =
         (data['bookingCode'] ?? '#${widget.bookingId.substring(0, idCut)}')
@@ -204,7 +212,10 @@ class _BookingOrderCardState extends State<BookingOrderCard> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: 5,
-                            children: [Text(dateLine), _statusChip(badge)],
+                            children: [
+                              if (daycare) Text(dateLine) else stayDateCards,
+                              _statusChip(badge),
+                            ],
                           ),
                         ),
                         Expanded(child: Text(room)),
@@ -232,12 +243,9 @@ class _BookingOrderCardState extends State<BookingOrderCard> {
                         '$customerName · $codeText',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [Text(dateLine), _statusChip(badge)],
-                      ),
+                      if (!daycare) stayDateCards,
+                      if (daycare) Text(dateLine),
+                      _statusChip(badge),
                       Text(room),
                       const Divider(height: 1),
                       Row(
@@ -324,16 +332,14 @@ class _BookingOrderCardState extends State<BookingOrderCard> {
             final bool wideCard = constraints.maxWidth >= 980;
             return Column(
               children: [
-                if (medMap(data['medication']).isNotEmpty)
+                if (bookingMedicationListSummary(data) case final summary?)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Chip(
                         avatar: const Icon(Icons.medication_outlined, size: 18),
-                        label: Text(
-                          '用藥協助・${medMap(data['medication'])['finalized'] == true ? '已結算' : medicationStates[medMap(data['medication'])['state']] ?? '待確認'}',
-                        ),
+                        label: Text(summary),
                       ),
                     ),
                   ),

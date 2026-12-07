@@ -20,6 +20,8 @@ class BookingPaymentProofRecord {
     this.confirmedAt,
     this.confirmedBy = '',
     this.legacy = false,
+    this.reviewStatus = '',
+    this.reviewReason = '',
   });
 
   final String proofId;
@@ -32,6 +34,7 @@ class BookingPaymentProofRecord {
   final DateTime? confirmedAt;
   final String confirmedBy;
   final bool legacy;
+  final String reviewStatus, reviewReason;
 
   String get purposeLabel {
     switch (purpose) {
@@ -76,11 +79,15 @@ class BookingPaymentProof {
   /// Only pending proof needs the prominent shortcut; history stays in finance.
   static bool hasPendingReview(Map<String, dynamic> data) =>
       records(data).any((record) {
-        if (record.confirmed) return false;
+        if (record.confirmed ||
+            ['superseded', 'needs_correction'].contains(record.reviewStatus)) {
+          return false;
+        }
         if (normalizePurpose(record.purpose) == 'balance') {
           return BookingSettlementMath.remainingDue(data: data) > 0;
         }
-        return !BookingPaymentStatus.initialPaymentChoice(data).settled;
+        return data['depositStatus'] != 'needs_correction' &&
+            !BookingPaymentStatus.initialPaymentChoice(data).settled;
       });
 
   static String normalizePurpose(String purpose) {
@@ -148,6 +155,8 @@ class BookingPaymentProof {
             submittedAt: SafeParse.parseDate(map['submittedAt']),
             confirmedAt: SafeParse.parseDate(map['confirmedAt']),
             confirmedBy: SafeParse.parseString(map['confirmedBy']),
+            reviewStatus: SafeParse.parseString(map['reviewStatus']),
+            reviewReason: SafeParse.parseString(map['reviewReason']),
           ),
         );
       }
@@ -338,7 +347,10 @@ class BookingPaymentProofButton extends StatelessWidget {
       builder: (BuildContext context) {
         return _PaymentProofDialog(
           data: data,
-          records: items,
+          records: [
+            ...items.where((p) => !p.legacy).toList().reversed,
+            ...items.where((p) => p.legacy),
+          ],
           onConfirmDeposit: showConfirm ? onConfirmDeposit : null,
         );
       },
@@ -541,7 +553,13 @@ class _PaymentProofDialogState extends State<_PaymentProofDialog> {
                 if (item.last5.isNotEmpty) Text('轉帳後五碼 ${item.last5}'),
                 const SizedBox(height: 5),
                 Text(
-                  item.confirmed ? '已確認' : '待店家確認',
+                  item.confirmed
+                      ? '已確認'
+                      : item.reviewStatus == 'superseded'
+                      ? '已重傳・舊版本'
+                      : item.reviewStatus == 'needs_correction'
+                      ? '店家退回：${item.reviewReason}'
+                      : '待店家確認',
                   style: TextStyle(
                     color: item.confirmed ? colors.primary : colors.tertiary,
                     fontWeight: FontWeight.w700,

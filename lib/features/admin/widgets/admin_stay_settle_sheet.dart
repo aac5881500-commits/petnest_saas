@@ -1,3 +1,4 @@
+import '../../../core/models/booking_service_task.dart';
 import '../../../core/models/booking_medication_task.dart';
 import '../../medication/medication_widgets.dart' show BookingMedicationPanel;
 // 檔案名稱：lib/features/admin/widgets/admin_stay_settle_sheet.dart
@@ -6,6 +7,7 @@ import '../../medication/medication_widgets.dart' show BookingMedicationPanel;
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -127,11 +129,36 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
 
   bool get _careBusy => _refreshingCare;
 
-  String get _confirmLabel =>
-      _careBusy ? '更新中…' : (_careBlocked ? '前往補登與核對' : '確認結算');
+  int get _futureCareCount {
+    final now = DateTime.now();
+    return _pendingMedication
+            .where(
+              (task) =>
+                  task.scheduledAt.isAfter(now) &&
+                  ['pending', 'requested'].contains(task.result),
+            )
+            .length +
+        BookingServiceTask.fromBooking(
+          _booking,
+        ).where((task) => task.pending && task.scheduledAt.isAfter(now)).length;
+  }
+
+  bool get _hasPastMedication => _pendingMedication.any(
+    (task) => !task.scheduledAt.isAfter(DateTime.now()),
+  );
+  String get _confirmLabel {
+    if (_careBusy) return '更新中…';
+    if (_careError != null) return '重新讀取紀錄與金額';
+    if (_hasPastMedication) return '補登已到點項目';
+    if (_futureCareCount > 0) return '處理提早退房';
+    return _careBlocked ? '核對用藥最終費用' : '確認結算';
+  }
+
   String get _careBlockReason =>
       _careError ??
-      (_pendingMedication.isNotEmpty
+      (!_hasPastMedication && _futureCareCount > 0
+          ? '尚有 $_futureCareCount 項未到點；若客戶現在接走，請處理提早退房'
+          : _pendingMedication.isNotEmpty
           ? '尚有 ${_pendingMedication.length} 項用藥未補登，不能結算'
           : '請先確認用藥最終費用');
   bool get _careBlocked =>
@@ -173,6 +200,65 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
     }
   }
 
+  Future<void> _prepareEarlyCheckout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('提早退房處理'),
+        content: const Text(
+          '將現在之後、尚未填寫的用藥與預約服務記為「未執行」，並同步給飼主。已填寫的結果及過去漏填項目會保留。\n\n原房費不會自動扣除；可在「費用調整」輸入提早退房減收金額。這一步不會退款或完成退房。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('確認未執行'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _refreshingCare = true;
+      _careError = null;
+    });
+    try {
+      final response = await FirebaseFunctions.instanceFor(region: 'asia-east1')
+          .httpsCallable('manageBookingMedication')
+          .call({
+            'bookingId': widget.bookingId,
+            'action': 'prepareEarlyCheckout',
+            'confirm': true,
+          });
+      if (!mounted) return;
+      final result = Map<String, dynamic>.from(response.data as Map);
+      setState(() {
+        _lastRecordedNotice =
+            '已處理用藥 ${result['medicationCount']} 項、服務 ${result['serviceCount']} 項';
+        _adjustmentsExpanded = true;
+        _careExpanded = true;
+      });
+      await _refreshCare();
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) setState(() => _careError = error.message ?? '提早退房處理失敗，請重試');
+    } catch (_) {
+      if (mounted) setState(() => _careError = '無法確認儲存結果，請重新讀取紀錄後再試。');
+    } finally {
+      if (mounted) setState(() => _refreshingCare = false);
+    }
+  }
+
+  void _chooseAdjustment(DaycareManualAdjustKind kind, String reason) {
+    setState(() {
+      _adjustKind = kind;
+      _manualReason.text = reason;
+      _reasonError = false;
+    });
+  }
+
   Future<void> _openMedicationEditor(Widget child) async {
     await showDialog<void>(
       context: context,
@@ -201,8 +287,49 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
     if (mounted) await _refreshCare();
   }
 
+  Widget _earlyCheckoutEntry() => Card(
+    margin: const EdgeInsets.only(bottom: 14),
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.directions_car_outlined),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '客戶提早接走',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('尚有 $_futureCareCount 項未到點、未填寫的用藥或預約服務。'),
+          const SizedBox(height: 4),
+          const Text(
+            '後續不再執行？一次記為未執行，再核對費用。已填紀錄保留，房費由店主在加收／減收調整。',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _careBusy ? null : _prepareEarlyCheckout,
+            icon: const Icon(Icons.event_busy_outlined),
+            label: const Text('處理提早退房'),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _careReview() {
     final tasks = _pendingMedication;
+    final futureCount = tasks
+        .where((task) => task.scheduledAt.isAfter(DateTime.now()))
+        .length;
     if (!_needsMedicationFee && tasks.isEmpty && _lastRecordedNotice == null) {
       return const SizedBox.shrink();
     }
@@ -224,13 +351,13 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
             Text(
               tasks.isEmpty
                   ? '用藥結果已補齊，請確認最終用藥費。'
-                  : '尚有 ${tasks.length} 項未完成登錄，請補齊結果後再結算。',
+                  : '已到點待補登 ${tasks.length - futureCount} 項・尚未到點 $futureCount 項。先處理結果，再確認用藥費與結算。',
             ),
             for (final group in groups.entries) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  '${group.key}・${group.value.length} 項待補登',
+                  '${group.key}・${group.value.length} 項${group.value.every((task) => task.scheduledAt.isAfter(DateTime.now())) ? '尚未到點' : '待補登'}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -243,7 +370,7 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                   subtitle: Text(
                     task.scheduledAt.isBefore(DateTime.now())
                         ? '已過原訂時間・尚未完成登錄'
-                        : '尚未完成登錄',
+                        : '尚未到點・請用外層提早退房入口處理',
                   ),
                   trailing: OutlinedButton(
                     onPressed: _careBusy
@@ -409,6 +536,15 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
   }
 
   Future<void> _confirm() async {
+    if (_careBusy) return;
+    if (_careError != null) {
+      await _refreshCare();
+      return;
+    }
+    if (!_hasPastMedication && _futureCareCount > 0) {
+      await _prepareEarlyCheckout();
+      return;
+    }
     if (_careBlocked) {
       setState(() => _careExpanded = true);
       await WidgetsBinding.instance.endOfFrame;
@@ -657,6 +793,11 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     _checkoutOverview(theme),
+                    if (_booking['status'] == 'checked_in' &&
+                        _futureCareCount > 0) ...[
+                      const SizedBox(height: 14),
+                      _earlyCheckoutEntry(),
+                    ],
                     const SizedBox(height: 14),
                     if (_lastRecordedNotice != null)
                       Padding(
@@ -666,6 +807,7 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                           style: const TextStyle(color: Color(0xFF237546)),
                         ),
                       ),
+
                     _checkoutCare(),
                     const SizedBox(height: 14),
                     _feeSection(theme),
@@ -678,20 +820,50 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                         onExpansionChanged: (value) =>
                             _adjustmentsExpanded = value,
                         leading: const Icon(Icons.tune),
-                        title: const Text('加收、減免與附件'),
+                        title: const Text('費用調整・加收／減收'),
                         subtitle: Text(
                           _manual == 0
-                              ? '需要調整時再展開'
+                              ? '提早退房減收、額外費用、優惠折讓'
                               : '已調整 ${SettlementAdjustDisplay.signedLabel(_manual)}',
                         ),
                         childrenPadding: const EdgeInsets.all(14),
                         children: [
                           Text(
-                            '手動調整金額',
+                            '依實際約定調整本筆訂單費用',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               color: theme.titleColor,
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('原房費保留；減收會降低最終應收，已收超過應收時顯示待退款。此處不會直接退款。'),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              ActionChip(
+                                label: const Text('提早退房減收'),
+                                onPressed: () => _chooseAdjustment(
+                                  DaycareManualAdjustKind.discount,
+                                  '提早退房，依約減收',
+                                ),
+                              ),
+                              ActionChip(
+                                label: const Text('優惠／服務減收'),
+                                onPressed: () => _chooseAdjustment(
+                                  DaycareManualAdjustKind.discount,
+                                  '優惠或服務費減收',
+                                ),
+                              ),
+                              ActionChip(
+                                label: const Text('額外費用加收'),
+                                onPressed: () => _chooseAdjustment(
+                                  DaycareManualAdjustKind.surcharge,
+                                  '額外服務費用',
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 8),
                           Wrap(
@@ -717,7 +889,7 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                                 },
                               ),
                               ChoiceChip(
-                                label: const Text('－ 減免'),
+                                label: const Text('－ 減收／減免'),
                                 selected:
                                     _adjustKind ==
                                     DaycareManualAdjustKind.discount,
@@ -750,7 +922,7 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                                     _adjustKind ==
                                         DaycareManualAdjustKind.surcharge
                                     ? '加收金額'
-                                    : '減免金額',
+                                    : '減收金額（不重複扣除已核算的用藥費）',
                                 hintText: '請輸入 0 以上整數',
                                 border: const OutlineInputBorder(),
                               ),
@@ -761,6 +933,42 @@ class _AdminStaySettleSheetState extends State<AdminStaySettleSheet> {
                               }),
                             ),
                           ],
+                          if (_adjustKind != DaycareManualAdjustKind.none)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      '調整後應收 NT\$$_finalReceivable',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text('已收淨額 NT\$$_net'),
+                                    Text(
+                                      _refundDue > 0
+                                          ? '待退款 NT\$$_refundDue'
+                                          : _remaining > 0
+                                          ? '待補款 NT\$$_remaining'
+                                          : '款項已相符',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           if (_manual != 0) ...<Widget>[
                             const SizedBox(height: 8),
                             Text(

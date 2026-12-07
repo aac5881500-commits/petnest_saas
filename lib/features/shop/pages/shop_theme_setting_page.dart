@@ -2882,6 +2882,9 @@ class _ShopThemeSettingPageState extends State<ShopThemeSettingPage>
       AppearanceCategories.banners => _bannerCategory(),
       AppearanceCategories.store => _storeEntryCategory(),
       AppearanceCategories.background => _backgroundCategory(),
+      AppearanceCategories.floatingContact => [
+        _roleActionCards(floatingOnly: true),
+      ],
       _ => _otherAppearanceCategory(),
     };
   }
@@ -3119,11 +3122,7 @@ class _ShopThemeSettingPageState extends State<ShopThemeSettingPage>
     );
   }
 
-  List<Widget> _presetCategory() => [
-    const Text('選擇風格後進入該風格的設定頁。各款式分開預覽、微調，套用後再儲存首頁。'),
-    const SizedBox(height: 12),
-    _appearancePresetStrip(),
-  ];
+  List<Widget> _presetCategory() => [_appearancePresetStrip()];
 
   List<Widget> _backgroundCategory() {
     return <Widget>[
@@ -3175,8 +3174,10 @@ class _ShopThemeSettingPageState extends State<ShopThemeSettingPage>
     ];
   }
 
-  Widget _roleActionCards() {
+  Widget _roleActionCards({bool floatingOnly = false}) {
     return FrontendRoleActionsPanel(
+      showQuickActions: !floatingOnly,
+      showFloating: floatingOnly,
       floatingEnabled: _floatingButtonEnabled,
       floatingType: _floatingButtonType,
       floatingSize: _floatingButtonSize,

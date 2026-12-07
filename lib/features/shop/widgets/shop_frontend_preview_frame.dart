@@ -195,6 +195,11 @@ class ShopFrontendPreviewFrameState extends State<ShopFrontendPreviewFrame> {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool hasShopCode = widget.shopCode.trim().isNotEmpty;
 
+    final bool compactToolbar = MediaQuery.sizeOf(context).width < 600;
+    final String previewNotice = InspectionOwnerContext.active
+        ? '唯讀查核，不會建立或修改店家資料'
+        : '此區為正式前台，操作會建立實際資料';
+
     return Material(
       color: const Color(0xFFF7F8FC),
       elevation: 10,
@@ -213,6 +218,12 @@ class ShopFrontendPreviewFrameState extends State<ShopFrontendPreviewFrame> {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   children: <Widget>[
+                    if (compactToolbar)
+                      TextButton.icon(
+                        onPressed: widget.onClose,
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        label: const Text('回後台'),
+                      ),
                     Expanded(
                       child: Text(
                         '前台預覽',
@@ -225,46 +236,80 @@ class ShopFrontendPreviewFrameState extends State<ShopFrontendPreviewFrame> {
                         ),
                       ),
                     ),
-                    Tooltip(
-                      message: InspectionOwnerContext.active
-                          ? '唯讀查核，不會建立或修改店家資料'
-                          : '此區為正式前台，操作會建立實際資料',
-                      child: Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: colors.onSurfaceVariant,
+                    if (compactToolbar) ...<Widget>[
+                      PopupMenuButton<VoidCallback>(
+                        tooltip: '預覽工具',
+                        onSelected: (VoidCallback action) => action(),
+                        itemBuilder: (BuildContext context) => [
+                          PopupMenuItem(
+                            enabled: false,
+                            child: Text(previewNotice),
+                          ),
+                          PopupMenuItem(
+                            value: goHome,
+                            child: const Text('回到前台首頁'),
+                          ),
+                          PopupMenuItem(
+                            value: refresh,
+                            child: const Text('重新整理'),
+                          ),
+                          PopupMenuItem(
+                            value: goBack,
+                            child: const Text('返回上一頁'),
+                          ),
+                          if (widget.showExpand)
+                            PopupMenuItem(
+                              value:
+                                  widget.onToggleExpand ??
+                                  (hasShopCode ? _openPublicFrontend : null),
+                              enabled:
+                                  widget.onToggleExpand != null || hasShopCode,
+                              child: Text(widget.expanded ? '縮小' : '放大'),
+                            ),
+                        ],
                       ),
-                    ),
-                    _ToolbarIcon(
-                      tooltip: '回到前台首頁',
-                      icon: Icons.home_outlined,
-                      onPressed: goHome,
-                    ),
-                    _ToolbarIcon(
-                      tooltip: '重新整理',
-                      icon: Icons.refresh,
-                      onPressed: refresh,
-                    ),
-                    _ToolbarIcon(
-                      tooltip: '返回上一頁',
-                      icon: Icons.arrow_back,
-                      onPressed: goBack,
-                    ),
-                    if (widget.showExpand)
+                      // Leave room for the dashboard's customer chat shortcut.
+                      const SizedBox(width: 56),
+                    ] else ...<Widget>[
+                      Tooltip(
+                        message: previewNotice,
+                        child: Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                       _ToolbarIcon(
-                        tooltip: widget.expanded ? '縮小' : '放大',
-                        icon: widget.expanded
-                            ? Icons.close_fullscreen
-                            : Icons.open_in_full,
-                        onPressed:
-                            widget.onToggleExpand ??
-                            (hasShopCode ? _openPublicFrontend : null),
+                        tooltip: '回到前台首頁',
+                        icon: Icons.home_outlined,
+                        onPressed: goHome,
                       ),
-                    _ToolbarIcon(
-                      tooltip: '關閉',
-                      icon: Icons.close,
-                      onPressed: widget.onClose,
-                    ),
+                      _ToolbarIcon(
+                        tooltip: '重新整理',
+                        icon: Icons.refresh,
+                        onPressed: refresh,
+                      ),
+                      _ToolbarIcon(
+                        tooltip: '返回上一頁',
+                        icon: Icons.arrow_back,
+                        onPressed: goBack,
+                      ),
+                      if (widget.showExpand)
+                        _ToolbarIcon(
+                          tooltip: widget.expanded ? '縮小' : '放大',
+                          icon: widget.expanded
+                              ? Icons.close_fullscreen
+                              : Icons.open_in_full,
+                          onPressed:
+                              widget.onToggleExpand ??
+                              (hasShopCode ? _openPublicFrontend : null),
+                        ),
+                      _ToolbarIcon(
+                        tooltip: '回後台',
+                        icon: Icons.close,
+                        onPressed: widget.onClose,
+                      ),
+                    ],
                   ],
                 ),
               ),

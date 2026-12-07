@@ -29,6 +29,34 @@ void main() {
     );
   });
 
+  test('晚間入住與退房分開分類，並各自帶入訂單', () {
+    final arrival = {
+      'label': '21:00 - 22:00 入住',
+      'timeKind': 'arrival',
+      'price': 300,
+      'desc': '退房時間另選',
+    };
+    final departure = {
+      'label': '21:00 - 22:00 退房',
+      'timeKind': 'departure',
+      'price': 200,
+    };
+    expect(BookingAddonsHelper.isDepartureTimeAddon(arrival), isFalse);
+    expect(BookingAddonsHelper.isDepartureTimeAddon(departure), isTrue);
+    final addons = BookingAddonsHelper.buildAddonsData(
+      selectedTimeAddon: arrival,
+      selectedDepartureAddon: departure,
+      selectedValueServices: [],
+      selectedCustomServices: {},
+      selectedDailyTimedServices: {},
+      addonData: null,
+      selectedPetIds: [],
+      pets: [],
+    );
+    expect(addons.map((item) => item['timeKind']), ['arrival', 'departure']);
+    expect(addons.map((item) => item['price']), [300, 200]);
+  });
+
   group('BookingAddonsHelper.parseBool', () {
     test('bool 維持原值', () {
       expect(BookingAddonsHelper.parseBool(true), isTrue);

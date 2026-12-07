@@ -1,5 +1,6 @@
+import 'member_platform_style.dart';
 // 檔案名稱：lib/features/member/widgets/member_ui_tokens.dart
-// 功能說明：會員中心排版規格；品牌色一律從 ShopFrontendTheme 讀取。
+// 功能說明：會員中心排版規格；採用固定平台會員品牌色。
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,7 +10,7 @@ class MemberUi {
   MemberUi._();
 
   static ShopFrontendTheme of(BuildContext context) =>
-      ShopFrontendTheme.of(context);
+      MemberPlatformStyle.frontend;
 
   static const double radius = 16;
   static const double pagePadding = 16;

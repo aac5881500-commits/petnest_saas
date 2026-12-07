@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../../core/models/daily_care_report_center_item.dart';
@@ -120,17 +121,56 @@ class OrderDailyCareProgressTable extends StatelessWidget {
 }
 
 /// Date rows with time columns, preserving every pet's individual task.
-class OrderCareScheduleProgressTable extends StatelessWidget {
+class OrderCareScheduleProgressTable extends StatefulWidget {
   const OrderCareScheduleProgressTable({
     super.key,
     required this.entries,
     required this.onSelect,
+    this.scheduleData,
   });
   final List<BookingScheduleEntry> entries;
+  final AdminBookingScheduleData? scheduleData;
   final ValueChanged<BookingScheduleEntry> onSelect;
 
   @override
+  State<OrderCareScheduleProgressTable> createState() =>
+      _OrderCareScheduleProgressTableState();
+}
+
+class _OrderCareScheduleProgressTableState
+    extends State<OrderCareScheduleProgressTable> {
+  Timer? _clock;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _clock?.cancel();
+    if (TickerMode.of(context)) {
+      _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final entries = widget.entries;
+    final now = DateTime.now();
+    final presentation = BookingSchedulePresentation(
+      widget.scheduleData ??
+          const AdminBookingScheduleData(
+            shopId: '',
+            bookingId: '',
+            booking: {},
+            canEdit: false,
+          ),
+      Theme.of(context).colorScheme,
+    );
     final days = entries.map((entry) => entry.day).toSet().toList()..sort();
     final times = entries.map((entry) => entry.timeLabel).toSet().toList()
       ..sort();
@@ -145,6 +185,19 @@ class OrderCareScheduleProgressTable extends StatelessWidget {
               '預約與用藥時程',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
+            if (entries.any((entry) => entry.earlyCheckout))
+              Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0DF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  '提早退房｜橘色項目為後續未執行，原紀錄保留。',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF94603C)),
+                ),
+              ),
             const SizedBox(height: 12),
             _ProgressMatrix(
               headers: ['日期', ...times],
@@ -177,12 +230,14 @@ class OrderCareScheduleProgressTable extends StatelessWidget {
                                 _ProgressAction(
                                   title: task.title,
                                   subtitle:
-                                      '${task.detail}\n${task.service?.resultLabel ?? task.medication?.resultLabel ?? (task.completed ? '已記錄' : '待記錄・填寫')}',
+                                      '${task.detail}\n${presentation.resolve(task, now).status}',
+                                  tone: presentation.resolve(task, now).tone,
+                                  ink: presentation.resolve(task, now).ink,
                                   completed: task.completed,
                                   result:
                                       task.service?.result ??
                                       task.medication?.result,
-                                  onTap: () => onSelect(task),
+                                  onTap: () => widget.onSelect(task),
                                 ),
                             ],
                           );
@@ -309,31 +364,36 @@ class _ProgressAction extends StatelessWidget {
     required this.completed,
     this.locked = false,
     this.result,
+    this.tone,
+    this.ink,
     this.onTap,
   });
   final String title, subtitle;
   final String? result;
+  final Color? tone, ink;
   final bool completed, locked;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final color = result == 'failed'
-        ? const Color(0xFFB34A43)
-        : result == 'skipped'
-        ? const Color(0xFF6D7180)
-        : result == 'partial'
-        ? const Color(0xFF67469A)
-        : result == 'mixed'
-        ? const Color(0xFFAA6200)
-        : completed
-        ? const Color(0xFF237546)
-        : locked
-        ? const Color(0xFF766A61)
-        : const Color(0xFF986414);
+    final color =
+        ink ??
+        (result == 'failed'
+            ? const Color(0xFFB34A43)
+            : result == 'skipped'
+            ? const Color(0xFF6D7180)
+            : result == 'partial'
+            ? const Color(0xFF67469A)
+            : result == 'mixed'
+            ? const Color(0xFFAA6200)
+            : completed
+            ? const Color(0xFF237546)
+            : locked
+            ? const Color(0xFF766A61)
+            : const Color(0xFF986414));
     return Padding(
       padding: const EdgeInsets.all(4),
       child: Material(
-        color: color.withValues(alpha: .08),
+        color: tone ?? color.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),

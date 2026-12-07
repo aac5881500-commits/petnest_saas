@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'package:petnest_saas/core/models/shop_task_item.dart';
+import 'package:petnest_saas/core/services/shop_task_center_service.dart';
+import 'package:petnest_saas/core/navigation/admin_booking_route.dart';
+import 'package:petnest_saas/features/shop/pages/shop_camera_access_page.dart';
 import 'package:petnest_saas/features/room/widgets/room_status_legend.dart';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
@@ -20,7 +25,9 @@ const opsBackground = Color(0xFFF5F7FB);
 typedef _ShiftEntry = ({
   String time,
   String title,
-  String context,
+  String room,
+  String pets,
+  String category,
   String action,
   IconData icon,
   bool attention,
@@ -173,22 +180,20 @@ class OperationsWorkbench extends StatefulWidget {
     required this.onRoomStatus,
     required this.onReports,
     this.onCamera,
+    this.settings,
+    this.taskSnapshot,
     this.busy = false,
     this.shift = false,
-    this.careTasks,
     this.shopId = '',
     this.canManageOrder,
     this.onOrderDeparture,
-    this.onRoomView,
     this.onTaskPage,
   });
   final WorkbenchView view;
   final bool shift;
-  final Widget? careTasks;
   final String shopId;
   final bool Function(Map<String, dynamic>)? canManageOrder;
   final ValueChanged<RoomDayBookingChoice>? onOrderDeparture;
-  final VoidCallback? onRoomView;
   final ValueChanged<WidgetBuilder>? onTaskPage;
   final OperationsWorkbenchData data;
   final String selectedRoomId;
@@ -201,22 +206,93 @@ class OperationsWorkbench extends StatefulWidget {
   final void Function(OperationsRoom, String) onRoomStatus;
   final VoidCallback onReports;
   final VoidCallback? onCamera;
+  final Widget? settings;
+  final ShopTaskCenterSnapshot? taskSnapshot;
   final bool busy;
   @override
   State<OperationsWorkbench> createState() => _OperationsWorkbenchState();
 }
 
 class _OperationsWorkbenchState extends State<OperationsWorkbench> {
+  ShopTaskCenterBinding? _taskBinding;
+  StreamSubscription<ShopTaskCenterSnapshot>? _taskSubscription;
+  ShopTaskCenterSnapshot? _taskSnapshot;
+  bool _tasksLoading = false;
+  bool _tasksFailed = false;
+  int _taskGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnifiedTasks();
+  }
+
+  Future<void> _loadUnifiedTasks() async {
+    final generation = ++_taskGeneration;
+    await _taskSubscription?.cancel();
+    _taskBinding?.close();
+    _taskBinding = null;
+    if (!mounted || generation != _taskGeneration) return;
+    if (!widget.shift || widget.shopId.isEmpty || widget.taskSnapshot != null) {
+      return;
+    }
+    setState(() {
+      _tasksLoading = true;
+      _tasksFailed = false;
+      _taskSnapshot = null;
+    });
+    try {
+      final access = await ShopTaskCenterService.instance.loadAccess(
+        widget.shopId,
+      );
+      if (!mounted || generation != _taskGeneration) return;
+      final binding = ShopTaskCenterService.instance.openBinding(
+        shopId: widget.shopId,
+        canViewBookings: access.canViewBookings,
+        canFillDailyCare: false,
+        canManageDevices: access.canManageDevices,
+      );
+      _taskBinding = binding;
+      _taskSubscription = binding.snapshots.listen(
+        (snapshot) {
+          if (!mounted || generation != _taskGeneration) return;
+          setState(() {
+            _taskSnapshot = snapshot;
+            _tasksLoading = false;
+          });
+        },
+        onError: (Object error) {
+          if (!mounted || generation != _taskGeneration) return;
+          setState(() {
+            _tasksFailed = true;
+            _tasksLoading = false;
+          });
+        },
+      );
+    } catch (_) {
+      if (!mounted || generation != _taskGeneration) return;
+      setState(() {
+        _tasksFailed = true;
+        _tasksLoading = false;
+      });
+    }
+  }
+
   final _search = TextEditingController();
   String _query = '', _filter = '全部', _type = '全部';
   OperationsTaskState? _taskState = OperationsTaskState.pending;
   String? _selectedTask;
+  String? _shiftRoom, _shiftTime;
+  final Set<String> _shiftCategories = {};
   bool _monthTimeline = false;
   DateTime? _calendarMonth;
   final Set<String> _collapsedTypes = {};
   OperationsWorkbenchData get data => widget.data;
   @override
   void dispose() {
+    _taskGeneration++;
+    _taskSubscription?.cancel();
+    _taskBinding?.close();
     _search.dispose();
     super.dispose();
   }
@@ -224,6 +300,11 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
   @override
   void didUpdateWidget(covariant OperationsWorkbench oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.shopId != widget.shopId ||
+        oldWidget.shift != widget.shift ||
+        oldWidget.taskSnapshot != widget.taskSnapshot) {
+      _loadUnifiedTasks();
+    }
     if (oldWidget.data.date.month != data.date.month ||
         oldWidget.data.date.year != data.date.year) {
       _calendarMonth = null;
@@ -640,6 +721,7 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
           ),
           if (widget.onCamera != null)
             _action('攝影機分享申請', widget.onCamera, icon: Icons.videocam_outlined),
+          if (widget.settings != null) widget.settings!,
         ],
       ),
     ),
@@ -1189,11 +1271,18 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _action('查看訂單', () => widget.onOrder(order),
-                      primary: true, icon: Icons.receipt_long_outlined),
+                  _action(
+                    '查看訂單',
+                    () => widget.onOrder(order),
+                    primary: true,
+                    icon: Icons.receipt_long_outlined,
+                  ),
                   if (widget.onOrderCare != null)
-                    _action('查看照護', () => widget.onOrderCare!(order),
-                        icon: Icons.pets_outlined),
+                    _action(
+                      '查看照護',
+                      () => widget.onOrderCare!(order),
+                      icon: Icons.pets_outlined,
+                    ),
                 ],
               ),
               if (order != facts.orders.last) const SizedBox(height: 12),
@@ -1864,19 +1953,29 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
         (
           time: task.time,
           title: task.title,
-          context: [task.roomName, task.pets].where((part) => part.isNotEmpty).join(' · '),
+          room: task.roomName,
+          pets: task.pets,
+          category: switch (task.group) {
+            OperationsTaskGroup.arrivals => '入退房',
+            OperationsTaskGroup.housekeeping => '房務',
+            OperationsTaskGroup.care => '回報',
+          },
           action: task.action,
           icon: switch (task.group) {
             OperationsTaskGroup.arrivals => Icons.swap_horiz,
-            OperationsTaskGroup.housekeeping => Icons.cleaning_services_outlined,
+            OperationsTaskGroup.housekeeping =>
+              Icons.cleaning_services_outlined,
             OperationsTaskGroup.care => Icons.assignment_outlined,
           },
           attention: task.group == OperationsTaskGroup.housekeeping,
-          complete: task.state == OperationsTaskState.completed ||
+          complete:
+              task.state == OperationsTaskState.completed ||
               (task.group == OperationsTaskGroup.arrivals &&
                   task.state == OperationsTaskState.active),
           run: () {
-            if (task.booking != null && task.order == 1 && widget.onOrderDeparture != null) {
+            if (task.booking != null &&
+                task.order == 1 &&
+                widget.onOrderDeparture != null) {
               widget.onOrderDeparture!(task.booking!);
             } else {
               _runTask(task);
@@ -1893,31 +1992,48 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
       final legacy = order.data['medicationRequest'];
       final review = rawMedication is Map
           ? rawMedication['state']
-          : legacy is Map && legacy.isNotEmpty ? 'pending_shop' : null;
+          : legacy is Map && legacy.isNotEmpty
+          ? 'pending_shop'
+          : null;
       if (data.isToday &&
           review == 'pending_shop' &&
-          const {'pending', 'confirmed', 'checked_in'}.contains(order.data['status'])) {
+          const {
+            'pending',
+            'confirmed',
+            'checked_in',
+          }.contains(order.data['status'])) {
         entries.add((
           time: '—',
           title: '用藥安排待確認',
-          context: '$room · ${opsPets(order.data)}',
+          room: room,
+          pets: opsPets(order.data),
+          category: '用藥',
           action: '查看用藥交接',
           icon: Icons.medication_outlined,
           attention: true,
           complete: false,
-          run: () => _openTaskPage((_) => MedicationTaskPage.arrangement(
-            shopId: widget.shopId,
-            bookingId: order.id,
-          )),
+          run: () => _openTaskPage(
+            (_) => MedicationTaskPage.arrangement(
+              shopId: widget.shopId,
+              bookingId: order.id,
+            ),
+          ),
         ));
       }
       for (final task in BookingMedicationTask.fromBooking(order.data)) {
-        if (BookingMedicationTask.dateKey(BookingMedicationTask.taipei(task.scheduledAt)) != day) continue;
+        if (BookingMedicationTask.dateKey(
+              BookingMedicationTask.taipei(task.scheduledAt),
+            ) !=
+            day) {
+          continue;
+        }
         if (!task.pending && !task.finished) continue;
         entries.add((
           time: BookingMedicationTask.timeLabel(task.scheduledAt),
           title: task.types.isEmpty ? '用藥' : task.types,
-          context: '$room · ${task.pet}',
+          room: room,
+          pets: task.pet,
+          category: '用藥',
           action: task.pending ? '登記用藥' : '查看紀錄',
           icon: Icons.medication_outlined,
           attention: task.pending && !task.scheduledAt.isAfter(now),
@@ -1936,7 +2052,9 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
         entries.add((
           time: BookingMedicationTask.timeLabel(task.scheduledAt),
           title: task.title,
-          context: '$room · ${task.pet}',
+          room: room,
+          pets: task.pet,
+          category: '陪玩／服務',
           action: task.pending ? '登記照護' : '查看紀錄',
           icon: Icons.pets_outlined,
           attention: task.pending && !task.scheduledAt.isAfter(now),
@@ -1951,6 +2069,38 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
         ));
       }
     }
+    if (data.isToday) {
+      for (final item
+          in (widget.taskSnapshot ?? _taskSnapshot)?.items ??
+              <ShopTaskItem>[]) {
+        if (item.type != ShopTaskType.booking &&
+            item.type != ShopTaskType.cameraShare) {
+          continue;
+        }
+        final camera = item.type == ShopTaskType.cameraShare;
+        entries.add((
+          time: '—',
+          title: '${item.title} · ${item.subtitle}',
+          room: '${item.metadata['roomName'] ?? ''}',
+          pets: '${item.metadata['petNames'] ?? ''}',
+          category: camera ? '攝影機申請' : '新預約',
+          action: camera ? '處理申請' : '確認預約',
+          icon: camera ? Icons.videocam_outlined : Icons.receipt_long_outlined,
+          attention: true,
+          complete: false,
+          run: () {
+            if (!item.canOpen) return;
+            if (camera) {
+              openShopCameraAccessRequest(context, item);
+            } else {
+              _openTaskPage(
+                (_) => AdminBookingRouteGate(bookingId: item.targetId),
+              );
+            }
+          },
+        ));
+      }
+    }
     entries.sort((a, b) => a.time.compareTo(b.time));
     return entries;
   }
@@ -1958,139 +2108,536 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
   Widget _shift() => LayoutBuilder(
     builder: (context, bounds) {
       final wide = bounds.maxWidth >= 900;
-      final entries = _shiftEntries();
+      final allEntries = _shiftEntries();
+      final rooms =
+          allEntries
+              .map((entry) => entry.room.trim())
+              .where((room) => room.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort((a, b) => a.compareTo(b));
+      final selectedRoom = rooms.contains(_shiftRoom) ? _shiftRoom : null;
+      final reportsOnly =
+          _shiftCategories.length == 1 && _shiftCategories.contains('回報');
+      final times =
+          allEntries
+              .where(
+                (entry) =>
+                    entry.category != '回報' &&
+                    (_shiftCategories.isEmpty ||
+                        _shiftCategories.contains(entry.category)),
+              )
+              .map((entry) => entry.time)
+              .toSet()
+              .toList()
+            ..sort();
+      final selectedTime = times.contains(_shiftTime) ? _shiftTime : null;
+      final scopedEntries = allEntries
+          .where(
+            (entry) =>
+                (selectedRoom == null || entry.room.trim() == selectedRoom) &&
+                (entry.category == '回報' ||
+                    selectedTime == null ||
+                    entry.time == selectedTime),
+          )
+          .toList();
+      final entries = scopedEntries
+          .where(
+            (entry) =>
+                _shiftCategories.isEmpty ||
+                _shiftCategories.contains(entry.category),
+          )
+          .toList();
       final colors = Theme.of(context).colorScheme;
-      Widget group(String title, bool Function(bool, bool) include, {bool collapsed = false}) {
-        final items = entries.where((entry) => include(entry.attention, entry.complete)).toList();
-        if (items.isEmpty) return const SizedBox.shrink();
-        final rows = [
-          for (final entry in items)
-            ListTile(
-              leading: SizedBox(
-                width: 48,
-                child: Text(entry.time, style: const TextStyle(fontWeight: FontWeight.w800)),
+      final attention = entries.where((e) => e.attention && !e.complete).length;
+      final upcoming = entries.where((e) => !e.attention && !e.complete).length;
+      final completed = entries.where((e) => e.complete).length;
+
+      Widget metric(String label, int count, Color tone) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: tone.withValues(alpha: .055),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: tone.withValues(alpha: .15)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 21,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: tone,
+                ),
               ),
-              title: Text(entry.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(entry.context),
-              trailing: bounds.maxWidth < 680
-                  ? Tooltip(message: entry.action, child: Icon(entry.icon, size: 20))
-                  : TextButton.icon(
-                      onPressed: widget.busy ? null : entry.run,
-                      icon: Icon(entry.icon, size: 17),
-                      label: Text(entry.action),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: opsMuted),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      Widget taskRow(_ShiftEntry entry, String group, int index) {
+        final tone = entry.complete
+            ? const Color(0xFF34795A)
+            : entry.attention
+            ? const Color(0xFFAE651D)
+            : colors.primary;
+        final location = Wrap(
+          spacing: 7,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (entry.room.trim().isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECF1FA),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '房間 ${entry.room}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: opsInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (entry.pets.trim().isNotEmpty)
+              Text(
+                entry.pets,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: opsInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        );
+        return InkWell(
+          key: ValueKey('shift-row-$group-$index'),
+          onTap: widget.busy ? null : entry.run,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 51,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: tone.withValues(alpha: .07),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Column(
+                    children: [
+                      if (entry.category != '回報')
+                        Text(
+                          entry.time == '—' ? '未定時' : entry.time,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: tone,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      Icon(entry.icon, size: 15, color: tone),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Tooltip(
+                    message: '${entry.title}・${entry.room}・${entry.pets}',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.35,
+                            fontWeight: FontWeight.w700,
+                            color: opsInk,
+                          ),
+                        ),
+                        if (!wide) ...[const SizedBox(height: 6), location],
+                      ],
                     ),
-              onTap: widget.busy ? null : entry.run,
-              titleAlignment: ListTileTitleAlignment.center,
+                  ),
+                ),
+                if (wide) ...[
+                  const SizedBox(width: 16),
+                  Expanded(child: location),
+                ],
+                const SizedBox(width: 6),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 38),
+                    backgroundColor: entry.complete
+                        ? null
+                        : colors.primary.withValues(alpha: .07),
+                    textStyle: TextStyle(
+                      fontFamily: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: widget.busy ? null : entry.run,
+                  child: Text(entry.action),
+                ),
+              ],
             ),
+          ),
+        );
+      }
+
+      Widget group(
+        String title,
+        bool Function(bool, bool) include, {
+        bool collapsed = false,
+      }) {
+        final items = entries
+            .where((entry) => include(entry.attention, entry.complete))
+            .toList();
+        if (items.isEmpty) return const SizedBox.shrink();
+        final tone = collapsed
+            ? const Color(0xFF34795A)
+            : title == '需要處理'
+            ? const Color(0xFFAE651D)
+            : colors.primary;
+        final heading = Row(
+          children: [
+            Container(
+              width: 3,
+              height: 18,
+              decoration: BoxDecoration(
+                color: tone,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: opsInk,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${items.length}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: tone,
+                ),
+              ),
+            ),
+          ],
+        );
+        final rows = <Widget>[
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 77, endIndent: 14),
+            taskRow(items[i], title, i),
+          ],
         ];
         return Card(
+          key: ValueKey('shift-group-$title'),
           margin: const EdgeInsets.only(bottom: 12),
+          elevation: 0,
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: opsLine),
+          ),
           child: collapsed
-              ? ExpansionTile(title: Text('$title · ${items.length}'), children: rows)
+              ? ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                  title: heading,
+                  children: rows,
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                      child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 9),
+                      child: heading,
                     ),
-                    for (var i = 0; i < rows.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                      rows[i],
-                    ],
+                    const Divider(height: 1),
+                    ...rows,
                   ],
                 ),
         );
       }
 
-      final rooms = Card(
-        margin: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-              title: const Text('房況', style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: TextButton(onPressed: widget.onRoomView, child: const Text('查看房況')),
-            ),
-            for (final room in data.rooms)
-              ListTile(
-                dense: true,
-                leading: Icon(Icons.meeting_room_outlined, color: data.day(room, data.date).status.color),
-                title: Text(room.name),
-                trailing: Text(data.day(room, data.date).status.presentation.label),
-                onTap: () {
-                  widget.onSelectRoom(room.id);
-                  _showRoom(room);
-                },
-              ),
-          ],
-        ),
-      );
       final queue = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           group('需要處理', (attention, complete) => attention && !complete),
           group('今日行程', (attention, complete) => !attention && !complete),
-          if (!entries.any((entry) => !entry.complete))
-            const Card(child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('這一天沒有待處理的行程'),
-            )),
-          group('已完成', (_, complete) => complete, collapsed: true),
-          if (widget.careTasks case final careTasks?)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ExpansionTile(
-                leading: const Icon(Icons.pets_outlined),
-                title: const Text('所有照護待辦'),
-                children: [careTasks],
+          if (entries.isEmpty &&
+              (_shiftCategories.isNotEmpty ||
+                  selectedRoom != null ||
+                  selectedTime != null))
+            const OperationsSurface(child: Text('沒有符合篩選條件的行程'))
+          else if (!entries.any((entry) => !entry.complete))
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: OperationsSurface(
+                child: Row(
+                  children: [
+                    Icon(Icons.task_alt, color: Color(0xFF34795A)),
+                    SizedBox(width: 10),
+                    Expanded(child: Text('這一天沒有待處理的行程')),
+                  ],
+                ),
               ),
             ),
+          group('已完成', (_, complete) => complete, collapsed: true),
         ],
       );
-
       return ColoredBox(
         color: opsBackground,
         child: ListView(
+          key: const PageStorageKey('today-care-overview-scroll'),
           padding: EdgeInsets.all(wide ? 22 : 12),
           children: [
-            Container(
-              padding: EdgeInsets.all(wide ? 24 : 16),
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 8,
-                children: [
-                  Text(data.isToday ? '今日營運' : '營運行程',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800, color: colors.onPrimaryContainer)),
-                  OutlinedButton.icon(
-                    onPressed: widget.busy ? null : _pickDate,
-                    icon: const Icon(Icons.calendar_today_outlined, size: 17),
-                    label: Text('${data.date.year}/${opsShortDate(data.date)}'),
-                  ),
-                ],
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OperationsSurface(
+                      padding: EdgeInsets.all(wide ? 18 : 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      data.isToday ? '今日照護' : '照護行程',
+                                      style: const TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w800,
+                                        color: opsInk,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    const Text(
+                                      '統一查看照護、入退房、房務與待處理申請',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: opsMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: widget.busy ? null : _pickDate,
+                                icon: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  '${data.date.year}/${opsShortDate(data.date)}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              for (final category in const [
+                                '全部類型',
+                                '用藥',
+                                '陪玩／服務',
+                                '回報',
+                                '入退房',
+                                '房務',
+                                '新預約',
+                                '攝影機申請',
+                              ])
+                                FilterChip(
+                                  key: ValueKey('shift-category-$category'),
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(
+                                    '$category ${category == '全部類型' ? scopedEntries.length : scopedEntries.where((entry) => entry.category == category).length}',
+                                  ),
+                                  selected: category == '全部類型'
+                                      ? _shiftCategories.isEmpty
+                                      : _shiftCategories.contains(category),
+                                  onSelected: (selected) => setState(() {
+                                    if (category == '全部類型') {
+                                      _shiftCategories.clear();
+                                    } else if (selected) {
+                                      _shiftCategories.add(category);
+                                    } else {
+                                      _shiftCategories.remove(category);
+                                    }
+                                    if (_shiftCategories.length == 1 &&
+                                        _shiftCategories.contains('回報')) {
+                                      _shiftTime = null;
+                                    }
+                                  }),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${_shiftCategories.isEmpty ? '全部照護（可多選）' : '已選 ${_shiftCategories.length} 類'} · 共 ${entries.length} 項 · 待辦 ${entries.where((entry) => !entry.complete).length} 項',
+                            key: const ValueKey('shift-selection-summary'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: opsMuted,
+                            ),
+                          ),
+                          if (rooms.length > 1 ||
+                              (!reportsOnly && times.isNotEmpty)) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                if (rooms.length > 1)
+                                  DropdownMenu<String>(
+                                    key: const ValueKey('shift-room-filter'),
+                                    width: 140,
+                                    initialSelection: selectedRoom ?? '',
+                                    label: const Text('篩選房間'),
+                                    dropdownMenuEntries: [
+                                      const DropdownMenuEntry(
+                                        value: '',
+                                        label: '全部房間',
+                                      ),
+                                      for (final room in rooms)
+                                        DropdownMenuEntry(
+                                          value: room,
+                                          label: room,
+                                        ),
+                                    ],
+                                    onSelected: (room) =>
+                                        setState(() => _shiftRoom = room),
+                                  ),
+                                if (!reportsOnly && times.isNotEmpty)
+                                  DropdownMenu<String>(
+                                    key: const ValueKey('shift-time-filter'),
+                                    width: 140,
+                                    initialSelection: selectedTime ?? '',
+                                    label: const Text('篩選時段'),
+                                    dropdownMenuEntries: [
+                                      const DropdownMenuEntry(
+                                        value: '',
+                                        label: '全部時段',
+                                      ),
+                                      for (final time in times)
+                                        DropdownMenuEntry(
+                                          value: time,
+                                          label: time == '—' ? '未定時' : time,
+                                        ),
+                                    ],
+                                    onSelected: (time) =>
+                                        setState(() => _shiftTime = time),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              metric(
+                                '需要處理',
+                                attention,
+                                const Color(0xFFAE651D),
+                              ),
+                              const SizedBox(width: 8),
+                              metric('今日行程', upcoming, colors.primary),
+                              const SizedBox(width: 8),
+                              metric('已完成', completed, const Color(0xFF34795A)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (data.isToday &&
+                        (_tasksLoading ||
+                            _tasksFailed ||
+                            (widget.taskSnapshot ?? _taskSnapshot)?.hasError ==
+                                true ||
+                            (widget.taskSnapshot ?? _taskSnapshot)
+                                    ?.bookingLoading ==
+                                true ||
+                            (widget.taskSnapshot ?? _taskSnapshot)
+                                    ?.cameraLoading ==
+                                true ||
+                            (widget.taskSnapshot ?? _taskSnapshot)
+                                    ?.settingsLoading ==
+                                true ||
+                            ((widget.taskSnapshot ?? _taskSnapshot)
+                                        ?.settingsErrorCode ??
+                                    '')
+                                .isNotEmpty ||
+                            ((widget.taskSnapshot ?? _taskSnapshot)
+                                        ?.bookingErrorCode ??
+                                    '')
+                                .isNotEmpty ||
+                            ((widget.taskSnapshot ?? _taskSnapshot)
+                                        ?.cameraErrorCode ??
+                                    '')
+                                .isNotEmpty))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text('預約／攝影機申請正在載入，或部分資料尚未取得。'),
+                            ),
+                            TextButton(
+                              onPressed: _loadUnifiedTasks,
+                              child: const Text('重新整理'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    queue,
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 18,
-                children: [
-                  Expanded(flex: 2, child: queue),
-                  Expanded(child: rooms),
-                ],
-              )
-            else ...[
-              queue,
-              const SizedBox(height: 10),
-              rooms,
-            ],
           ],
         ),
       );
@@ -2098,114 +2645,116 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
   );
 
   @override
-  Widget build(BuildContext context) => widget.shift ? _shift() : LayoutBuilder(
-    builder: (context, box) {
-      final wide = box.maxWidth >= 1150;
-      final medium = box.maxWidth >= 800;
-      final room = _selected;
-      Widget body;
-      if (widget.view == WorkbenchView.rooms) {
-        body = wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: 286, child: _roomList(narrow: false)),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Row(
+  Widget build(BuildContext context) => widget.shift
+      ? _shift()
+      : LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= 1150;
+            final medium = box.maxWidth >= 800;
+            final room = _selected;
+            Widget body;
+            if (widget.view == WorkbenchView.rooms) {
+              body = wide
+                  ? Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(flex: 5, child: _monthCalendar(room)),
-                        const SizedBox(width: 14),
-                        Expanded(flex: 4, child: _roomDetails(room)),
-                      ],
-                    ),
-                  ),
-                ],
-              )
-            : medium
-            ? Row(
-                children: [
-                  Expanded(flex: 4, child: _roomList(narrow: true)),
-                  const SizedBox(width: 12),
-                  Expanded(flex: 6, child: _monthCalendar(room)),
-                ],
-              )
-            : _roomList(narrow: true);
-      } else if (widget.view == WorkbenchView.tasks) {
-        body = wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 66, child: _taskBoard(false)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    flex: 34,
-                    child: ListView(
-                      children: [
-                        _roomGrid(),
-                        const SizedBox(height: 14),
-                        _taskDetail(),
-                      ],
-                    ),
-                  ),
-                ],
-              )
-            : _taskBoard(box.maxWidth < 700);
-      } else {
-        body = wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 74, child: _timeline(false)),
-                  const SizedBox(width: 14),
-                  Expanded(flex: 26, child: _roomDetails(room)),
-                ],
-              )
-            : _timeline(true);
-      }
-      return ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            ...ScrollConfiguration.of(context).dragDevices,
-            PointerDeviceKind.mouse,
-          },
-        ),
-        child: ColoredBox(
-        color: opsBackground,
-        child: Padding(
-          padding: EdgeInsets.all(wide ? 18 : 10),
-          child: Column(
-            children: [
-              // On a short mobile viewport keep controls reachable without consuming
-              // the work area: filters remain available in a scrollable toolbar.
-              SizedBox(
-                height: wide ? null : 60,
-                child: wide
-                    ? _toolbar()
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: widget.view == WorkbenchView.timeline
-                              ? 1130
-                              : 1000,
-                          child: _toolbar(),
+                        SizedBox(width: 286, child: _roomList(narrow: false)),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 5, child: _monthCalendar(room)),
+                              const SizedBox(width: 14),
+                              Expanded(flex: 4, child: _roomDetails(room)),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
+                    )
+                  : medium
+                  ? Row(
+                      children: [
+                        Expanded(flex: 4, child: _roomList(narrow: true)),
+                        const SizedBox(width: 12),
+                        Expanded(flex: 6, child: _monthCalendar(room)),
+                      ],
+                    )
+                  : _roomList(narrow: true);
+            } else if (widget.view == WorkbenchView.tasks) {
+              body = wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 66, child: _taskBoard(false)),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 34,
+                          child: ListView(
+                            children: [
+                              _roomGrid(),
+                              const SizedBox(height: 14),
+                              _taskDetail(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : _taskBoard(box.maxWidth < 700);
+            } else {
+              body = wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 74, child: _timeline(false)),
+                        const SizedBox(width: 14),
+                        Expanded(flex: 26, child: _roomDetails(room)),
+                      ],
+                    )
+                  : _timeline(true);
+            }
+            return ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  ...ScrollConfiguration.of(context).dragDevices,
+                  PointerDeviceKind.mouse,
+                },
               ),
-              const SizedBox(height: 12),
-              if (box.maxHeight >= 620) ...[
-                _statsRow(),
-                const SizedBox(height: 14),
-              ],
-              Expanded(child: body),
-            ],
-          ),
-        ),
-      ),
-      );
-    },
-  );
+              child: ColoredBox(
+                color: opsBackground,
+                child: Padding(
+                  padding: EdgeInsets.all(wide ? 18 : 10),
+                  child: Column(
+                    children: [
+                      // On a short mobile viewport keep controls reachable without consuming
+                      // the work area: filters remain available in a scrollable toolbar.
+                      SizedBox(
+                        height: wide ? null : 60,
+                        child: wide
+                            ? _toolbar()
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: SizedBox(
+                                  width: widget.view == WorkbenchView.timeline
+                                      ? 1130
+                                      : 1000,
+                                  child: _toolbar(),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (box.maxHeight >= 620) ...[
+                        _statsRow(),
+                        const SizedBox(height: 14),
+                      ],
+                      Expanded(child: body),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
 }
 
 class OperationsTimeline extends StatefulWidget {
@@ -2290,160 +2839,162 @@ class _OperationsTimelineState extends State<OperationsTimeline> {
               child: SingleChildScrollView(
                 controller: _horizontal,
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.only(bottom: width > box.maxWidth + 0.5 ? 12 : 0),
+                padding: EdgeInsets.only(
+                  bottom: width > box.maxWidth + 0.5 ? 12 : 0,
+                ),
                 child: SizedBox(
                   width: width,
-              child: Column(
-                children: [
-                  Row(
+                  child: Column(
                     children: [
-                      cell(
-                        const Text(
-                          '房間／房型',
-                          style: TextStyle(
-                            color: opsInk,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                        width: roomWidth,
-                        height: headerHeight,
-                        color: const Color(0xFFF7F9FD),
-                      ),
-                      for (final day in days)
-                        cell(
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                opsShortDate(day),
-                                style: TextStyle(
-                                  color: DateUtils.isSameDay(day, data.date)
-                                      ? opsBlue
-                                      : opsInk,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                '週${['一', '二', '三', '四', '五', '六', '日'][day.weekday - 1]}',
-                                style: const TextStyle(
-                                  color: opsMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                          height: headerHeight,
-                          color: DateUtils.isSameDay(day, data.date)
-                              ? const Color(0xFFE7EFFF)
-                              : const Color(0xFFF7F9FD),
-                        ),
-                    ],
-                  ),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        for (final type
-                            in rooms.map((room) => room.type).toSet()) ...[
-                          Container(
-                            width: width,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 11,
-                            ),
-                            color: const Color(0xFFEEEDF9),
-                            child: Text(
-                              '$type（${rooms.where((room) => room.type == type).length} 間）',
-                              style: const TextStyle(
-                                color: Color(0xFF65608A),
-                                fontSize: 12,
+                      Row(
+                        children: [
+                          cell(
+                            const Text(
+                              '房間／房型',
+                              style: TextStyle(
+                                color: opsInk,
                                 fontWeight: FontWeight.w700,
+                                fontSize: 12,
                               ),
                             ),
+                            width: roomWidth,
+                            height: headerHeight,
+                            color: const Color(0xFFF7F9FD),
                           ),
-                          for (final room in rooms.where(
-                            (room) => room.type == type,
-                          ))
-                            Row(
-                              children: [
-                                cell(
-                                  Padding(
-                                    padding: const EdgeInsets.all(10),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          room.name,
-                                          style: const TextStyle(
-                                            color: opsInk,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 5),
-                                        Text(
-                                          data
-                                              .day(room, data.date)
-                                              .status
-                                              .presentation
-                                              .label,
-                                          style: TextStyle(
-                                            color: data
-                                                .day(room, data.date)
-                                                .status
-                                                .color,
-                                            fontSize: 10,
-                                          ),
-                                        ),
-                                      ],
+                          for (final day in days)
+                            cell(
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    opsShortDate(day),
+                                    style: TextStyle(
+                                      color: DateUtils.isSameDay(day, data.date)
+                                          ? opsBlue
+                                          : opsInk,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
                                     ),
                                   ),
-                                  width: roomWidth,
-                                  color: room.id == selectedRoomId
-                                      ? const Color(0xFFEDF3FF)
-                                      : Colors.white,
-                                ),
-                                SizedBox(
-                                  width: dayWidth * days.length,
-                                  height: rowHeight,
-                                  child: Stack(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          for (final day in days)
-                                            cell(
-                                              _dayCell(room, day),
-                                              color:
-                                                  DateUtils.isSameDay(
-                                                    day,
-                                                    data.date,
-                                                  )
-                                                  ? const Color(0xFFF1F5FE)
-                                                  : Colors.white,
-                                            ),
-                                        ],
-                                      ),
-                                      ..._bars(room, dayWidth, rowHeight),
-                                    ],
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '週${['一', '二', '三', '四', '五', '六', '日'][day.weekday - 1]}',
+                                    style: const TextStyle(
+                                      color: opsMuted,
+                                      fontSize: 11,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              height: headerHeight,
+                              color: DateUtils.isSameDay(day, data.date)
+                                  ? const Color(0xFFE7EFFF)
+                                  : const Color(0xFFF7F9FD),
                             ),
                         ],
-                      ],
-                    ),
+                      ),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            for (final type
+                                in rooms.map((room) => room.type).toSet()) ...[
+                              Container(
+                                width: width,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 11,
+                                ),
+                                color: const Color(0xFFEEEDF9),
+                                child: Text(
+                                  '$type（${rooms.where((room) => room.type == type).length} 間）',
+                                  style: const TextStyle(
+                                    color: Color(0xFF65608A),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              for (final room in rooms.where(
+                                (room) => room.type == type,
+                              ))
+                                Row(
+                                  children: [
+                                    cell(
+                                      Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              room.name,
+                                              style: const TextStyle(
+                                                color: opsInk,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              data
+                                                  .day(room, data.date)
+                                                  .status
+                                                  .presentation
+                                                  .label,
+                                              style: TextStyle(
+                                                color: data
+                                                    .day(room, data.date)
+                                                    .status
+                                                    .color,
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      width: roomWidth,
+                                      color: room.id == selectedRoomId
+                                          ? const Color(0xFFEDF3FF)
+                                          : Colors.white,
+                                    ),
+                                    SizedBox(
+                                      width: dayWidth * days.length,
+                                      height: rowHeight,
+                                      child: Stack(
+                                        children: [
+                                          Row(
+                                            children: [
+                                              for (final day in days)
+                                                cell(
+                                                  _dayCell(room, day),
+                                                  color:
+                                                      DateUtils.isSameDay(
+                                                        day,
+                                                        data.date,
+                                                      )
+                                                      ? const Color(0xFFF1F5FE)
+                                                      : Colors.white,
+                                                ),
+                                            ],
+                                          ),
+                                          ..._bars(room, dayWidth, rowHeight),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
         ),
       );
     },

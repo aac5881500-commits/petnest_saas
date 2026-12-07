@@ -1,3 +1,4 @@
+import '../models/daily_care_journal_snapshot.dart';
 // 檔案名稱：lib/core/services/daily_care_setting_service.dart
 // 功能說明：讀取、監聽與儲存店家的每日照護紀錄設定。
 // 🐾 每日照護紀錄設定 Service
@@ -580,6 +581,8 @@ class DailyCareSettingService {
           final Map<String, dynamic> payload =
               DailyCareSettingFirestoreValue.payloadForWrite(next);
           payload['revision'] = currentRevision! + 1;
+          payload['legacyJournalSnapshot'] =
+              DailyCareJournalSnapshot.baselineForSave(current);
           if (kDebugMode) {
             debugPrint(
               'DailyCareSetting write shopId=$normalizedShopId '

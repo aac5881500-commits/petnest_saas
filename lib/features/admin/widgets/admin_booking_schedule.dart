@@ -46,6 +46,11 @@ class BookingScheduleEntry {
   final String? requestStatus;
   final List<String> petIds;
 
+  bool get earlyCheckout =>
+      (medication?.earlyCheckout == true ||
+          service?.record['earlyCheckout'] == true) &&
+      (medication?.result ?? service?.result) == 'skipped';
+
   String? get taskKey {
     if (medication != null) return 'medication:${medication!.id}';
     if (service != null) return 'service:${service!.id}';
@@ -500,42 +505,16 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
     super.dispose();
   }
 
-  String _status(BookingScheduleEntry entry, DateTime now) {
-    final task = entry.medication;
-    if (entry.service?.petId.isEmpty == true) return '寵物資料待核對';
-    if (entry.service case final service?) {
-      if (!service.pending) return '已記錄・${service.resultLabel}';
-    }
-    if (entry.completed) {
-      return task == null ? '已完成' : '已記錄・${task.resultLabel}';
-    }
-    if (widget.data.ended) {
-      return widget.data.status == 'cancelled' ? '訂單已取消' : '訂單已結束';
-    }
-    if (entry.requestStatus case final status?) return status;
-    if (widget.data.awaitingConfirmation) return '訂單待確認';
-    if (entry.time.isAfter(now)) {
-      final minutes = (entry.time.difference(now).inSeconds / 60).ceil();
-      return minutes <= 15 ? '還有 $minutes 分鐘' : '待到點';
-    }
-    if (_servicePassed(entry, now)) return '預約時段已過';
-    return task != null ? '已到點・${task.resultLabel}' : '已到預約時段';
-  }
-
-  bool _servicePassed(BookingScheduleEntry entry, DateTime now) {
-    if (entry.service != null || entry.kind != BookingScheduleKind.service) {
-      return false;
-    }
-    final clocks = entry.slot.split('–');
-    final end = clocks.length > 1
-        ? AdminBookingScheduleData._slotTime(entry.day, clocks.last)
-        : null;
-    if (end != null && end.isAfter(entry.time)) return !now.isBefore(end);
-    return entry.day.compareTo(
-          BookingMedicationTask.dateKey(BookingMedicationTask.taipei(now)),
-        ) <
-        0;
-  }
+  String _status(BookingScheduleEntry entry, DateTime now) =>
+      BookingSchedulePresentation(
+        widget.data,
+        Theme.of(context).colorScheme,
+      )._status(entry, now);
+  bool _servicePassed(BookingScheduleEntry entry, DateTime now) =>
+      BookingSchedulePresentation(
+        widget.data,
+        Theme.of(context).colorScheme,
+      )._servicePassed(entry, now);
 
   bool _canRecord(BookingScheduleEntry entry) =>
       widget.data.canEdit &&
@@ -612,80 +591,10 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
     bool urgent,
   })
   _presentation(BookingScheduleEntry entry, DateTime now) {
-    final colors = Theme.of(context).colorScheme;
-    final status = _status(entry, now);
-    final due =
-        !entry.completed &&
-        !widget.data.ended &&
-        entry.requestStatus == null &&
-        !widget.data.awaitingConfirmation &&
-        !_servicePassed(entry, now) &&
-        !entry.time.isAfter(now);
-    final soon =
-        !entry.completed &&
-        !widget.data.ended &&
-        entry.requestStatus == null &&
-        !widget.data.awaitingConfirmation &&
-        entry.time.isAfter(now) &&
-        entry.time.difference(now) <= BookingMedicationTask.advanceNotice;
-    final successful =
-        entry.completed &&
-        (entry.medication == null || entry.medication!.result == 'done') &&
-        (entry.service == null || entry.service!.result == 'done');
-    final result = entry.service?.result ?? entry.medication?.result;
-    final failed = result == 'failed';
-    final skipped = result == 'skipped';
-    final partial = result == 'partial';
-    final mixed = result == 'mixed';
-    final requested = entry.requestStatus != null;
-    final tone = failed
-        ? const Color(0xFFFCE9E7)
-        : skipped
-        ? const Color(0xFFECEEF2)
-        : partial
-        ? const Color(0xFFF0E8FA)
-        : mixed
-        ? const Color(0xFFFFF0D8)
-        : requested
-        ? const Color(0xFFF0EDFA)
-        : due
-        ? colors.errorContainer
-        : soon
-        ? const Color(0xFFFFE7C3)
-        : successful
-        ? const Color(0xFFE4F4E8)
-        : colors.surfaceContainerLow;
-    final ink = failed
-        ? const Color(0xFFB34A43)
-        : skipped
-        ? const Color(0xFF626879)
-        : partial
-        ? const Color(0xFF67469A)
-        : mixed
-        ? const Color(0xFF995A00)
-        : requested
-        ? const Color(0xFF534176)
-        : due
-        ? colors.onErrorContainer
-        : soon
-        ? const Color(0xFF713B00)
-        : successful
-        ? const Color(0xFF285F3A)
-        : colors.onSurfaceVariant;
-    final icon = switch (entry.kind) {
-      BookingScheduleKind.arrival => Icons.login,
-      BookingScheduleKind.departure => Icons.logout,
-      BookingScheduleKind.service => Icons.event_available_outlined,
-      BookingScheduleKind.medication => Icons.medication_outlined,
-    };
-    return (
-      tone: tone,
-      ink: ink,
-      icon: icon,
-      status: status,
-      successful: successful,
-      urgent: due || soon,
-    );
+    return BookingSchedulePresentation(
+      widget.data,
+      Theme.of(context).colorScheme,
+    ).resolve(entry, now);
   }
 
   Widget _item(
@@ -1349,6 +1258,18 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
+                if (entries.any((entry) => entry.earlyCheckout))
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF0DF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      '提早退房｜後續安排已停止，原執行紀錄保留。橘色項目為提早退房未執行。',
+                      style: TextStyle(color: Color(0xFF94603C), fontSize: 13),
+                    ),
+                  ),
                 if (!widget.showAllDays)
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1372,13 +1293,14 @@ class _AdminBookingScheduleState extends State<AdminBookingSchedule> {
                 for (final date in widget.showAllDays ? days : [day]) ...[
                   if (widget.showAllDays)
                     Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 8),
+                      padding: const EdgeInsets.only(top: 20, bottom: 8),
                       child: Row(
                         children: [
                           Expanded(
                             child: Text(
-                              '${date.replaceAll('-', '/')}${date == today ? ' · 今日' : ''}',
-                              style: Theme.of(context).textTheme.titleSmall,
+                              '${date.replaceAll('-', '/')}${date == today ? ' · 今日' : ''}${entries.any((e) => e.day == date && e.earlyCheckout) ? '  ·  提早退房後續安排' : ''}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
                           if (widget.onSelectDay case final selectDay?)
@@ -1474,6 +1396,138 @@ class _ScheduleGridScrollState extends State<_ScheduleGridScroll> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Shared status and palette for desktop grid and compact mobile matrix.
+class BookingSchedulePresentation {
+  const BookingSchedulePresentation(this.data, this.colors);
+  final AdminBookingScheduleData data;
+  final ColorScheme colors;
+  String _status(BookingScheduleEntry entry, DateTime now) {
+    final task = entry.medication;
+    if (entry.earlyCheckout) return '提早退房・未執行';
+    if (entry.service?.petId.isEmpty == true) return '寵物資料待核對';
+    if (entry.service case final service?) {
+      if (!service.pending) return '已記錄・${service.resultLabel}';
+    }
+    if (entry.completed) {
+      return task == null ? '已完成' : '已記錄・${task.resultLabel}';
+    }
+    if (data.ended) {
+      return data.status == 'cancelled' ? '訂單已取消' : '訂單已結束';
+    }
+    if (entry.requestStatus case final status?) return status;
+    if (data.awaitingConfirmation) return '訂單待確認';
+    if (entry.time.isAfter(now)) {
+      final minutes = (entry.time.difference(now).inSeconds / 60).ceil();
+      return minutes <= 15 ? '還有 $minutes 分鐘' : '待到點';
+    }
+    if (_servicePassed(entry, now)) return '預約時段已過';
+    return task != null ? '已到點・${task.resultLabel}' : '已到預約時段';
+  }
+
+  bool _servicePassed(BookingScheduleEntry entry, DateTime now) {
+    if (entry.service != null || entry.kind != BookingScheduleKind.service) {
+      return false;
+    }
+    final clocks = entry.slot.split('–');
+    final end = clocks.length > 1
+        ? AdminBookingScheduleData._slotTime(entry.day, clocks.last)
+        : null;
+    if (end != null && end.isAfter(entry.time)) return !now.isBefore(end);
+    return entry.day.compareTo(
+          BookingMedicationTask.dateKey(BookingMedicationTask.taipei(now)),
+        ) <
+        0;
+  }
+
+  ({
+    Color tone,
+    Color ink,
+    IconData icon,
+    String status,
+    bool successful,
+    bool urgent,
+  })
+  resolve(BookingScheduleEntry entry, DateTime now) {
+    final status = _status(entry, now);
+    final due =
+        !entry.completed &&
+        !data.ended &&
+        entry.requestStatus == null &&
+        !data.awaitingConfirmation &&
+        !_servicePassed(entry, now) &&
+        !entry.time.isAfter(now);
+    final soon =
+        !entry.completed &&
+        !data.ended &&
+        entry.requestStatus == null &&
+        !data.awaitingConfirmation &&
+        entry.time.isAfter(now) &&
+        entry.time.difference(now) <= BookingMedicationTask.advanceNotice;
+    final successful =
+        entry.completed &&
+        (entry.medication == null || entry.medication!.result == 'done') &&
+        (entry.service == null || entry.service!.result == 'done');
+    final result = entry.service?.result ?? entry.medication?.result;
+    final failed = result == 'failed';
+    final skipped = result == 'skipped';
+    final partial = result == 'partial';
+    final mixed = result == 'mixed';
+    final requested = entry.requestStatus != null;
+    final tone = entry.earlyCheckout
+        ? const Color(0xFFFFF0DF)
+        : failed
+        ? const Color(0xFFFCE9E7)
+        : skipped
+        ? const Color(0xFFECEEF2)
+        : partial
+        ? const Color(0xFFF0E8FA)
+        : mixed
+        ? const Color(0xFFFFF0D8)
+        : requested
+        ? const Color(0xFFF0EDFA)
+        : due
+        ? colors.errorContainer
+        : soon
+        ? const Color(0xFFFFE7C3)
+        : successful
+        ? const Color(0xFFE4F4E8)
+        : colors.surfaceContainerLow;
+    final ink = entry.earlyCheckout
+        ? const Color(0xFF94603C)
+        : failed
+        ? const Color(0xFFB34A43)
+        : skipped
+        ? const Color(0xFF626879)
+        : partial
+        ? const Color(0xFF67469A)
+        : mixed
+        ? const Color(0xFF995A00)
+        : requested
+        ? const Color(0xFF534176)
+        : due
+        ? colors.onErrorContainer
+        : soon
+        ? const Color(0xFF713B00)
+        : successful
+        ? const Color(0xFF285F3A)
+        : colors.onSurfaceVariant;
+    final icon = switch (entry.kind) {
+      BookingScheduleKind.arrival => Icons.login,
+      BookingScheduleKind.departure => Icons.logout,
+      BookingScheduleKind.service => Icons.event_available_outlined,
+      BookingScheduleKind.medication => Icons.medication_outlined,
+    };
+    return (
+      tone: tone,
+      ink: ink,
+      icon: icon,
+      status: status,
+      successful: successful,
+      urgent: due || soon,
     );
   }
 }

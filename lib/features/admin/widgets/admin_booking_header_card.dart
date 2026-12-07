@@ -1,3 +1,4 @@
+import 'booking_stay_date_cards.dart';
 // 檔案名稱：lib/features/admin/widgets/admin_booking_header_card.dart
 // 功能說明：店主訂單詳細橫向總覽：狀態、客戶、編號、日期與服務摘要
 
@@ -83,10 +84,11 @@ class AdminBookingHeaderCard extends StatelessWidget {
           : '無須訂金';
       final isCancelled = const {'cancelled', 'no_show'}.contains(view.status);
       return AdminBookingDetailCard(
-        padding: const EdgeInsets.all(16),
+        tint: theme.cardColor,
+        padding: EdgeInsets.all(phone ? 16 : 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
+          spacing: 16,
           children: [
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -107,16 +109,7 @@ class AdminBookingHeaderCard extends StatelessWidget {
             ),
             LayoutBuilder(
               builder: (context, bounds) {
-                final dates = DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: panel,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _stayDateJourney(context, theme, phone: phone),
-                  ),
-                );
+                final dates = _stayDateJourney(context, theme, phone: phone);
                 final planValue = _summaryValue(
                   theme,
                   '入退房方案',
@@ -504,35 +497,14 @@ class AdminBookingHeaderCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _stayDateCell(
-                theme,
-                '入住',
-                start,
-                time: arrival?.timeLabel,
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(6, phone ? 16 : 18, 6, 0),
-              child: Icon(
-                Icons.arrow_forward_rounded,
-                size: 20,
-                color: theme.primaryColor,
-              ),
-            ),
-            Expanded(
-              child: _stayDateCell(
-                theme,
-                '退房',
-                end,
-                alignEnd: true,
-                time: departure?.timeLabel,
-              ),
-            ),
-          ],
+        BookingStayDateCards(
+          unifiedStyle: true,
+          startLabel: start,
+          endLabel: end,
+          start: _ts(data['startDate']),
+          end: _ts(data['endDate']),
+          startTime: arrival?.timeLabel,
+          endTime: departure?.timeLabel,
         ),
         if (!dense) const SizedBox(height: 8),
         if (!dense)
@@ -552,51 +524,6 @@ class AdminBookingHeaderCard extends StatelessWidget {
                   color: theme.primaryColor,
                 ),
               ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _stayDateCell(
-    ShopFrontendTheme theme,
-    String label,
-    String value, {
-    bool alignEnd = false,
-    String? time,
-  }) {
-    return Column(
-      crossAxisAlignment: alignEnd
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: dense ? 14 : 12.5,
-            fontWeight: FontWeight.w600,
-            color: theme.muted,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: dense ? 20 : 16,
-            fontWeight: FontWeight.w800,
-            height: 1.2,
-            color: theme.titleColor,
-          ),
-        ),
-        if (time != null)
-          Text(
-            time,
-            style: TextStyle(
-              color: theme.titleColor,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
             ),
           ),
       ],
@@ -694,13 +621,14 @@ class AdminBookingHeaderCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Text(label, style: TextStyle(fontSize: 14, color: theme.muted)),
+        Text(label, style: TextStyle(fontSize: 12, color: theme.muted)),
         Text(
           value,
           style: TextStyle(
-            fontSize: amount ? 23 : 17,
-            fontWeight: FontWeight.w800,
+            fontSize: amount ? 23 : 15,
+            fontWeight: FontWeight.w600,
             color: theme.titleColor,
+            height: 1.4,
           ),
         ),
       ],

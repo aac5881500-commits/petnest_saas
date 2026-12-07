@@ -2,6 +2,9 @@
 // 功能說明：登入後首頁、建立店家、我的店家列表、登出
 // 🏠 HomePage（登入後首頁）
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:petnest_saas/core/services/shop_profile_service.dart';
+import 'package:petnest_saas/features/auth/widgets/shop_home_templates.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +45,33 @@ class _HomePageState extends State<HomePage> {
   final Map<String, double> _shopHeroHeights = <String, double>{};
   String _heroLayoutKey = '';
   bool _hasShopIdentity = false;
+  bool _savingTemplate = false;
+  Map<String, dynamic>? _appearanceShop;
+  String _activeTemplateId = '';
+  bool _canCreateShop = false;
+  void _rememberAppearance(
+    Map<String, dynamic>? shop, {
+    bool canCreate = false,
+  }) {
+    final id = ShopHouseAppearance.fromMap(
+      shop?['houseAppearance'],
+    ).homeTemplateId;
+    final changed =
+        id != _activeTemplateId ||
+        shop?['shopId'] != _appearanceShop?['shopId'] ||
+        shop?['role'] != _appearanceShop?['role'] ||
+        canCreate != _canCreateShop;
+    _appearanceShop = shop;
+    if (!changed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _activeTemplateId = id;
+        _canCreateShop = canCreate;
+      });
+    });
+  }
+
   final Map<String, Future<Map<String, int>>> _shopStats = {};
 
   @override
@@ -198,6 +228,7 @@ class _HomePageState extends State<HomePage> {
     Key? key,
     bool showHero = true,
     bool showDetails = true,
+    String? templateOverride,
   }) {
     final String shopId = shop['shopId'].toString();
     final String shopCode =
@@ -223,7 +254,12 @@ class _HomePageState extends State<HomePage> {
       logoUrl: shop['platformHomeLogoUrl']?.toString().trim().isNotEmpty == true
           ? shop['platformHomeLogoUrl'].toString()
           : shop['logoUrl']?.toString() ?? '',
-      houseAppearance: appearance,
+      galleryUrls: List<String>.from(
+        shop['homeGalleryUrls'] ?? const <String>[],
+      ),
+      houseAppearance: templateOverride == null
+          ? appearance
+          : appearance.copyWith(homeTemplateId: templateOverride),
       fallbackLogoUrl: shop['logoUrl']?.toString() ?? '',
       fallbackCoverUrl: shop['coverUrl']?.toString() ?? '',
       isOpenNow: isShopOpenNow(
@@ -252,6 +288,44 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _changeHomeTemplate(Map<String, dynamic> shop) async {
+    if (_savingTemplate || shop['role'] != ShopRoles.owner) return;
+    final appearance = ShopHouseAppearance.fromMap(shop['houseAppearance']);
+    final selected = await showShopHomeTemplatePicker(
+      context: context,
+      selectedId: ShopHomeTemplate.find(appearance.homeTemplateId)?.id ?? '',
+      previewBuilder: (id) =>
+          _panelFor(shop, showDetails: false, templateOverride: id),
+    );
+    if (!mounted || selected == null || selected == appearance.homeTemplateId) {
+      return;
+    }
+    setState(() => _savingTemplate = true);
+    try {
+      // Dot update preserves photo assets and other appearance settings.
+      await ShopProfileService.instance.updateShop(
+        shopId: shop['shopId'].toString(),
+        data: {
+          '${ShopHouseAppearance.fieldName}.homeTemplateId': selected,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      );
+      if (!mounted) return;
+      await _reloadShops();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('首頁模板已更新')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('模板儲存失敗，請重試。')));
+    } finally {
+      if (mounted) setState(() => _savingTemplate = false);
+    }
+  }
+
   void _showShop(int index) {
     if (!_shopPageController.hasClients) {
       return;
@@ -269,6 +343,7 @@ class _HomePageState extends State<HomePage> {
     final String? uid = user?.uid;
     final ColorScheme colors = Theme.of(context).colorScheme;
     final double width = MediaQuery.sizeOf(context).width;
+    final active = ShopHomeTemplate.find(_activeTemplateId);
     final bool desktop = width >= 1100;
     final bool tablet = width >= 700;
     final double horizontal = desktop ? 28 : (tablet ? 20 : 16);
@@ -278,13 +353,29 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       backgroundColor: colors.surfaceContainerLow,
       appBar: AppBar(
-        toolbarHeight: tablet ? 64 : 56,
-        title: Image.asset(
-          'assets/images/petnest_logo.png',
-          height: tablet ? 40 : 32,
-          fit: BoxFit.contain,
-        ),
+        toolbarHeight: active == null ? (tablet ? 64 : 56) : (tablet ? 70 : 58),
+        backgroundColor: active?.navigationBackground,
+        foregroundColor: active?.navigationInk,
+        flexibleSpace: active == null
+            ? null
+            : ShopHomeHeaderMaterial(template: active),
+        title: active != null
+            ? ShopHomeBrand(template: active, compact: !desktop)
+            : Image.asset(
+                'assets/images/petnest_logo.png',
+                height: tablet ? 40 : 32,
+                fit: BoxFit.contain,
+              ),
         actions: <Widget>[
+          if (active != null && _appearanceShop?['role'] == ShopRoles.owner)
+            IconButton(
+              key: const ValueKey('change-home-template'),
+              tooltip: '更換模板',
+              onPressed: _savingTemplate
+                  ? null
+                  : () => _changeHomeTemplate(_appearanceShop!),
+              icon: const Icon(Icons.palette_outlined),
+            ),
           if (desktop) ...<Widget>[
             TextButton.icon(
               onPressed: _openFindShop,
@@ -296,22 +387,30 @@ class _HomePageState extends State<HomePage> {
           ],
           _notificationButton(colors),
           _platformAdminButton(uid, compact: !tablet),
-          _accountMenu(user, uid, showDesktopApp: desktop && kIsWeb),
+          _accountMenu(
+            user,
+            uid,
+            showDesktopApp: desktop && kIsWeb,
+            showShopActions: active != null && !desktop,
+          ),
         ],
       ),
       body: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors.brightness == Brightness.dark
-                ? [const Color(0xFF252F30), const Color(0xFF292D25)]
-                : [
-                    const Color(0xFFF0F6F6),
-                    const Color(0xFFFAF7EF),
-                    const Color(0xFFEDF2E5),
-                  ],
-          ),
+          color: active?.background,
+          gradient: active != null
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: colors.brightness == Brightness.dark
+                      ? [const Color(0xFF252F30), const Color(0xFF292D25)]
+                      : [
+                          const Color(0xFFF0F6F6),
+                          const Color(0xFFFAF7EF),
+                          const Color(0xFFEDF2E5),
+                        ],
+                ),
         ),
         child: Align(
           alignment: Alignment.topCenter,
@@ -322,8 +421,34 @@ class _HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _pageHeading(colors, showShopActions: !desktop),
-                  const SizedBox(height: 16),
+                  if (active != null && !desktop)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const ValueKey('mobile-find-shop'),
+                            onPressed: _openFindShop,
+                            icon: const Icon(Icons.search, size: 18),
+                            label: const Text('找店'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: active.ink,
+                              side: BorderSide(
+                                color: active.ink.withValues(alpha: .35),
+                              ),
+                              backgroundColor: active.background,
+                            ),
+                          ),
+                          _createShopButton(desktop: false),
+                        ],
+                      ),
+                    ),
+                  if (active == null) ...[
+                    _pageHeading(colors, showShopActions: !desktop),
+                    const SizedBox(height: 16),
+                  ],
                   Expanded(
                     child: FutureBuilder<List<Map<String, dynamic>>>(
                       future: _shopsFuture,
@@ -338,6 +463,7 @@ class _HomePageState extends State<HomePage> {
                             }
                             if (snapshot.hasError) {
                               _rememberShopIdentity(false);
+                              _rememberAppearance(null);
                               return AppStatePanel(
                                 title: '店家列表暫時無法載入',
                                 message: '請確認網路連線後，重新載入你的店家。',
@@ -355,6 +481,7 @@ class _HomePageState extends State<HomePage> {
                               }),
                             );
                             if (shops.isEmpty) {
+                              _rememberAppearance(null);
                               return _EmptyShops(onCreate: _openCreateShopPage);
                             }
                             final int selected = _selectedShopIndex < 0
@@ -376,6 +503,10 @@ class _HomePageState extends State<HomePage> {
                             }
                             final Map<String, dynamic> current =
                                 shops[selected];
+                            _rememberAppearance(
+                              current,
+                              canCreate: !_hasOwnedShop(shops),
+                            );
                             final double bounded = width > maxWidth
                                 ? maxWidth
                                 : width;
@@ -401,6 +532,30 @@ class _HomePageState extends State<HomePage> {
                                 );
                             return ListView(
                               children: <Widget>[
+                                if (active == null &&
+                                    current['role'] == ShopRoles.owner)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton.icon(
+                                        key: const ValueKey(
+                                          'change-home-template',
+                                        ),
+                                        onPressed: _savingTemplate
+                                            ? null
+                                            : () =>
+                                                  _changeHomeTemplate(current),
+                                        icon: const Icon(
+                                          Icons.palette_outlined,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          _savingTemplate ? '儲存中…' : '更換模板',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 if (desktop && shops.length > 1)
                                   _DesktopShopSwitch(
                                     name: (current['name'] ?? '未命名店家')
@@ -646,11 +801,24 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _accountMenu(User? user, String? uid, {required bool showDesktopApp}) {
+  Widget _accountMenu(
+    User? user,
+    String? uid, {
+    required bool showDesktopApp,
+    bool showShopActions = false,
+  }) {
     return PopupMenuButton<String>(
       tooltip: '帳號',
       icon: const CircleAvatar(radius: 16, child: Icon(Icons.person, size: 18)),
       onSelected: (String value) async {
+        if (value == 'find-shop') {
+          _openFindShop();
+          return;
+        }
+        if (value == 'create-shop') {
+          await _openCreateShopPage();
+          return;
+        }
         if (value == 'desktop-app') {
           await showShopDesktopAppDialog(context);
           return;
@@ -684,6 +852,13 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const PopupMenuDivider(),
+          if (showShopActions)
+            const PopupMenuItem<String>(value: 'find-shop', child: Text('找店')),
+          if (showShopActions && _canCreateShop)
+            const PopupMenuItem<String>(
+              value: 'create-shop',
+              child: Text('新增店家'),
+            ),
           if (showDesktopApp && _hasShopIdentity)
             const PopupMenuItem<String>(
               value: 'desktop-app',

@@ -1,6 +1,7 @@
 import '../../../core/models/shop_house_appearance.dart';
 import '../../../core/models/platform_media_asset.dart';
 import 'shop_house_media.dart';
+import 'shop_home_templates.dart';
 // 檔案名稱：lib/features/auth/widgets/shop_entry_panel.dart
 // 功能說明：我的店家木質暖心小屋；外框、屋頂、展示窗與營運內容各自獨立。
 
@@ -73,6 +74,7 @@ class ShopEntryPanel extends StatelessWidget {
     required this.updatedAt,
     required this.onEnter,
     required this.onEditMedia,
+    this.galleryUrls = const [],
     this.showHero = true,
     this.showDetails = true,
     this.allowPhotoHint = false,
@@ -103,6 +105,7 @@ class ShopEntryPanel extends StatelessWidget {
   final dynamic updatedAt;
   final VoidCallback onEnter;
   final VoidCallback onEditMedia;
+  final List<String> galleryUrls;
   final bool showHero;
   final bool showDetails;
   final bool allowPhotoHint;
@@ -155,11 +158,123 @@ class ShopEntryPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final template = ShopHomeTemplate.find(houseAppearance.homeTemplateId);
+    if (template != null) {
+      final details = Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            surface: template.background,
+            onSurface: template.ink,
+            primary: template.accent,
+          ),
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: template.background,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: template.ink.withValues(alpha: .15)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              key: ValueKey('template-shop-details-$shopId'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.info_outline),
+                    SizedBox(width: 10),
+                    Text(
+                      '店家資料',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '店家編號 $shopId　$role　${isOpenNow ? '營業中' : '休息中'}',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                MyShopMetaInfo(
+                  enabledModules: enabledModules,
+                  openTime: openTime,
+                  closeTime: closeTime,
+                  isPublic: isPublic,
+                  licenseNumber: licenseNumber,
+                  taxId: taxId,
+                  updatedAt: updatedAt,
+                  city: city,
+                  district: district,
+                  shopId: shopId,
+                  businessType: businessType,
+                ),
+                if (allowPhotoHint)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: onEditMedia,
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: const Text('店家照片與 LOGO'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (!showHero) return details;
+      final view = ShopHomeTemplateView(
+        template: template,
+        shopName: shopName,
+        shopId: shopId,
+        shopCode: shopCode,
+        location: [city, district].where((s) => s.isNotEmpty).join('・'),
+        coverUrl: coverUrl.trim().isNotEmpty ? coverUrl : fallbackCoverUrl,
+        logoUrl: logoUrl.trim().isNotEmpty ? logoUrl : fallbackLogoUrl,
+        isPublic: isPublic,
+        isOpenNow: isOpenNow,
+        role: role,
+        serviceText: <String>{
+          if (businessType.trim().isNotEmpty) businessType.trim(),
+          ...enabledModules
+              .map(
+                (module) => const <String, String>{
+                  'cat_hotel': '貓咪旅館',
+                  'dog_hotel': '狗狗旅館',
+                  'grooming': '寵物美容',
+                  'hospital': '動物醫院',
+                  'store': '寵物賣場',
+                  'daycare': '安親',
+                }[module],
+              )
+              .whereType<String>(),
+        }.join('・'),
+        hours: openTime.isNotEmpty && closeTime.isNotEmpty
+            ? '$openTime–$closeTime'
+            : '',
+        canEdit: allowPhotoHint,
+        onEnter: onEnter,
+        onEditMedia: onEditMedia,
+        statsFuture: statsFuture,
+        galleryUrls: galleryUrls,
+      );
+      if (!showDetails) return view;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [view, const SizedBox(height: 16), details],
+      );
+    }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double width = constraints.maxWidth;
         final bool wide = width >= 1000;
-        final plain = houseAppearance.isMinimalPlain;
+        final plain = houseAppearance.isMinimalPlain || template != null;
         Widget interior(ShopHouseMedia media) => _HouseInterior(
           plain: plain,
           media: media,

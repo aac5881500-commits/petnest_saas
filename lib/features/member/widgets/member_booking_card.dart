@@ -43,10 +43,8 @@ class MemberBookingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (medMap(view.raw['medication']).isNotEmpty)
-              Text(
-                '用藥協助・${medMap(view.raw['medication'])['finalized'] == true ? '已結算' : medicationStates[medMap(view.raw['medication'])['state']] ?? '待確認'}',
-              ),
+            if (bookingMedicationListSummary(view.raw) case final summary?)
+              Text(summary),
             Row(
               children: <Widget>[
                 MemberStatusChip(

@@ -27,7 +27,8 @@ abstract final class AppearanceCategories {
   static const int background = 4;
   static const int other = 5;
   static const int store = 6;
-  static const int length = 7;
+  static const int floatingContact = 7;
+  static const int length = 8;
 
   static const List<AppearanceCategoryItem> all = <AppearanceCategoryItem>[
     AppearanceCategoryItem(
@@ -73,10 +74,17 @@ abstract final class AppearanceCategories {
       icon: Icons.palette_outlined,
     ),
     AppearanceCategoryItem(
+      id: floatingContact,
+      label: '懸浮聯絡按鈕',
+      shortLabel: '懸浮聯絡',
+      description: '設定店家站內聊天、電話或社群聯絡方式。',
+      icon: Icons.chat_bubble_outline,
+    ),
+    AppearanceCategoryItem(
       id: other,
       label: '其他外觀',
       shortLabel: '其他外觀',
-      description: '快捷按鈕、側邊選單與其他首頁外觀。',
+      description: '右上角快捷按鈕與其他首頁外觀。',
       icon: Icons.tune,
     ),
   ];

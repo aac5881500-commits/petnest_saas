@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 // 檔案名稱：test/daily_care_report_center_layout_test.dart
 // 功能說明：每日回報中心訂單摘要卡與手機／平板／桌機寬度不 overflow。
 
@@ -13,6 +17,15 @@ import 'package:petnest_saas/features/room/widgets/daily_care_record_editor.dart
 import 'package:petnest_saas/features/shop/widgets/daily_care_report_center_board.dart';
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader(
+      'jfOpenHuninn',
+    )..addFont(rootBundle.load('assets/fonts/jf-openhuninn-2.1.ttf'))).load();
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  });
+
   final DateTime today = DateTime(2026, 9, 21);
   const DailyCareSettingModel setting = DailyCareSettingModel(enabled: true);
 
@@ -87,17 +100,24 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(fontFamily: 'jfOpenHuninn'),
         home: MediaQuery(
           data: MediaQueryData(size: size),
           child: Scaffold(
-            body: DailyCareReportCenterBoard(
-              key: UniqueKey(),
-              snapshot: data ?? snapshot(),
-              setting: setting,
-              status: status,
-              onStatus: (_) {},
-              type: DailyCareReportCenterTypeFilter.all,
-              onType: (_) {},
+            body: RepaintBoundary(
+              key: const ValueKey('report-center-capture'),
+              child: ColoredBox(
+                color: const Color(0xFFF7F8FA),
+                child: DailyCareReportCenterBoard(
+                  key: UniqueKey(),
+                  snapshot: data ?? snapshot(),
+                  setting: setting,
+                  status: status,
+                  onStatus: (_) {},
+                  type: DailyCareReportCenterTypeFilter.all,
+                  onType: (_) {},
+                ),
+              ),
             ),
           ),
         ),
@@ -483,5 +503,79 @@ void main() {
     );
     expect(page.sessionIndex, 0);
     expect(page.readOnly, isTrue);
+  });
+  testWidgets(
+    'phone cards keep one primary action and expose secondary actions in menu',
+    (tester) async {
+      await pumpBoard(
+        tester,
+        size: const Size(390, 1000),
+        status: DailyCareReportCenterStatusFilter.all,
+        data: DailyCareReportCenterSnapshot.fromItems([
+          item(bookingId: 'menu', sessionIndex: 0, completed: false),
+          item(bookingId: 'menu', sessionIndex: 1, completed: true),
+        ]),
+      );
+      await tester.tap(find.text('PN1001'));
+      await tester.pumpAndSettle();
+      expect(find.text('填寫回報'), findsOneWidget);
+      expect(find.text('查看紀錄'), findsOneWidget);
+      expect(find.text('顧客端預覽'), findsNothing);
+      await tester.tap(find.byTooltip('更多回報操作').first);
+      await tester.pumpAndSettle();
+      expect(find.text('顧客端預覽'), findsOneWidget);
+      expect(find.text('照護統計'), findsOneWidget);
+      expect(
+        tester
+            .widget<PopupMenuItem<String>>(
+              find.widgetWithText(PopupMenuItem<String>, '分享本場'),
+            )
+            .enabled,
+        isFalse,
+      );
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('更多回報操作').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<PopupMenuItem<String>>(
+              find.widgetWithText(PopupMenuItem<String>, '分享本場'),
+            )
+            .enabled,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('capture tidy report board on phone and ultrawide desktop', (
+    tester,
+  ) async {
+    final directory = Platform.environment['PETNEST_REPORT_CENTER_CAPTURES'];
+    if (directory == null) return;
+    for (final width in [390.0, 2000.0]) {
+      await pumpBoard(
+        tester,
+        size: Size(width, 1000),
+        status: DailyCareReportCenterStatusFilter.all,
+      );
+      if (width < 600) {
+        await tester.tap(find.text('PN1001'));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await tester.runAsync(() async {
+        final image = await tester
+            .renderObject<RenderRepaintBoundary>(
+              find.byKey(const ValueKey('report-center-capture')),
+            )
+            .toImage(pixelRatio: 1);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        final file = File('$directory/report-center-${width.toInt()}.png');
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
   });
 }

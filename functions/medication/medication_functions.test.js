@@ -9,24 +9,26 @@ class HttpsError extends Error {
     super(message); this.code = code;
   }
 }
-function fixture() {
+function fixture(now = Date.now) {
+  class Clock extends Date { static now() { return now(); } }
   const shop = {medicationSetting: {enabled: true, mode: "visit", price: 50, types: ["oral"], windows: [{start: "00:00", end: "23:59"}], successOnly: true}};
   const booking = {shopId: "s", userId: "u", petIds: ["p"], status: "checked_in", totalPrice: 1800, originalTotal: 2000, startDate: "2026-01-01T00:00:00+08:00", endDate: "2026-01-02T00:00:00+08:00", pets: [{petId: "p", name: "麻糬"}]};
   const request = {careStart: "2026-01-01T15:00:00+08:00", careEnd: "2026-01-02T12:00:00+08:00", medicines: [{petId: "p", type: "oral", name: "A", dose: "1 顆", instruction: "原指示", schedule: "fixed", times: ["21:00", "09:00"]}]};
   booking.medication = logic.initial(request, booking, shop.medicationSetting, "u");
   const docs = {"shops/s": shop, "bookings/b": booking};
-  const ref = (path) => ({path, get: async () => ({exists: !!docs[path], data: () => structuredClone(docs[path])}), update: async (patch) => Object.assign(docs[path], patch)});
+  const ref = (path) => ({path, collection: (name) => ({doc: (id = "event") => ref(`${path}/${name}/${id}`)}), get: async () => ({exists: !!docs[path], data: () => structuredClone(docs[path])}), update: async (patch) => Object.assign(docs[path], patch)});
   const db = {collection: (name) => ({doc: (id) => ref(`${name}/${id}`)}), runTransaction: async (fn) => fn({get: async (r) => r.get(), set: (r, p) => {
     docs[r.path] = p;
   }, update: (r, p) => Object.assign(docs[r.path], p)})};
   const firestore = () => db; firestore.FieldValue = {serverTimestamp: () => "server-now"};
   const exports = {};
-  vm.runInNewContext(fs.readFileSync(require.resolve("./medication_functions"), "utf8"), {exports, Buffer, Date, console, require: (name) => {
+  vm.runInNewContext(fs.readFileSync(require.resolve("./medication_functions"), "utf8"), {exports, Buffer, Date: Clock, console, require: (name) => {
     if (name === "firebase-admin") return {firestore};
     if (name.includes("inspection_write_guard")) return {HttpsError, onCall: (_, fn) => fn};
     if (name.includes("platform/booking_time_test")) return require("../platform/booking_time_test");
     if (name.includes("daycare_utils")) return {hasShopPermission: async (_, uid, permission) => uid === "owner" || (uid === "worker" && permission === "manage_bookings")};
     if (name === "./medication_logic") return logic;
+    if (name.includes("prepare_early_checkout")) return require("../care/prepare_early_checkout");
     if (name.includes("booking_settlement_math")) return require(name);
     throw new Error(`Unexpected require ${name}`);
   }});
@@ -311,4 +313,30 @@ test("explicit medication correction retains previous task and rejects stale rev
   assert.equal(m.history.at(-1).previousTask.result, "done");
   await assert.rejects(f.call("record", {taskId: task.id, result: "done",
     actualAt: task.scheduledAt, correctResult: true, revision}), {code: "aborted"});
+});
+
+test("legacy disabled medication gate still obeys fixed one-hour rule", async()=>{
+ let now=Date.now();const f=fixture(()=>now);await f.call("propose");await f.call("accept",{},"u");
+ const task=f.docs["bookings/b"].medication.tasks[0];now=Date.parse(task.scheduledAt)-2*3600000;
+ const payload={taskId:task.id,result:"done",actualAt:new Date(now).toISOString()};
+ await assert.rejects(f.call("record",payload),{code:"failed-precondition"});
+ f.docs["bookings/b"].careEntryPolicy={medicationOneHour:false};
+ await assert.rejects(f.call("record",payload),{code:"failed-precondition"});
+});
+
+
+test("early checkout requires permission and explicit consent, persists audit, keeps room amount", async () => {
+  const f = fixture(() => Date.parse("2026-01-01T16:00:00Z"));
+  f.docs["bookings/b"].medication.state = "confirmed";
+  await assert.rejects(f.call("prepareEarlyCheckout", {confirm: true}, "stranger"), {code: "permission-denied"});
+  await assert.rejects(f.call("prepareEarlyCheckout"), {code: "invalid-argument"});
+  const result = await f.call("prepareEarlyCheckout", {confirm: true});
+  assert.equal(result.medicationCount, 1);
+  const b = f.docs["bookings/b"];
+  assert.equal(b.totalPrice, 1800); assert.equal(b.status, "checked_in");
+  assert.equal(b.medication.tasks.filter((t) => t.result === "skipped").length, 1);
+  assert.ok(f.docs["bookings/b/earlyCheckoutEvents/event"]);
+  assert.equal((await f.call("prepareEarlyCheckout", {confirm: true})).medicationCount, 0);
+  b.settlementLocked = true;
+  await assert.rejects(f.call("prepareEarlyCheckout", {confirm: true}), {code: "failed-precondition"});
 });

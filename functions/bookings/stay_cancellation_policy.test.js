@@ -19,3 +19,26 @@ test('existing staff cancellation states remain permitted and financial data unc
   isStayCancellationStatusAllowed(booking, true);
   assert.equal(JSON.stringify(booking), before);
 });
+
+test('submitted or confirmed payment always requires shop cancellation', () => {
+  const involvement = [
+    {depositStatus: 'pending_review'},
+    {depositStatus: 'pending'},
+    {depositStatus: 'confirmed'},
+    {paidAmount: 400},
+    {paymentPaidAmount: 400},
+    {depositPaid: true},
+    {depositSubmittedAt: '2026-12-05'},
+    {depositStatus: 'unpaid', paymentProofs: [{status: 'rejected'}]},
+    {transferImageUrl: 'https://example.test/proof.jpg'},
+    {transferImagePath: 'booking_images/proof.jpg'},
+  ];
+  for (const evidence of involvement) {
+    for (const status of ['pending', 'unpaid']) {
+      const booking = {status, ...evidence};
+      assert.equal(isStayCancellationStatusAllowed(booking, false), false);
+      assert.equal(isStayCancellationStatusAllowed(booking, true), true);
+    }
+  }
+  assert.equal(isStayCancellationStatusAllowed({status: 'pending', paymentProofs: []}, false), true);
+});

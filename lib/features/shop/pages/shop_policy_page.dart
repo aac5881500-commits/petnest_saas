@@ -1687,10 +1687,15 @@ class _ShopPolicyPageState extends State<ShopPolicyPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text('退款條款版本：v$_refundVersion（申請退款時閱讀，不參與預約勾選）'),
+          Text('退款條款版本：v$_refundVersion'),
+          const SizedBox(height: 8),
+          const Text('取消與退款公告會顯示在客戶訂單的取消視窗。已回傳付款資料或確認收款後，客戶需先聯絡店家協助取消及核對退款。'),
+          const SizedBox(height: 8),
+          const Text('請填寫取消期限、退款計算方式、申請管道及處理時間，儲存並啟用後供客戶閱讀。'),
+          const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('啟用退款條款'),
+            title: const Text('啟用取消與退款公告'),
             value: _refundEnabled,
             onChanged: _saving
                 ? null
@@ -1751,7 +1756,7 @@ class _ShopPolicyPageState extends State<ShopPolicyPage>
             maxLines: 20,
             onChanged: (_) => _markDirty(),
             decoration: const InputDecoration(
-              labelText: '退款規則內容',
+              labelText: '取消與退款公告內容',
               alignLabelWithHint: true,
               border: OutlineInputBorder(),
             ),

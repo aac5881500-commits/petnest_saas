@@ -29,3 +29,10 @@ test("permanent mode is pinned to the one authorized test order, never to other 
  assert.equal(validWindow({...config, enabled: false}, id, b, from), null);
  assert.equal(validWindow({...raw, mode: "permanent"}, "b", booking, from), null);
 });
+
+test("new authorized test order is individually pinned", () => {
+ const id = "n5Dcti3ly2f9X3vi8LuQ", b = {shopId: "SHOP0017", bookingCode: "SHOP0017-B000032"};
+ const config = {...raw, mode: "permanent", bookingId: id, ...b};
+ assert.ok(validWindow(config, id, b, from + 365 * 86400000));
+ assert.equal(validWindow({...config, bookingCode: "OTHER"}, id, {...b, bookingCode: "OTHER"}, from), null);
+});

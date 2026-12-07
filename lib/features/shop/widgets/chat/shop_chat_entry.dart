@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 // 檔案名稱：lib/features/shop/widgets/chat/shop_chat_entry.dart
 // 功能說明：後台聊天入口：窄螢幕 Navigator.push 全頁收件匣，寬螢幕才開桌機 Dock。
 
@@ -23,8 +24,13 @@ class ShopChatEntry {
     required String shopId,
     bool toggleDesktop = true,
   }) {
+    final workspace = ShopAdminWorkspaceScope.maybeOf(context);
+    if (workspace != null && !workspace.canUseChat) return Future<void>.value();
     if (surfaceOf(context) == ShopChatSurface.fullScreenInbox) {
-      return Navigator.of(context).push<void>(
+      if (ShopChatGlobalSession.current.value != null) {
+        return ShopChatGlobalSession.openInbox();
+      }
+      return Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
           settings: const RouteSettings(name: inboxRouteName),
           builder: (_) =>
@@ -33,8 +39,6 @@ class ShopChatEntry {
         ),
       );
     }
-    final ShopAdminWorkspaceController? workspace =
-        ShopAdminWorkspaceScope.maybeOf(context);
     if (toggleDesktop) {
       workspace?.toggleInbox();
     } else {

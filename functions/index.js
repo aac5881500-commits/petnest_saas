@@ -1118,3 +1118,5 @@ exports.manageBookingMedication =
 
 exports.sendCareUpdatePush =
   require("./notifications/care_update_push").sendCareUpdatePush;
+
+exports.saveBookingCareEntryPolicy = require('./care/booking_care_entry_policy').saveBookingCareEntryPolicy;

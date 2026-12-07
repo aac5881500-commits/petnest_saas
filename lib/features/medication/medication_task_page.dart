@@ -231,8 +231,8 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: () => showAll(key),
-            icon: const Icon(Icons.close),
-            label: const Text('關閉項目詳細'),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            label: const Text('返回當日時程'),
           ),
         ),
         Expanded(child: child),
@@ -346,8 +346,11 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
               borderRadius: BorderRadius.circular(24),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
-                width: 1000,
-                height: MediaQuery.sizeOf(dialogContext).height * .9,
+                width: taskKey != null ? 760 : 1000,
+                height: (MediaQuery.sizeOf(dialogContext).height * .86).clamp(
+                  0.0,
+                  taskKey != null ? 740.0 : 880.0,
+                ),
                 child: SafeArea(
                   child: Column(
                     children: [
@@ -362,7 +365,9 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
                             '${day.replaceAll('-', '/')} 照護紀錄',
                             style: Theme.of(dialogContext).textTheme.titleLarge,
                           ),
-                          subtitle: const Text('核對時程、補填用藥資料與記錄執行結果'),
+                          subtitle: Text(
+                            taskKey != null ? '查看本次照護內容與執行結果' : '核對時程與記錄執行結果',
+                          ),
                           trailing: CloseButton(
                             onPressed: () => Navigator.of(dialogContext).pop(),
                           ),
@@ -577,6 +582,7 @@ class _MedicationTaskPageState extends State<MedicationTaskPage> {
         if (visibleEntries.isNotEmpty)
           if (MediaQuery.sizeOf(context).width < 700)
             OrderCareScheduleProgressTable(
+              scheduleData: schedule,
               entries: visibleEntries,
               onSelect: (entry) => openDay(entry.day, taskKey: entry.taskKey),
             )
@@ -676,61 +682,52 @@ class _OrderDailyReportState extends State<_OrderDailyReport> {
         }
         final daycare = BookingKind.isDaycare(booking);
         final enabled = daycare ? setting.daycareEnabled : setting.enabled;
+        if (!enabled ||
+            !AdminDailyCareReportShortcut.shouldShow(
+              booking,
+              setting: setting,
+            )) {
+          return const SizedBox.shrink();
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!enabled)
-              const Card.outlined(
-                child: ListTile(
-                  leading: Icon(Icons.assignment_outlined),
-                  title: Text('店家尚未開啟每日回報'),
-                ),
-              )
-            else if (!AdminDailyCareReportShortcut.shouldShow(
-              booking,
-              setting: setting,
-            ))
-              const Card.outlined(
-                child: ListTile(
-                  leading: Icon(Icons.assignment_outlined),
-                  title: Text('本訂單目前沒有可填寫的每日回報'),
-                ),
-              )
-            else
-              StreamBuilder<DailyCareReportCenterSnapshot>(
-                stream: _reportProgress,
-                builder: (context, reports) {
-                  if (reports.hasError || (reports.data?.hasError ?? false)) {
-                    return const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('無法讀取回報進度，請稍後重試'),
-                    );
-                  }
-                  if (!reports.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  return OrderDailyCareProgressTable(
-                    sessions: reports.data!.items
-                        .where((item) => item.bookingId == widget.bookingId)
-                        .toList(),
-                    onSelect: (item) => DailyCareRecordEditLauncher.open(
-                      context: context,
-                      shopId: item.shopId,
-                      bookingId: item.bookingId,
-                      recordDate: item.recordDate,
-                      sessionIndex: item.sessionIndex,
-                      roomId: item.roomId,
-                      roomName: item.roomName,
-                      serviceType: item.serviceType,
-                      petIds: item.petIds,
-                      setting: setting,
-                      entitlement: item.entitlement,
-                      readOnly: item.reportsLocked,
-                      asDialog: true,
-                    ),
+            StreamBuilder<DailyCareReportCenterSnapshot>(
+              stream: _reportProgress,
+              builder: (context, reports) {
+                if (reports.hasError || (reports.data?.hasError ?? false)) {
+                  return const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text('無法讀取回報進度，請稍後重試'),
                   );
-                },
-              ),
+                }
+                if (!reports.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final sessions = reports.data!.items
+                    .where((item) => item.bookingId == widget.bookingId)
+                    .toList();
+                if (sessions.isEmpty) return const SizedBox.shrink();
+                return OrderDailyCareProgressTable(
+                  sessions: sessions,
+                  onSelect: (item) => DailyCareRecordEditLauncher.open(
+                    context: context,
+                    shopId: item.shopId,
+                    bookingId: item.bookingId,
+                    recordDate: item.recordDate,
+                    sessionIndex: item.sessionIndex,
+                    roomId: item.roomId,
+                    roomName: item.roomName,
+                    serviceType: item.serviceType,
+                    petIds: item.petIds,
+                    setting: setting,
+                    entitlement: item.entitlement,
+                    readOnly: item.reportsLocked,
+                    asDialog: true,
+                  ),
+                );
+              },
+            ),
           ],
         );
       },

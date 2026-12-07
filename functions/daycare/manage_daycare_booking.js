@@ -1,3 +1,4 @@
+const {cancellationNeedsShopContact} = require("../bookings/customer_cancellation");
 // 檔案名稱：functions/daycare/manage_daycare_booking.js
 // 功能說明：臨托狀態、延長、超時、改價、取消、No-show
 
@@ -667,6 +668,17 @@ exports.manageDaycareBooking = onCall(
         await firestore.runTransaction(async (transaction) => {
           const freshSnap = await transaction.get(bookingRef);
           const current = freshSnap.data() || booking;
+          if (cancelBy === "member") {
+            resolveDaycareCancelActor({
+              isStaff: false,
+              isBookingOwner: normalizeString(current.userId) === uid,
+              status: current.status,
+            });
+            if (cancellationNeedsShopContact(current)) {
+              throw new HttpsError("failed-precondition",
+                  "已回傳付款資料或已有收款紀錄，請聯絡店家協助取消與退款");
+            }
+          }
           if (["completed", "cancelled"].includes(
               normalizeString(current.status),
           )) {

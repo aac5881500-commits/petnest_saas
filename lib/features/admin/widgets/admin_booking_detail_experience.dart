@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'booking_care_display.dart';
+import '../../../core/models/shop_frontend_theme.dart';
 
 enum BookingDetailExperience {
   tabs('五頁分類管理', '預設 · 總覽、照護、帳務、資料、紀錄', Icons.tab_outlined),
@@ -363,42 +364,83 @@ class AdminBookingDetailExperienceState
   Widget _worksheet() => LayoutBuilder(
     builder: (context, bounds) {
       final wide = bounds.maxWidth >= 850;
-      final colors = Theme.of(context).colorScheme;
-      const labels = ['入住與訂單操作', '住宿照護', '退房與帳務', '飼主與表單', '操作紀錄'];
+      const labels = ['入住與訂單操作', '住宿照護', '退房與帳務', '飼主聯絡與訂單資料', '操作紀錄'];
       Widget section(int index) {
         final open = _openSections.contains(index);
+        final theme = ShopFrontendTheme.of(context);
+        final accent = theme.primaryColor;
         return Card(
           key: ValueKey('worksheet-section-$index'),
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 16),
+          color: theme.cardColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: theme.borderColor.withValues(alpha: .75)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
                 key: ValueKey('booking-tab-$index'),
                 selected: open,
-                selectedTileColor: colors.primaryContainer.withValues(
-                  alpha: .45,
+                tileColor: accent.withValues(alpha: .035),
+                selectedTileColor: accent.withValues(alpha: .065),
+                selectedColor: theme.titleColor,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
                 ),
-                leading: Icon(icons[index]),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icons[index], size: 20, color: accent),
+                ),
                 title: Text(
                   labels[index],
                   style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
-                onTap: open
-                    ? () => setState(() => _openSections.remove(index))
-                    : () => select(index),
+                // An in-place disclosure must not navigate/ensureVisible.
+                // Explicit shortcuts still use select() to locate their target.
+                onTap: () => setState(() {
+                  if (open) {
+                    _openSections.remove(index);
+                  } else {
+                    _openSections.add(index);
+                    _visited.add(index);
+                  }
+                }),
               ),
-              if (open) const Divider(height: 1),
-              Padding(
-                padding: open
-                    ? const EdgeInsets.fromLTRB(14, 14, 14, 0)
-                    : EdgeInsets.zero,
-                child: _section(index, visible: open, heading: false),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                reverseDuration: const Duration(milliseconds: 220),
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (open)
+                      Divider(
+                        height: 1,
+                        color: theme.borderColor.withValues(alpha: .6),
+                      ),
+                    Padding(
+                      padding: open
+                          ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
+                          : EdgeInsets.zero,
+                      child: _section(index, visible: open, heading: false),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -409,10 +451,13 @@ class AdminBookingDetailExperienceState
         controller: _scroll,
         child: SingleChildScrollView(
           controller: _scroll,
-          padding: EdgeInsets.all(wide ? 24 : 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: wide ? 24 : 12,
+            vertical: wide ? 24 : 12,
+          ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1480),
+              constraints: const BoxConstraints(maxWidth: 1920),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

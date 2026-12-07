@@ -105,7 +105,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('下次更快找到準備清單'), findsOneWidget);
-      await tester.tap(find.text(accepted ? '加到店家首頁' : '不用了，返回訂單'));
+      await tester.tap(find.text(accepted ? '加到店家首頁' : '不用了，返回訂單').last);
       await tester.pumpAndSettle();
       expect(find.text('打開清單'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
@@ -122,4 +122,47 @@ void main() {
       expect(find.text('打開清單'), findsOneWidget);
     });
   }
+  testWidgets(
+    'member entry can pin manually after declining without a return prompt',
+    (tester) async {
+      const shortcut = PreArrivalShortcut('user', 'shop', 'booking');
+      SharedPreferences.setMockInitialValues({shortcut.preferenceKey: false});
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PreArrivalGuidePage(
+                      guide: const PreArrivalGuideModel(
+                        shopId: '',
+                        serviceType: 'accommodation',
+                        style: 'packing',
+                      ),
+                      shortcut: shortcut,
+                      progressScope: shortcut.scope,
+                      askToPinOnReturn: false,
+                      backLabel: '返回',
+                    ),
+                  ),
+                ),
+                child: const Text('會員準備卡'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('會員準備卡'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('加到店家首頁'));
+      await tester.pumpAndSettle();
+      expect(find.text('已加入店家首頁'), findsOneWidget);
+      expect(shortcut.choice(await SharedPreferences.getInstance()), isTrue);
+      await tester.tap(find.text('返回'));
+      await tester.pumpAndSettle();
+      expect(find.text('會員準備卡'), findsOneWidget);
+      expect(find.text('下次更快找到準備清單'), findsNothing);
+    },
+  );
 }

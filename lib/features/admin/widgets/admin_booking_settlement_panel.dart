@@ -1,3 +1,5 @@
+import 'admin_booking_extra_charge_section.dart';
+import '../../../core/widgets/booking_charge_summary.dart';
 // 檔案名稱：lib/features/admin/widgets/admin_booking_settlement_panel.dart
 // 功能說明：結算確認後的住宿／安親結果卡；未確認不顯示操作。
 
@@ -18,12 +20,16 @@ class AdminBookingSettlementPanel extends StatelessWidget {
     required this.bookingId,
     required this.data,
     this.onReadjust,
+    this.onViewMedication,
+    this.paymentEvidence,
   });
 
   final String shopId;
   final String bookingId;
   final Map<String, dynamic> data;
   final VoidCallback? onReadjust;
+  final VoidCallback? onViewMedication;
+  final Widget? paymentEvidence;
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +66,13 @@ class AdminBookingSettlementPanel extends StatelessWidget {
             const SizedBox(height: 8),
           if (daycare) ..._daycareLines(data) else ..._stayLines(data),
           const Divider(height: 20),
-          _kv('最終應收', expected),
-          _kv('成功收款總額', paid),
-          _kv('已完成退款', refunded),
-          _kv('實收淨額', net),
-          _kv('待補款', remain),
-          _kv('待退款', refund),
+          if (daycare) _kv('最終應收', expected),
+          _kv('已收款', paid),
+          if (refunded > 0) ...[_kv('已完成退款', refunded), _kv('實收淨額', net)],
+          if (refund > 0)
+            _kv('待退款', refund)
+          else
+            _kv(remain > 0 ? '待補款' : '款項已相符', remain),
           if (remain > 0 && method.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -80,7 +87,25 @@ class AdminBookingSettlementPanel extends StatelessWidget {
                 '退款方式：${SettlementAdjustDisplay.refundMethodLabel(refundMethod.isEmpty ? SettlementAdjustDisplay.inStoreRefundMethod : refundMethod)}',
               ),
             ),
-          if (!locked) ...<Widget>[
+          if (!daycare &&
+              SafeParse.parseMapList(data['extraCharges']).any(
+                (entry) => SafeParse.parseList(entry['imageUrls']).isNotEmpty,
+              ))
+            ExpansionTile(
+              title: const Text('費用憑證照片'),
+              children: [
+                AdminBookingExtraChargeSection(
+                  data: data,
+                  attachmentsOnly: true,
+                ),
+              ],
+            ),
+          if (paymentEvidence != null)
+            ExpansionTile(
+              title: const Text('付款憑證與交易'),
+              children: [paymentEvidence!],
+            ),
+          if (!locked && daycare) ...<Widget>[
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -119,16 +144,9 @@ class AdminBookingSettlementPanel extends StatelessWidget {
     );
   }
 
-  List<Widget> _stayLines(Map<String, dynamic> data) {
-    return <Widget>[
-      _kv('晚數', SafeParse.parseMoney(data['nights'])),
-      _kv('房費小計', SafeParse.parseMoney(data['roomSubtotal'])),
-      _kv('加購／折扣後原報價', BookingSettlementMath.quotedTotal(data)),
-      if (BookingSettlementMath.extraChargeSum(data) > 0)
-        _kv('額外收費', BookingSettlementMath.extraChargeSum(data)),
-      _kv('手動加收／減免', SafeParse.parseMoney(data['manualAdjust'])),
-    ];
-  }
+  List<Widget> _stayLines(Map<String, dynamic> data) => [
+    BookingChargeSummary(booking: data, onViewMedication: onViewMedication),
+  ];
 
   List<Widget> _daycareLines(Map<String, dynamic> data) {
     return <Widget>[

@@ -123,99 +123,139 @@ class _HomePresetSettingsPageState extends State<HomePresetSettingsPage> {
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        const Text('照片與內容沿用店家資料。此頁只編輯這個風格，套用後回首頁草稿，再按「儲存外觀設定」才會發佈。'),
+        const Text('套用後回到首頁草稿，再按「儲存外觀設定」發布。'),
         const SizedBox(height: 12),
-        if (widget.preset.id == 'catDiary')
-          HomeDiarySettingsPanel(
-            setting: _draft.theme.storybook.diary,
-            onChanged: (value) => update(
+        group('封面與品牌', [
+          choice(
+            'brand-display',
+            '首頁左上識別',
+            _draft.brandStyle.markType,
+            const {
+              'wordmark': '完整 Logo',
+              'wordmarkWithIcon': '小圖示＋完整 Logo',
+              'logo': 'Logo＋店名',
+              'builtinIcon': '小圖示＋店名',
+              'none': '只顯示店名',
+            },
+            (value) => update(
               _draft.copyWith(
-                theme: _draft.theme.copyWith(
-                  storybook: _draft.theme.storybook.copyWith(
-                    enabled: true,
-                    diary: value,
-                  ),
-                ),
+                brandStyle: _draft.brandStyle.copyWith(markType: value),
               ),
             ),
-            onOpenPhotos: () => apply(section: 'banners'),
-            onOpenEnvironment: () => apply(section: 'facilities'),
           ),
-        if (widget.preset.id == 'catDiary')
-          group('日常誌卡片色彩與間距', [
-            StoreBannerColorField(
-              label: '奶油紙張底色',
-              argb: _draft.theme.storybook.paperColor,
-              onChanged: (v) => update(
+          if ([
+            'wordmarkWithIcon',
+            'builtinIcon',
+          ].contains(_draft.brandStyle.markType))
+            choice(
+              'brand-icon',
+              '左上小圖示',
+              _draft.brandStyle.fallbackIcon,
+              const {
+                'paw': '爪印',
+                'home': '小屋',
+                'heart': '愛心',
+                'star': '星星',
+                'crown': '皇冠',
+              },
+              (value) => update(
                 _draft.copyWith(
-                  theme: _draft.theme.copyWith(
-                    storybook: _draft.theme.storybook.copyWith(paperColor: v),
-                  ),
+                  brandStyle: _draft.brandStyle.copyWith(fallbackIcon: value),
                 ),
               ),
             ),
-            StoreBannerColorField(
-              label: '天空藍底色',
-              argb: _draft.theme.storybook.blueColor,
-              onChanged: (v) => update(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              sourceLink('banners', '店家封面與海報'),
+              sourceLink('brand', '品牌抬頭'),
+            ],
+          ),
+          if (widget.preset.id == 'catDiary')
+            HomeDiarySettingsPanel(
+              setting: _draft.theme.storybook.diary,
+              onChanged: (value) => update(
                 _draft.copyWith(
                   theme: _draft.theme.copyWith(
-                    storybook: _draft.theme.storybook.copyWith(blueColor: v),
+                    storybook: _draft.theme.storybook.copyWith(
+                      enabled: true,
+                      diary: value,
+                    ),
                   ),
                 ),
               ),
+              onOpenPhotos: () => apply(section: 'banners'),
+              onOpenEnvironment: () => apply(section: 'facilities'),
             ),
-            for (final entry in {
-              '卡片圓角': _draft.theme.storybook.radius,
-              '卡片內距': _draft.theme.storybook.padding,
-              '區塊間距': _draft.theme.storybook.gap,
-            }.entries)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${entry.key} ${entry.value.round()}'),
-                  Slider(
-                    value: entry.value,
-                    min: entry.key == '區塊間距' ? 4 : 0,
-                    max: entry.key == '卡片圓角'
-                        ? 40
-                        : entry.key == '卡片內距'
-                        ? 24
-                        : 32,
-                    onChanged: (v) {
-                      final old = _draft.theme.storybook;
-                      update(
-                        _draft.copyWith(
-                          theme: _draft.theme.copyWith(
-                            storybook: entry.key == '卡片圓角'
-                                ? old.copyWith(radius: v)
-                                : entry.key == '卡片內距'
-                                ? old.copyWith(padding: v)
-                                : old.copyWith(gap: v),
+          if (widget.preset.id == 'catDiary')
+            group('日常誌卡片色彩與間距', [
+              StoreBannerColorField(
+                label: '奶油紙張底色',
+                argb: _draft.theme.storybook.paperColor,
+                onChanged: (v) => update(
+                  _draft.copyWith(
+                    theme: _draft.theme.copyWith(
+                      storybook: _draft.theme.storybook.copyWith(paperColor: v),
+                    ),
+                  ),
+                ),
+              ),
+              StoreBannerColorField(
+                label: '天空藍底色',
+                argb: _draft.theme.storybook.blueColor,
+                onChanged: (v) => update(
+                  _draft.copyWith(
+                    theme: _draft.theme.copyWith(
+                      storybook: _draft.theme.storybook.copyWith(blueColor: v),
+                    ),
+                  ),
+                ),
+              ),
+              for (final entry in {
+                '卡片圓角': _draft.theme.storybook.radius,
+                '卡片內距': _draft.theme.storybook.padding,
+                '區塊間距': _draft.theme.storybook.gap,
+              }.entries)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${entry.key} ${entry.value.round()}'),
+                    Slider(
+                      value: entry.value,
+                      min: entry.key == '區塊間距' ? 4 : 0,
+                      max: entry.key == '卡片圓角'
+                          ? 40
+                          : entry.key == '卡片內距'
+                          ? 24
+                          : 32,
+                      onChanged: (v) {
+                        final old = _draft.theme.storybook;
+                        update(
+                          _draft.copyWith(
+                            theme: _draft.theme.copyWith(
+                              storybook: entry.key == '卡片圓角'
+                                  ? old.copyWith(radius: v)
+                                  : entry.key == '卡片內距'
+                                  ? old.copyWith(padding: v)
+                                  : old.copyWith(gap: v),
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-          ]),
-        if (widget.preset.id == 'creamOrange')
-          group('奶油暖橘・版面重點', [
-            const Text(
-              '保留暖橘品牌抬頭、店家大圖、環境特色、房型與消息商城配置。可在下方分別微調配色及每個區塊，不混入日常誌設定。',
-            ),
-            sourceLink('banners', '管理店家封面與海報'),
-            sourceLink('brand', '調整品牌抬頭'),
-          ], open: true),
-        group('這個風格的配色', [
+                        );
+                      },
+                    ),
+                  ],
+                ),
+            ]),
+        ], open: true),
+        group('配色', [
           HomeColorSettingsPanel(
             theme: _draft.theme,
             entryTheme: widget.initialDraft.theme,
             onChanged: (theme) => update(_draft.copyWith(theme: theme)),
           ),
         ]),
-        group('這個風格的區塊排版', [
+        group('區塊排版', [
           choice(
             'rooms',
             '房型排列',
@@ -318,7 +358,7 @@ class _HomePresetSettingsPageState extends State<HomePresetSettingsPage> {
             (v) => update(_draft.copyWith(featuredProductLayout: v)),
           ),
         ]),
-        group('這個風格的區塊順序', [
+        group('區塊順序', [
           const Text('拖動右側把手調整順序；登入、入住與已發布內容仍決定客戶實際看見的區塊。'),
           ReorderableListView.builder(
             shrinkWrap: true,
@@ -363,14 +403,14 @@ class _HomePresetSettingsPageState extends State<HomePresetSettingsPage> {
             },
           ),
         ]),
-        group('這個風格的導覽', [
+        group('導覽', [
           FrontendNavigationPanel(
             config: _draft.navigation,
             shopState: widget.navigationState,
             onChanged: (value) => update(_draft.copyWith(navigation: value)),
           ),
         ]),
-        group('這個風格的電腦版配置', [
+        group('電腦版配置', [
           choice(
             'desktop',
             '電腦版排版',

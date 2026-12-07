@@ -1,3 +1,6 @@
+import '../models/daily_care_photo_composition.dart';
+import '../models/daily_care_condition_tone.dart';
+import 'daily_care_condition_text.dart';
 // 檔案名稱：lib/core/widgets/daily_care_journal_renderer.dart
 // 功能說明：客戶端正式回報頁與店主設定即時預覽共用的日誌內容呈現。
 // 🐾 每日照護日誌內容 renderer（唯讀，不含 Scaffold / AppBar）
@@ -170,8 +173,19 @@ class DailyCareJournalRenderer extends StatelessWidget {
     this.footer,
     this.onDateSelected,
     this.onSessionSelected,
+    this.editFieldBuilder,
+    this.editPhotoBuilder,
   });
 
+  final Widget Function(String key, String label, Widget child)?
+  editFieldBuilder;
+  final Widget Function(
+    BuildContext context,
+    DailyCarePhotoModel photo,
+    int index,
+    double ratio,
+  )?
+  editPhotoBuilder;
   final DailyCareSettingModel setting;
   final DailyCareStayInfo stay;
   final List<String> dateKeys;
@@ -329,6 +343,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
                 ? '無'
                 : _stringValue(values['generalNote']),
             longText: true,
+            fieldKey: 'generalNote',
           ),
         ];
       }
@@ -352,6 +367,9 @@ class DailyCareJournalRenderer extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 600),
           child: DailyCareReferenceReport(
             setting: setting,
+            stableLayout: record?.values['_templateLayoutVersion'] == 2,
+            editFieldBuilder: editFieldBuilder,
+            editPhotoBuilder: editPhotoBuilder,
             stay: stay,
             shopName: shopName,
             isDaycare: isDaycare,
@@ -362,6 +380,9 @@ class DailyCareJournalRenderer extends StatelessWidget {
                 : stay.roomName,
             groups: record == null ? {} : groups,
             photos: selectedPhotos,
+            composition: DailyCarePhotoComposition.decode(
+              record?.values[DailyCarePhotoComposition.key],
+            ),
             sessionName: sessionName,
             dateLabel: selectedDateKey,
             timeLabel: record?.updatedAt == null
@@ -1050,6 +1071,9 @@ class DailyCareJournalRenderer extends StatelessWidget {
         layout: layouts[DailyCareJournalCardKeys.photos]!,
         forceFull: true,
         child: _SessionPhotoCard(
+          composition: DailyCarePhotoComposition.decode(
+            record.values[DailyCarePhotoComposition.key],
+          ),
           setting: setting,
           layout: layouts[DailyCareJournalCardKeys.photos]!,
           photos: sessionPhotos,
@@ -1377,8 +1401,10 @@ class DailyCareJournalRenderer extends StatelessWidget {
       }
 
       final String value = _stringValue(values[key]);
-      final bool alwaysOn = DailyCareReportFormat.isAlwaysOn(key);
-      if (value.isEmpty && !alwaysOn) {
+      if (value.isEmpty &&
+          !DailyCareReportFormat.isAlwaysOn(key) &&
+          editFieldBuilder == null &&
+          values['_templateLayoutVersion'] != 2) {
         continue;
       }
 
@@ -1398,7 +1424,9 @@ class DailyCareJournalRenderer extends StatelessWidget {
       }
 
       final String value = _stringValue(values[field.id]);
-      if (value.isEmpty) {
+      if (value.isEmpty &&
+          editFieldBuilder == null &&
+          values['_templateLayoutVersion'] != 2) {
         continue;
       }
 
@@ -1406,7 +1434,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
         _CareItem(
           fieldKey: field.id,
           label: field.label,
-          value: value,
+          value: value.isEmpty ? '尚未填寫' : value,
           longText: field.inputType == 'text' || !_shortValues.contains(value),
         ),
       );
@@ -1598,16 +1626,16 @@ class _TemplateValueCard extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: item.value == '偏少' || item.value == '異常'
-                                  ? const Color(0xFFFFE7B2)
-                                  : item.value == '無'
-                                  ? const Color(0xFFE7E5E1)
-                                  : accent.withValues(alpha: .10),
+                              color:
+                                  DailyCareConditionTone.fillFor(item.value) ??
+                                  (item.value == '無'
+                                      ? const Color(0xFFE7E5E1)
+                                      : accent.withValues(alpha: .10)),
                               borderRadius: BorderRadius.circular(
                                 setting.journalTemplate == 'magazine' ? 3 : 14,
                               ),
                             ),
-                            child: Text(
+                            child: DailyCareConditionText(
                               item.value,
                               style: TextStyle(
                                 color: ink,
@@ -1855,16 +1883,15 @@ class _ToiletStatBlock extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: DailyCareInk.chipFill(ink, fill),
+            color:
+                DailyCareConditionTone.fillFor(value) ??
+                DailyCareInk.chipFill(ink, fill),
             borderRadius: BorderRadius.circular(20),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
+            child: DailyCareConditionText(
               value,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.visible,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.2,
@@ -2083,13 +2110,15 @@ class _CareItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tone = Color.alphaBlend(
-      _statusColor(
-        Theme.of(context).colorScheme,
-        item.value,
-      ).withValues(alpha: ink.computeLuminance() > 0.62 ? 0.35 : 0.0),
-      ink,
-    );
+    final Color tone =
+        DailyCareConditionTone.colorFor(item.value) ??
+        Color.alphaBlend(
+          _statusColor(
+            Theme.of(context).colorScheme,
+            item.value,
+          ).withValues(alpha: ink.computeLuminance() > 0.62 ? 0.35 : 0.0),
+          ink,
+        );
     final TextStyle nameStyle = TextStyle(
       fontSize: 13,
       height: 1.25,
@@ -2105,17 +2134,12 @@ class _CareItemRow extends StatelessWidget {
     final Widget chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: DailyCareInk.chipFill(ink, fill),
+        color:
+            DailyCareConditionTone.fillFor(item.value) ??
+            DailyCareInk.chipFill(ink, fill),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        item.value,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.visible,
-        textAlign: TextAlign.center,
-        style: valueStyle,
-      ),
+      child: DailyCareConditionText(item.value, style: valueStyle),
     );
     return Padding(
       padding: EdgeInsets.only(bottom: tight ? 4 : 6),
@@ -2229,6 +2253,7 @@ class _GeneralNoteCard extends StatelessWidget {
 class _SessionPhotoCard extends StatelessWidget {
   const _SessionPhotoCard({
     required this.setting,
+    this.composition = const DailyCarePhotoComposition(),
     required this.layout,
     required this.photos,
     required this.photosLoading,
@@ -2237,6 +2262,7 @@ class _SessionPhotoCard extends StatelessWidget {
   });
 
   final DailyCareSettingModel setting;
+  final DailyCarePhotoComposition composition;
   final DailyCareJournalCardLayout layout;
   final List<DailyCarePhotoModel> photos;
   final bool photosLoading;
@@ -2293,6 +2319,7 @@ class _SessionPhotoCard extends StatelessWidget {
     } else {
       body = DailyCarePhotoGallery(
         photos: photos,
+        composition: composition,
         style: setting.journalTemplate,
         radius: setting.photoRadius,
       );
@@ -2350,6 +2377,8 @@ class _EmptySessionView extends StatelessWidget {
 }
 
 Color _statusColor(ColorScheme colors, String value) {
+  final semantic = DailyCareConditionTone.colorFor(value);
+  if (semantic != null) return semantic;
   switch (value) {
     case '有':
     case '正常':

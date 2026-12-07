@@ -1,3 +1,4 @@
+import '../widgets/admin_payment_correction_dialog.dart';
 import 'package:petnest_saas/core/widgets/booking_payment_proof_button.dart';
 import 'package:petnest_saas/core/models/stay_booking_preparation.dart';
 import '../widgets/stay_booking_preparation_dialogs.dart';
@@ -467,16 +468,22 @@ class AdminBookingDetailPage extends StatelessWidget {
                               lookupMember: true,
                             ),
                           ),
-                          AdminBookingDetailSection(
-                            title: '服務與費用明細',
-                            child: AdminBookingPriceSection(
-                              data: data,
-                              pets: pets,
-                              lineItemsOnly: true,
-                              bookingId: bookingId,
+                          if (!BookingSettlementMath.isSettlementConfirmed(
+                            data,
+                          ))
+                            AdminBookingDetailSection(
+                              title: '服務與費用明細',
+                              child: AdminBookingPriceSection(
+                                data: data,
+                                pets: pets,
+                                lineItemsOnly: true,
+                                bookingId: bookingId,
+                              ),
                             ),
-                          ),
-                          if (data['extraCharges'] is List &&
+                          if (!BookingSettlementMath.isSettlementConfirmed(
+                                data,
+                              ) &&
+                              data['extraCharges'] is List &&
                               (data['extraCharges'] as List).isNotEmpty)
                             AdminBookingDetailSection(
                               title: '退房額外費用',
@@ -569,6 +576,14 @@ class AdminBookingDetailPage extends StatelessWidget {
                             stayFlags.cancel)
                           staySection(AdminBookingActionChrome.finance),
                         AdminBookingSettlementPanel(
+                          paymentEvidence: AdminBookingDetailPaymentAside(
+                            data: data,
+                            bookingId: bookingId,
+                            onConfirmDeposit: onConfirmInitialPayment,
+                            evidenceOnly: true,
+                          ),
+                          onViewMedication: () =>
+                              _openMedicationDetails(context, data),
                           shopId: shopId,
                           bookingId: bookingId,
                           data: data,
@@ -582,11 +597,12 @@ class AdminBookingDetailPage extends StatelessWidget {
                                 }
                               : null,
                         ),
-                        AdminBookingDetailPaymentAside(
-                          data: data,
-                          bookingId: bookingId,
-                          onConfirmDeposit: onConfirmInitialPayment,
-                        ),
+                        if (!BookingSettlementMath.isSettlementConfirmed(data))
+                          AdminBookingDetailPaymentAside(
+                            data: data,
+                            bookingId: bookingId,
+                            onConfirmDeposit: onConfirmInitialPayment,
+                          ),
                       ],
                       handoverHasContent: handoverHasContent,
                     );
@@ -915,73 +931,90 @@ class AdminBookingDetailPage extends StatelessWidget {
             ? '待飼主確認 · 查看用藥'
             : '查看用藥安排',
       ),
-      onPressed: () async {
-        if (canReview) {
-          await openMedicationArrangement(
-            context,
-            bookingId: bookingId,
-            booking: booking,
-          );
-          return;
-        }
-        final stream = FirebaseFirestore.instance
-            .collection('bookings')
-            .doc(bookingId)
-            .snapshots();
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => Dialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 24,
-            ),
-            child: SizedBox(
-              width: 560,
-              height: 640,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '用藥安排',
-                            style: Theme.of(dialogContext).textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: '關閉',
-                          onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(12),
-                      child:
-                          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                            stream: stream,
-                            builder: (context, snapshot) =>
-                                BookingMedicationPanel(
-                                  bookingId: bookingId,
-                                  booking: snapshot.data?.data() ?? booking,
-                                  staff: true,
-                                  canManage: false,
-                                ),
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      onPressed: () =>
+          _openMedicationDetails(context, booking, canReview: canReview),
+    );
+  }
+
+  Future<void> _openMedicationDetails(
+    BuildContext context,
+    Map<String, dynamic> booking, {
+    bool canReview = false,
+  }) async {
+    if (canReview) {
+      await openMedicationArrangement(
+        context,
+        bookingId: bookingId,
+        booking: booking,
+      );
+      return;
+    }
+    final stream = FirebaseFirestore.instance
+        .collection('bookings')
+        .doc(bookingId)
+        .snapshots();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: SizedBox(
+          width: 860,
+          height: (MediaQuery.sizeOf(dialogContext).height * .88).clamp(
+            360.0,
+            780.0,
           ),
-        );
-      },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '用藥安排',
+                        style: Theme.of(dialogContext).textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '關閉',
+                      onPressed: () => Navigator.pop(dialogContext),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: stream,
+                  builder: (context, snapshot) {
+                    final current = snapshot.data?.data() ?? booking;
+                    final medication = current['medication'];
+                    final tabbed =
+                        medication is Map &&
+                        (medication['state'] == 'confirmed' ||
+                            medication['finalized'] == true);
+                    final panel = BookingMedicationPanel(
+                      bookingId: bookingId,
+                      booking: current,
+                      staff: true,
+                      canManage: false,
+                      tabbedDetails: tabbed,
+                    );
+                    return tabbed
+                        ? panel
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: panel,
+                          );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1039,6 +1072,28 @@ class AdminBookingDetailPage extends StatelessWidget {
         return AdminInitialPaymentConfirmDialog(
           choice: choice,
           methodLabel: methodLabel,
+          onRequestCorrection: data['depositStatus'] == 'pending_review'
+              ? () async {
+                  final proofs = BookingPaymentProof.records(data)
+                      .where(
+                        (p) =>
+                            !p.legacy &&
+                            (p.purpose == 'deposit' || p.purpose == 'full'),
+                      )
+                      .toList();
+                  final done = await showDialog<bool>(
+                    context: dialogContext,
+                    barrierDismissible: false,
+                    builder: (_) => AdminPaymentCorrectionDialog(
+                      bookingId: bookingId,
+                      expectedProofId: proofs.isEmpty || proofs.last.legacy
+                          ? ''
+                          : proofs.last.proofId,
+                    ),
+                  );
+                  return done == true;
+                }
+              : null,
         );
       },
     );

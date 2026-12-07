@@ -49,10 +49,18 @@ class StoreBrandBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = HomeDesktopLayoutScope.maybeOf(context);
     if (desktop != null &&
-        style.markType == 'wordmark' &&
+        style.usesWordmark &&
         contextKind == StoreBrandDisplayContext.home) {
       return Row(
         children: [
+          if (style.markType == 'wordmarkWithIcon') ...[
+            Icon(
+              StoreBrandStyle.iconData(style.fallbackIcon),
+              color: theme.primaryColor,
+              size: 25,
+            ),
+            const SizedBox(width: 8),
+          ],
           SizedBox(
             width: 220,
             height: 60,
@@ -73,11 +81,18 @@ class StoreBrandBlock extends StatelessWidget {
         ],
       );
     }
-    if (style.markType == 'wordmark' &&
-        contextKind == StoreBrandDisplayContext.home) {
+    if (style.usesWordmark && contextKind == StoreBrandDisplayContext.home) {
       return LayoutBuilder(
         builder: (context, c) => Row(
           children: [
+            if (style.markType == 'wordmarkWithIcon') ...[
+              Icon(
+                StoreBrandStyle.iconData(style.fallbackIcon),
+                color: theme.primaryColor,
+                size: 25,
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               flex: 6,
               child: SizedBox(

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/room/widgets/room_calendar_record_layout.dart';
 import 'package:petnest_saas/features/room/widgets/room_status_palette_state.dart';
 import 'package:petnest_saas/features/room/widgets/room_status_legend.dart';
 import 'package:petnest_saas/features/room/widgets/room_workbench_layout.dart';
@@ -599,8 +600,11 @@ class _RoomCalendarPageState extends State<RoomCalendarPage>
                                   mainAxisSpacing: 2,
                                   crossAxisSpacing: 2,
                                 )
-                              : const SliverGridDelegateWithFixedCrossAxisCount(
+                              : SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: 7,
+                                  mainAxisExtent: constraints.maxWidth >= 650
+                                      ? 80
+                                      : null,
                                   childAspectRatio: 0.68,
                                 ),
                           itemCount: totalGridCount,
@@ -797,7 +801,12 @@ class _RoomCalendarPageState extends State<RoomCalendarPage>
                           },
                         );
                         if (!embeddedGrid) {
-                          return SizedBox(height: 500, child: grid);
+                          return SizedBox(
+                            height: constraints.maxWidth >= 650
+                                ? rowCount * 80.0 + 28
+                                : 500,
+                            child: grid,
+                          );
                         }
                         return grid;
                       },
@@ -836,11 +845,12 @@ class _RoomCalendarPageState extends State<RoomCalendarPage>
                     dayStatus: selectedDayStatus,
                   );
                 }
-                return ListView(
-                  padding: EdgeInsets.zero,
-                  children: <Widget>[
-                    ...topChrome,
-                    buildMonthCard(),
+                return RoomCalendarRecordLayout(
+                  header: topChrome.first,
+                  month: Column(
+                    children: [...topChrome.skip(1), buildMonthCard()],
+                  ),
+                  details: <Widget>[
                     if (panelDate != null &&
                         selectedFacts != null &&
                         selectedDayStatus != null)
@@ -867,23 +877,21 @@ class _RoomCalendarPageState extends State<RoomCalendarPage>
                       _dailyCarePanel(),
 
                     _roomActionLogsPanel(),
-
-                    /// 🔥 圖例
-                    Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: RoomStatusLegend(palette: roomPalette),
-                    ),
                   ],
+                  legend: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: RoomStatusLegend(palette: roomPalette),
+                  ),
                 );
               },
             );

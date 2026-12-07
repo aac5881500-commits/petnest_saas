@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_style.dart';
 // 檔案名稱：lib/features/shop/widgets/chat/shop_chat_thread_pane.dart
 // 功能說明：店家後台對話內容，完整頁與右側面板共用。
 
@@ -383,7 +384,7 @@ class _ShopChatThreadPaneState extends State<ShopChatThreadPane> {
 
   @override
   Widget build(BuildContext context) {
-    final Color primary = Theme.of(context).colorScheme.primary;
+    const Color primary = ShopChatStyle.accent;
     return StreamBuilder<Map<String, dynamic>?>(
       stream: _shopStream,
       builder:
@@ -505,46 +506,58 @@ class _ShopChatThreadPaneState extends State<ShopChatThreadPane> {
                                         _merge(latest);
                                     _noteIncoming(all);
                                     if (all.isEmpty) {
-                                      return const ColoredBox(
-                                        color: Color(0xFFF8FAFC),
-                                        child: Center(child: Text('尚無訊息')),
-                                      );
-                                    }
-                                    return Stack(
-                                      children: <Widget>[
-                                        ShopChatMessageList(
-                                          messages: all,
-                                          shopName: shopName,
-                                          primaryColor: primary,
-                                          loadingOlder: _loadingOlder,
-                                          controller: _scroll,
-                                          bubbleWidthFactor: 0.72,
-                                          onLoadOlder: () => _loadOlder(latest),
-                                        ),
-                                        if (_showNew)
-                                          Positioned(
-                                            bottom: 12,
-                                            left: 0,
-                                            right: 0,
-                                            child: Center(
-                                              child: FilledButton.tonal(
-                                                onPressed: () {
-                                                  _scroll.animateTo(
-                                                    0,
-                                                    duration: const Duration(
-                                                      milliseconds: 220,
-                                                    ),
-                                                    curve: Curves.easeOut,
-                                                  );
-                                                  setState(() {
-                                                    _showNew = false;
-                                                  });
-                                                },
-                                                child: const Text('有新訊息'),
-                                              ),
+                                      return const ShopChatBackdrop(
+                                        conversation: true,
+                                        child: Center(
+                                          child: Text(
+                                            '傳送第一則訊息，開始聊聊',
+                                            style: TextStyle(
+                                              color: ShopChatStyle.muted,
                                             ),
                                           ),
-                                      ],
+                                        ),
+                                      );
+                                    }
+                                    return ShopChatBackdrop(
+                                      conversation: true,
+                                      child: Stack(
+                                        children: <Widget>[
+                                          ShopChatMessageList(
+                                            messages: all,
+                                            viewerIsShop: true,
+                                            shopName: shopName,
+                                            primaryColor: primary,
+                                            loadingOlder: _loadingOlder,
+                                            controller: _scroll,
+                                            bubbleWidthFactor: 0.72,
+                                            onLoadOlder: () =>
+                                                _loadOlder(latest),
+                                          ),
+                                          if (_showNew)
+                                            Positioned(
+                                              bottom: 12,
+                                              left: 0,
+                                              right: 0,
+                                              child: Center(
+                                                child: FilledButton.tonal(
+                                                  onPressed: () {
+                                                    _scroll.animateTo(
+                                                      0,
+                                                      duration: const Duration(
+                                                        milliseconds: 220,
+                                                      ),
+                                                      curve: Curves.easeOut,
+                                                    );
+                                                    setState(() {
+                                                      _showNew = false;
+                                                    });
+                                                  },
+                                                  child: const Text('有新訊息'),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     );
                                   },
                             ),

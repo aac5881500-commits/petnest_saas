@@ -137,26 +137,18 @@ class ShopFrontendPhoneFrame extends StatelessWidget {
           child: SizedBox(
             width: displayW,
             height: availH,
-            child: ClipRect(
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.topLeft,
-                child: OverflowBox(
-                  alignment: Alignment.topLeft,
-                  minWidth: logicalWidth,
-                  maxWidth: logicalWidth,
-                  minHeight: canvasH,
-                  maxHeight: canvasH,
-                  child: SizedBox(
-                    width: logicalWidth,
-                    height: canvasH,
-                    child: _canvasShell(
-                      child: _wrapMedia(
-                        context: context,
-                        canvas: canvas,
-                        child: child,
-                      ),
-                    ),
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topLeft,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: logicalWidth,
+                height: canvasH,
+                child: _canvasShell(
+                  child: _wrapMedia(
+                    context: context,
+                    canvas: canvas,
+                    child: child,
                   ),
                 ),
               ),

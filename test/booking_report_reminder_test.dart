@@ -43,6 +43,25 @@ void main() {
       false,
     );
   });
+  testWidgets('沒有回報場次時不顯示空提示或查看入口', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BookingReportReminder(
+            shopId: 's',
+            bookingId: 'b',
+            booking: const {},
+            canOperate: true,
+            snapshotStream: Stream.value(DailyCareReportCenterSnapshot.empty),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('booking-report-reminder')), findsNothing);
+    expect(find.text('每日照護回報'), findsNothing);
+    expect(find.text('查看本筆回報'), findsNothing);
+  });
   testWidgets('report reminder opens shared order care workspace directly', (
     tester,
   ) async {
@@ -57,7 +76,23 @@ void main() {
               bookingId: 'booking1',
               booking: const {},
               canOperate: false,
-              snapshotStream: Stream.value(DailyCareReportCenterSnapshot.empty),
+              snapshotStream: Stream.value(
+                DailyCareReportCenterSnapshot.fromItems([
+                  DailyCareReportCenterItem(
+                    id: 'r',
+                    shopId: 'shop1',
+                    bookingId: 'booking1',
+                    sessionIndex: 0,
+                    sessionName: '第1場',
+                    recordDate: DailyCareDateHelper.todayInTaipei(),
+                    entitlement: const DailyCareEntitlement(
+                      enabled: true,
+                      finalReports: 1,
+                    ),
+                    isCompleted: true,
+                  ),
+                ]),
+              ),
             ),
           ),
         ),

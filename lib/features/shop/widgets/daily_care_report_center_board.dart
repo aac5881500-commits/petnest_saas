@@ -192,9 +192,17 @@ class _DailyCareReportCenterBoardState
         focusSessionIndex: widget.focusSessionIndex,
       );
     }
-    return LayoutBuilder(builder: (context, bounds) {
-      return _buildAtWidth(bounds.maxWidth);
-    });
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth.clamp(0.0, 1880.0);
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1880),
+            child: _buildAtWidth(width),
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildAtWidth(double width) {
@@ -443,24 +451,49 @@ class _CompactBoard extends StatelessWidget {
     return Column(
       children: <Widget>[
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
-          child: _SummaryCard(snapshot: snapshot),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad, 10, pad, 0),
-          child: _TypeTabs(snapshot: snapshot, type: type, onType: onType),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad, 8, pad, 0),
-          child: _StatusTabs(
-            snapshot: snapshot,
-            status: status,
-            onStatus: onStatus,
+          padding: EdgeInsets.fromLTRB(pad, 12, pad, 12),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SummaryCard(snapshot: snapshot),
+                const SizedBox(height: 10),
+                const Text(
+                  '服務類型',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _TypeTabs(snapshot: snapshot, type: type, onType: onType),
+                const SizedBox(height: 10),
+                const Text(
+                  '回報狀態',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _StatusTabs(
+                  snapshot: snapshot,
+                  status: status,
+                  onStatus: onStatus,
+                ),
+                const SizedBox(height: 10),
+                _SearchField(controller: search, onQuery: onQuery),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
-          child: _SearchField(controller: search, onQuery: onQuery),
         ),
         Expanded(
           child: groups.isEmpty
@@ -676,19 +709,30 @@ class _SummaryCard extends StatelessWidget {
 
   Widget _stat(String label, int count, Color color) {
     return Expanded(
-      child: Column(
-        children: <Widget>[
-          Text(
-            '$count 場',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: color,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .055),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: <Widget>[
+            Text(
+              '$count 場',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.black54)),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -795,7 +839,8 @@ class _SearchField extends StatelessWidget {
       onChanged: onQuery,
       decoration: const InputDecoration(
         prefixIcon: Icon(Icons.search),
-        hintText: '搜尋訂單編號、房間、房型、寵物或飼主',
+        hintText: '搜尋訂單、房間、房型、寵物或飼主',
+        hintStyle: TextStyle(fontSize: 13),
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
@@ -1109,11 +1154,11 @@ class _BookingCard extends StatelessWidget {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
-      color: highlight ? const Color(0xFFF3F8FF) : Colors.white,
+      color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: highlight ? const Color(0xFF90CAF9) : const Color(0xFFE5E7EB),
+          color: highlight ? const Color(0xFFB9C4E5) : const Color(0xFFE5E7EB),
         ),
       ),
       child: Column(
@@ -1434,9 +1479,20 @@ class _SessionMiniCard extends StatelessWidget {
         ? const Color(0xFF2E7D32)
         : (locked ? historyIncompleteColor : const Color(0xFFE65100));
     final bool actionEnabled = locked ? done : session.canOperate;
-    final IconData actionIcon = !actionEnabled
-        ? Icons.lock_outline
-        : (done ? Icons.chevron_right : Icons.edit_outlined);
+    void openRecord() => DailyCareRecordEditLauncher.open(
+      context: context,
+      shopId: session.shopId,
+      bookingId: session.bookingId,
+      recordDate: session.recordDate,
+      sessionIndex: session.sessionIndex,
+      roomId: session.roomId,
+      roomName: session.roomName,
+      serviceType: session.serviceType,
+      petIds: session.petIds,
+      setting: setting,
+      entitlement: session.entitlement,
+      readOnly: locked,
+    );
     return Material(
       color: highlight ? const Color(0xFFE3F2FD) : const Color(0xFFF8FAFC),
       borderRadius: BorderRadius.circular(10),
@@ -1455,22 +1511,7 @@ class _SessionMiniCard extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(10),
               ),
-              onTap: actionEnabled
-                  ? () => DailyCareRecordEditLauncher.open(
-                      context: context,
-                      shopId: session.shopId,
-                      bookingId: session.bookingId,
-                      recordDate: session.recordDate,
-                      sessionIndex: session.sessionIndex,
-                      roomId: session.roomId,
-                      roomName: session.roomName,
-                      serviceType: session.serviceType,
-                      petIds: session.petIds,
-                      setting: setting,
-                      entitlement: session.entitlement,
-                      readOnly: locked,
-                    )
-                  : null,
+              onTap: actionEnabled ? openRecord : null,
               child: Container(
                 constraints: const BoxConstraints(minHeight: 44),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -1516,33 +1557,90 @@ class _SessionMiniCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(actionIcon, size: 18, color: statusColor),
+                    PopupMenuButton<String>(
+                      tooltip: '更多回報操作',
+                      icon: const Icon(
+                        Icons.more_horiz,
+                        size: 20,
+                        color: Color(0xFF64748B),
+                      ),
+                      padding: EdgeInsets.zero,
+                      onSelected: (action) {
+                        switch (action) {
+                          case 'preview':
+                            openDailyCareCustomerPreview(context, session);
+                            break;
+                          case 'statistics':
+                            openCareStatisticsPage(
+                              context,
+                              shopId: session.shopId,
+                              bookingId: session.bookingId,
+                              isAdmin: true,
+                              useShopQuery: true,
+                              sourceCollection: session.sourceCollection,
+                            );
+                            break;
+                          case 'share':
+                            shareDailyCareSession(
+                              context: context,
+                              item: session,
+                              setting: setting,
+                            );
+                            break;
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'preview',
+                          child: Text('顧客端預覽'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'statistics',
+                          child: Text('照護統計'),
+                        ),
+                        PopupMenuItem(
+                          value: 'share',
+                          enabled: done,
+                          child: const Text('分享本場'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: DailyCareSessionActionButtons(
-                completed: done,
-                onPreview: () => openDailyCareCustomerPreview(context, session),
-                onStatistics: () => openCareStatisticsPage(
-                  context,
-                  shopId: session.shopId,
-                  bookingId: session.bookingId,
-                  isAdmin: true,
-                  useShopQuery: true,
-                  sourceCollection: session.sourceCollection,
+            if (actionEnabled)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: FilledButton.tonalIcon(
+                  onPressed: actionEnabled ? openRecord : null,
+                  icon: Icon(
+                    done ? Icons.visibility_outlined : Icons.edit_outlined,
+                    size: 15,
+                  ),
+                  label: Text(
+                    !actionEnabled
+                        ? '已鎖定'
+                        : done
+                        ? '查看紀錄'
+                        : '填寫回報',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.fontFamily,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
                 ),
-                onShare: () {
-                  shareDailyCareSession(
-                    context: context,
-                    item: session,
-                    setting: setting,
-                  );
-                },
               ),
-            ),
           ],
         ),
       ),
@@ -1662,7 +1760,7 @@ class _MasterDetailBoardState extends State<_MasterDetailBoard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 SizedBox(
-                  width: 200,
+                  width: 168,
                   child: SingleChildScrollView(
                     child: _FilterRail(
                       snapshot: widget.snapshot,
@@ -1676,7 +1774,7 @@ class _MasterDetailBoardState extends State<_MasterDetailBoard> {
                 ),
                 const SizedBox(width: 16),
                 SizedBox(
-                  width: 410,
+                  width: 340,
                   child: Column(
                     children: <Widget>[
                       _SearchField(
@@ -2043,6 +2141,14 @@ class _QuickPanel extends StatelessWidget {
         : setting.sessionLabelAt(item.sessionIndex);
   }
 
+  bool get _inlineTemplate => const [
+    'storybook',
+    'forest',
+    'magazine',
+    'bento',
+    'letter',
+  ].contains(setting.journalTemplate);
+
   @override
   Widget build(BuildContext context) {
     final DailyCareReportCenterItem head = group.primary;
@@ -2164,7 +2270,8 @@ class _QuickPanel extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
-                if (_QuickSplitLayout.enabled(constraints.maxWidth)) {
+                if (!_inlineTemplate &&
+                    _QuickSplitLayout.enabled(constraints.maxWidth)) {
                   return _buildSplit(context, constraints.maxWidth);
                 }
                 return _buildPaged(context);
@@ -2185,13 +2292,13 @@ class _QuickPanel extends StatelessWidget {
           child: Row(
             children: <Widget>[
               ChoiceChip(
-                label: const Text('快速填寫'),
+                label: Text(_inlineTemplate ? '模板填寫' : '快速填寫'),
                 selected: !preview,
                 onSelected: (_) => onTab(false),
               ),
               const SizedBox(width: 8),
               ChoiceChip(
-                label: const Text('回報預覽'),
+                label: Text(_inlineTemplate ? '已送出與分享' : '回報預覽'),
                 selected: preview,
                 onSelected: (_) => onTab(true),
               ),
@@ -2305,6 +2412,7 @@ class _QuickPanel extends StatelessWidget {
       readOnly: session.reportsLocked || !session.canOperate,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       showHeaderCard: false,
+      showTaskSummary: false,
       onSaved: onSaved,
     );
   }

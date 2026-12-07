@@ -41,6 +41,7 @@ void main() {
       await open(tester);
       expect(find.text('NT\$ 3680'), findsOneWidget);
       expect(find.byType(EditableText), findsNothing);
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
       expect(find.text('金額如需修改，請先回到「調整結算」。'), findsOneWidget);
       await tester.tap(find.text('店內付款'));
       await tester.pumpAndSettle();

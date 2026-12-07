@@ -6602,7 +6602,7 @@ allow read: if signedIn() && (
 
 
 
-allow create: if signedIn()
+allow create: if signedIn() && !request.resource.data.keys().hasAny(['careEntryPolicy'])
 
   && !request.resource.data.keys().hasAny(['medication', 'medicationRequest', 'careServiceRecords', 'careTaskPhotos'])
 
@@ -6628,7 +6628,7 @@ allow create: if signedIn()
 
 allow update: if signedIn() &&
 
-  !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careServiceRecords', 'careTaskPhotos']) &&
+  !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careServiceRecords', 'careTaskPhotos', 'careEntryPolicy']) &&
 
   (
 
@@ -6663,6 +6663,16 @@ allow update: if signedIn() &&
       resource.data.userId == request.auth.uid &&
 
       resource.data.status in ['pending', 'unpaid'] &&
+      !(resource.data.get('depositStatus', '') in ['pending', 'pending_review', 'confirmed']) &&
+      resource.data.get('depositPaid', false) != true &&
+      resource.data.get('paidAmount', 0) is number &&
+      resource.data.get('paidAmount', 0) <= 0 &&
+      resource.data.get('paymentPaidAmount', 0) is number &&
+      resource.data.get('paymentPaidAmount', 0) <= 0 &&
+      resource.data.get('depositSubmittedAt', null) == null &&
+      resource.data.get('paymentProofs', []).size() == 0 &&
+      resource.data.get('transferImageUrl', '') == '' &&
+      resource.data.get('transferImagePath', '') == '' &&
 
       request.resource.data.status == 'cancelled' &&
 
@@ -7528,15 +7538,15 @@ allow update: if
 
     function dailyCareSettlementLocked(b) {
 
-      return b.settlementConfirmed == true
+      return b.get('settlementConfirmed', false) == true
 
-        || b.settledAt is timestamp
+        || b.get('settledAt', null) is timestamp
 
-        || b.finalSettlementAmount is int
+        || b.get('finalSettlementAmount', null) is int
 
-        || b.finalSettlementAmount is float
+        || b.get('finalSettlementAmount', null) is float
 
-        || b.finalSettlementAmount is number;
+        || b.get('finalSettlementAmount', null) is number;
 
     }
 
@@ -7579,6 +7589,12 @@ allow update: if
 // 4. 安親訂單不強制 checked_in / 分房，未取消即可寫入同一套紀錄
 
 // ============================================================
+
+function dailyCareEntryDateAllowed(bookingId, recordDate) {
+  let policy = dailyCareBookingData(bookingId).get('careEntryPolicy', {});
+  return policy.get('dailyReportSameDay', true) == false
+    || (recordDate is timestamp && (recordDate + duration.value(8, 'h')).date() <= (request.time + duration.value(8, 'h')).date());
+}
 
 match /daily_care_records/{recordId} {
 
@@ -7642,6 +7658,7 @@ match /daily_care_records/{recordId} {
 
     && request.resource.data.bookingId is string
 
+    && dailyCareEntryDateAllowed(request.resource.data.bookingId, request.resource.data.recordDate)
     && canWriteDailyCareRecord(
 
       request.resource.data.bookingId,
@@ -7684,6 +7701,7 @@ match /daily_care_records/{recordId} {
 
         && resource.data.bookingId is string
 
+    && dailyCareEntryDateAllowed(resource.data.bookingId, request.resource.data.recordDate)
     && canWriteDailyCareRecord(
 
       resource.data.bookingId,
@@ -7793,6 +7811,7 @@ match /daily_care_photos/{photoId} {
 
     )
 
+    && dailyCareEntryDateAllowed(request.resource.data.bookingId, request.resource.data.recordDate)
     && canWriteDailyCareRecord(
 
       request.resource.data.bookingId,

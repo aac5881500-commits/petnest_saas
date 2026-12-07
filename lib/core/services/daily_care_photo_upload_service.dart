@@ -35,7 +35,7 @@ class DailyCarePhotoUploadService {
   static const int downloadMaxSize = 2000;
   static const int downloadQuality = 82;
 
-  Future<void> uploadPhoto({
+  Future<String> uploadPhoto({
     required Uint8List originalBytes,
     required String shopId,
     required String bookingId,
@@ -180,6 +180,7 @@ class DailyCarePhotoUploadService {
         '✅ Firestore 照片紀錄建立完成：'
         'photoId=$photoId',
       );
+      return photoId;
     } catch (e, stackTrace) {
       debugPrint('❌ DailyCarePhotoUploadService 上傳失敗：$e');
 

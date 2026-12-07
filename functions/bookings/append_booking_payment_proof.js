@@ -3,6 +3,7 @@
 // 功能說明：客戶／店家追加付款回傳照片紀錄（不覆蓋既有單張欄位與舊檔）
 
 const admin = require("firebase-admin");
+const {planManualInitialPayment} = require("./manual_initial_payment");
 const {onCall, HttpsError} = require("../platform/inspection_write_guard");
 const {
   hasShopPermission,
@@ -134,6 +135,44 @@ function imageAppendBookingFields(purpose, hasLast5) {
   return keys;
 }
 
+
+function assertInitialProofEditable(booking) {
+  if (["cancelled", "completed", "checked_out", "expired", "rejected", "no_show"].includes(normalizeString(booking.status)) ||
+      booking.settlementConfirmed === true || booking.settledAt ||
+      typeof booking.finalSettlementAmount === "number" || !planManualInitialPayment(booking).ok) {
+    throw new HttpsError("failed-precondition", "這筆付款已確認或訂單已結束，無法重新回傳");
+  }
+}
+function reviseInitialProofs(proofs, purpose, replacementId) {
+  return (Array.isArray(proofs) ? proofs : []).map((proof) => {
+    if (!proof || !isInitialProof(readProofPurpose(proof)) || !isUnconfirmedProof(proof) ||
+        proof.reviewStatus === "superseded") return proof;
+    return {...proof, reviewStatus: "superseded", replacedBy: replacementId};
+  });
+}
+function initialCorrectionUpdate(booking, {reason, expectedProofId, uid, at}) {
+  assertInitialProofEditable(booking);
+  if (booking.depositStatus !== "pending_review") {
+    throw new HttpsError("failed-precondition", "目前沒有待核對的付款資料，請重新整理");
+  }
+  const list = Array.isArray(booking.paymentProofs) ? booking.paymentProofs : [];
+  const initial = list.filter((p) => p && isInitialProof(readProofPurpose(p)));
+  const latest = initial[initial.length - 1];
+  if (normalizeString(latest?.proofId) !== normalizeString(expectedProofId)) {
+    throw new HttpsError("aborted", "客戶已更新付款資料，請重新查看最新照片");
+  }
+  if (!reason || reason.length > 200) throw new HttpsError("invalid-argument", "請填寫200字內的退回原因");
+  return {
+    depositStatus: "needs_correction", paymentProofCorrectionReason: reason,
+    paymentProofCorrectionAt: at, paymentProofCorrectionBy: uid,
+    paymentProofs: list.map((p) => p === latest ? {...p, reviewStatus: "needs_correction",
+      reviewReason: reason, reviewedAt: at, reviewedBy: uid} : p),
+  };
+}
+exports.assertInitialProofEditable = assertInitialProofEditable;
+exports.reviseInitialProofs = reviseInitialProofs;
+exports.initialCorrectionUpdate = initialCorrectionUpdate;
+
 exports.normalizeProofPurpose = normalizeProofPurpose;
 exports.buildPaymentProofRecord = buildPaymentProofRecord;
 exports.applyLast5ToProofs = applyLast5ToProofs;
@@ -150,6 +189,8 @@ exports.appendBookingPaymentProof = onCall(
       const uid = request.auth.uid;
       const data = request.data || {};
       const bookingId = normalizeString(data.bookingId);
+      const action = normalizeString(data.action) || "append";
+      if (!["append", "request_correction"].includes(action)) throw new HttpsError("invalid-argument", "不支援的操作");
       const imageUrl = normalizeString(data.imageUrl);
       const storagePath = normalizeString(data.storagePath);
       let purpose;
@@ -163,7 +204,7 @@ exports.appendBookingPaymentProof = onCall(
       if (!bookingId) {
         throw new HttpsError("invalid-argument", "缺少訂單");
       }
-      if (!imageUrl && !last5) {
+      if (action === "append" && !imageUrl && !last5) {
         throw new HttpsError("invalid-argument", "缺少照片資料");
       }
 
@@ -180,9 +221,9 @@ exports.appendBookingPaymentProof = onCall(
         const daycare = normalizeString(booking.bookingKind) === "daycare" ||
           normalizeString(booking.serviceType) === "daycare";
         const key = daycare ? "manage_daycare_bookings" : "manage_bookings";
-        const permitted = owner || isRootAdmin(uid) ||
-          await hasShopPermission(shopId, uid, key) ||
+        const canReview = isRootAdmin(uid) || await hasShopPermission(shopId, uid, key) ||
           (key !== "manage_bookings" && await hasShopPermission(shopId, uid, "manage_bookings"));
+        const permitted = owner || canReview;
         if (!permitted) {
           throw new HttpsError("permission-denied", "沒有上傳付款回傳照片的權限");
         }
@@ -191,6 +232,20 @@ exports.appendBookingPaymentProof = onCall(
         }
 
         const now = admin.firestore.FieldValue.serverTimestamp();
+        if (action === "request_correction") {
+          if (!canReview) throw new HttpsError("permission-denied", "只有店家可退回付款資料");
+          const patch = initialCorrectionUpdate(booking, {
+            reason: normalizeString(data.reason), expectedProofId: data.expectedProofId, uid,
+            at: admin.firestore.Timestamp.now(),
+          });
+          transaction.update(bookingRef, {...patch, updatedAt: now});
+          return {ok: true};
+        }
+        if (isInitialProof(purpose)) assertInitialProofEditable(booking);
+        if (isInitialProof(purpose) && booking.depositStatus === "needs_correction" && !imageUrl) {
+          throw new HttpsError("failed-precondition", "請重新選擇正確的轉帳照片再送出");
+        }
+
         if (!imageUrl && last5) {
           const applied = applyLast5ToProofs(
               booking.paymentProofs,
@@ -233,11 +288,12 @@ exports.appendBookingPaymentProof = onCall(
           submittedBy: uid,
         });
         const update = {
-          paymentProofs: admin.firestore.FieldValue.arrayUnion(record),
+          paymentProofs: isInitialProof(purpose) ? [...reviseInitialProofs(proofs, purpose, proofId), record] : admin.firestore.FieldValue.arrayUnion(record),
           updatedAt: now,
         };
         if (isInitialProof(purpose)) {
           update.depositStatus = "pending_review";
+          update.paymentProofCorrectionReason = "";
           update.depositSubmittedAt = now;
           if (last5) {
             update.transferLast5 = last5;

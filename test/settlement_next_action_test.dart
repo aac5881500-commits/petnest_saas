@@ -48,8 +48,10 @@ void main() {
         });
     expect(action.kind, SettlementNextActionKind.waitingCustomerPayment);
     expect(action.title, '待補款 NT\$660');
-    expect(action.description, '等待客戶上傳轉帳證明');
-    expect(action.primaryLabel, '等待客戶付款');
+    expect(action.description, contains('等待客戶回傳轉帳資料'));
+    expect(action.description, contains('現場已核對入帳'));
+    expect(action.description, contains('更換補款方式'));
+    expect(action.primaryLabel, '等待客戶回傳轉帳資料');
     expect(action.enabled, isFalse);
     expect(action.primaryLabel.contains('重新結算'), isFalse);
     expect(
@@ -199,11 +201,11 @@ void main() {
       ),
     );
     expect(find.text('待補款 NT\$660'), findsOneWidget);
-    expect(find.text('等待客戶付款'), findsOneWidget);
+    expect(find.text('等待客戶回傳轉帳資料'), findsOneWidget);
     expect(find.text('重新結算'), findsNothing);
     expect(find.text('調整結算'), findsOneWidget);
     final FilledButton button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '等待客戶付款'),
+      find.widgetWithText(FilledButton, '等待客戶回傳轉帳資料'),
     );
     expect(button.onPressed, isNull);
   });
@@ -245,5 +247,46 @@ void main() {
     final double nextTop = tester.getTopLeft(find.text('下一步')).dy;
     final double progressTop = tester.getTopLeft(find.text('訂單進度')).dy;
     expect(nextTop, lessThan(progressTop));
+  });
+  testWidgets('手機固定操作列存在時不重複顯示頁內補款操作', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final data = {
+      'status': 'checked_out',
+      'settlementConfirmed': true,
+      'totalPrice': 1200,
+      'paidAmount': 540,
+      'settlementTopUpMethod': 'cash',
+    };
+    final action = resolveSettlementNextAction(data);
+    Widget next(bool bar) => SettlementNextActionView(
+      key: bar ? null : SettlementNextActionView.slotKey,
+      action: action,
+      shopId: 's',
+      bookingId: 'b',
+      data: data,
+      bar: bar,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminBookingDetailScaffold(
+          title: '訂單詳細',
+          bookingCode: 'B',
+          overview: const Text('訂單資料'),
+          left: const [],
+          right: [next(false), const Text('帳務內容保留')],
+          phoneStickyActions: next(true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('付款'));
+    await tester.pumpAndSettle();
+    expect(find.text('更換補款方式'), findsOneWidget);
+    expect(find.text('調整結算'), findsOneWidget);
+    expect(find.text('帳務內容保留'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

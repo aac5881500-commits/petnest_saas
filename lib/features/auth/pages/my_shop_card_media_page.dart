@@ -319,19 +319,25 @@ class _MyShopCardMediaPageState extends State<MyShopCardMediaPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: <Widget>[
-              ShopHouseModeSelector(
-                mode: _modeDraft,
-                saving: _savingMode,
-                onChanged: _savingMode || _savingPlacement.isNotEmpty
-                    ? null
-                    : (mode) => setState(() => _modeDraft = mode),
-                onApply:
-                    _savingMode ||
-                        _savingPlacement.isNotEmpty ||
-                        _modeDraft == _house.mode
-                    ? null
-                    : _saveMode,
-              ),
+              if (_house.homeTemplateId.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 16),
+                  child: Text('目前使用首頁模板。可在「我的店家」首頁右上方更換模板；照片與 LOGO 可在這裡更新。'),
+                )
+              else
+                ShopHouseModeSelector(
+                  mode: _modeDraft,
+                  saving: _savingMode,
+                  onChanged: _savingMode || _savingPlacement.isNotEmpty
+                      ? null
+                      : (mode) => setState(() => _modeDraft = mode),
+                  onApply:
+                      _savingMode ||
+                          _savingPlacement.isNotEmpty ||
+                          _modeDraft == _house.mode
+                      ? null
+                      : _saveMode,
+                ),
               const SizedBox(height: 24),
               Text(
                 '管理這間店在 PetNest 中顯示的照片與 Logo',
@@ -342,8 +348,8 @@ class _MyShopCardMediaPageState extends State<MyShopCardMediaPage> {
               const SizedBox(height: 20),
               _AppearanceBlock(
                 title: '店家門面照片',
-                description: '這張照片會顯示在「我的店家」小屋中，代表這間店的主要門面。',
-                usage: '我的店家 ＞ PetNest 小屋',
+                description: '這張照片會顯示在「我的店家」首頁，代表這間店的主要門面。',
+                usage: '我的店家 ＞ 首頁封面',
                 hint: '建議使用明亮、清楚的店內環境或店家門面照片。',
                 imageUrl: _coverUrl,
                 widePreview: true,
@@ -370,38 +376,39 @@ class _MyShopCardMediaPageState extends State<MyShopCardMediaPage> {
                 style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 24),
-              _HouseAppearanceSection(
-                statusFor: (placement, phone) =>
-                    _placementStatus(placement, phone: phone),
-                previewFor: (placement, phone) {
-                  final id = phone
-                      ? _house.roofPhoneAssetId
-                      : _house.idFor(placement);
-                  final asset = _assets[id];
-                  final local = ShopHouseLocalAsset.defaultPath(placement);
-                  Widget fallback() => local == null
-                      ? const Icon(Icons.home_outlined)
-                      : Image.asset(
-                          local,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) =>
-                              const Icon(Icons.home_outlined),
-                        );
-                  return asset != null &&
-                          asset.enabled &&
-                          asset.hasUsableUrl &&
-                          asset.allowsPlacement(placement)
-                      ? Image.network(
-                          asset.houseThumbnailUrl,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => fallback(),
-                        )
-                      : fallback();
-                },
-                savingPlacement: _savingMode ? 'mode' : _savingPlacement,
-                onChange: (placement, phone, reset) =>
-                    _changePlacement(placement, phone: phone, reset: reset),
-              ),
+              if (_house.homeTemplateId.isEmpty)
+                _HouseAppearanceSection(
+                  statusFor: (placement, phone) =>
+                      _placementStatus(placement, phone: phone),
+                  previewFor: (placement, phone) {
+                    final id = phone
+                        ? _house.roofPhoneAssetId
+                        : _house.idFor(placement);
+                    final asset = _assets[id];
+                    final local = ShopHouseLocalAsset.defaultPath(placement);
+                    Widget fallback() => local == null
+                        ? const Icon(Icons.home_outlined)
+                        : Image.asset(
+                            local,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.home_outlined),
+                          );
+                    return asset != null &&
+                            asset.enabled &&
+                            asset.hasUsableUrl &&
+                            asset.allowsPlacement(placement)
+                        ? Image.network(
+                            asset.houseThumbnailUrl,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => fallback(),
+                          )
+                        : fallback();
+                  },
+                  savingPlacement: _savingMode ? 'mode' : _savingPlacement,
+                  onChange: (placement, phone, reset) =>
+                      _changePlacement(placement, phone: phone, reset: reset),
+                ),
             ],
           ),
         ),

@@ -242,7 +242,7 @@ class _ShopTaskCenterContentState extends State<ShopTaskCenterContent> {
                     Icon(Icons.checklist_rounded, color: colors.primary),
                     const SizedBox(width: 10),
                     Text(
-                      widget.careOnly ? '照護待辦' : '今日待辦',
+                      widget.careOnly ? '照護待辦' : '今日照護',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],
@@ -436,7 +436,7 @@ class _ShopTaskCenterContentState extends State<ShopTaskCenterContent> {
                         final openOrder = widget.onOpenOrder;
                         if (openOrder != null &&
                             (item.metadata['reviewMedication'] == true ||
-                             item.metadata['needsIdentity'] == true)) {
+                                item.metadata['needsIdentity'] == true)) {
                           openOrder(item);
                           return;
                         }

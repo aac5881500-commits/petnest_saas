@@ -128,92 +128,151 @@ class AdminBookingDetailScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ShopFrontendTheme theme = ShopFrontendTheme.of(context);
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = constraints.maxWidth;
-        final AdminBookingDetailMode mode = AdminBookingDetailMetrics.modeFor(
-          width,
-        );
-        final bool phone = mode == AdminBookingDetailMode.phone;
-        final Widget? inlineActions =
-            (phone ||
-                    (workspace != null &&
-                        !(mode == AdminBookingDetailMode.desktop))) &&
-                splitPhoneActions
-            ? phoneInlineActions
-            : actions;
-        return AdminBookingDetailScope(
-          mode: mode,
-          width: width,
-          child: Scaffold(
-            backgroundColor: _warmBackground(theme),
-            appBar: AppBar(
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: base.colorScheme.copyWith(
+          primary: theme.primaryColor,
+          onPrimary: theme.onPrimaryColor,
+          surface: theme.cardColor,
+          onSurface: theme.titleColor,
+          outline: theme.borderColor,
+        ),
+        textTheme: base.textTheme.apply(
+          bodyColor: theme.bodyTextColor,
+          displayColor: theme.titleColor,
+        ),
+        dividerColor: theme.borderColor.withValues(alpha: .6),
+        cardTheme: CardThemeData(
+          color: theme.cardColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: theme.borderColor.withValues(alpha: .7)),
+          ),
+        ),
+        expansionTileTheme: ExpansionTileThemeData(
+          textColor: theme.titleColor,
+          collapsedTextColor: theme.titleColor,
+          iconColor: theme.primaryColor,
+          collapsedIconColor: theme.subtitleColor,
+          shape: const Border(),
+          collapsedShape: const Border(),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: theme.primaryColor,
+            side: BorderSide(color: theme.borderColor),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double width = constraints.maxWidth;
+          final AdminBookingDetailMode mode = AdminBookingDetailMetrics.modeFor(
+            width,
+          );
+          final bool phone = mode == AdminBookingDetailMode.phone;
+          final Widget? inlineActions =
+              (phone ||
+                      (workspace != null &&
+                          !(mode == AdminBookingDetailMode.desktop))) &&
+                  splitPhoneActions
+              ? phoneInlineActions
+              : actions;
+          return AdminBookingDetailScope(
+            mode: mode,
+            width: width,
+            child: Scaffold(
               backgroundColor: _warmBackground(theme),
-              foregroundColor: theme.titleColor,
-              elevation: 0,
-              titleSpacing: 0,
-              automaticallyImplyLeading: onClose == null,
-              leading: onClose == null
-                  ? null
-                  : IconButton(
-                      tooltip: '關閉訂單',
-                      onPressed: onClose,
-                      icon: const Icon(Icons.close),
+              appBar: AppBar(
+                backgroundColor: _warmBackground(theme),
+                foregroundColor: theme.titleColor,
+                elevation: 0,
+                titleSpacing: 0,
+                automaticallyImplyLeading: onClose == null,
+                leading: onClose == null
+                    ? null
+                    : IconButton(
+                        tooltip: '關閉訂單',
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close),
+                      ),
+                title: Row(
+                  children: [
+                    if (paneToggle != null) ...[
+                      paneToggle!,
+                      const SizedBox(width: 12),
+                    ],
+                    Flexible(
+                      child: _AppBarTitle(
+                        title: title,
+                        bookingCode: bookingCode,
+                      ),
                     ),
-              title: Row(
-                children: [
-                  if (paneToggle != null) ...[
-                    paneToggle!,
-                    const SizedBox(width: 12),
                   ],
-                  Flexible(
-                    child: _AppBarTitle(title: title, bookingCode: bookingCode),
-                  ),
+                ),
+                actions: <Widget>[
+                  if (bookingCode.trim().isNotEmpty)
+                    IconButton(
+                      tooltip: '複製訂單編號',
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: bookingCode),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('已複製訂單編號')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                    ),
+                  ...appBarActions,
                 ],
               ),
-              actions: <Widget>[
-                if (bookingCode.trim().isNotEmpty)
-                  IconButton(
-                    tooltip: '複製訂單編號',
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: bookingCode));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已複製訂單編號')),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 20),
-                  ),
-                ...appBarActions,
-              ],
+              body: _DetailBody(
+                mode: mode,
+                width: width,
+                banners: banners,
+                overview: overview,
+                actions: inlineActions,
+                left: left,
+                right:
+                    (phone ||
+                            (workspace != null &&
+                                mode != AdminBookingDetailMode.desktop)) &&
+                        phoneStickyActions != null
+                    ? right
+                          .where(
+                            (item) =>
+                                item.key != SettlementNextActionView.slotKey,
+                          )
+                          .toList()
+                    : right,
+                handover: handover,
+                handoverHasContent: handoverHasContent,
+                forms: forms,
+                formSummary: formSummary,
+                communication: communication,
+                progress: progress,
+                petCareFuture: petCareFuture,
+                workspace: workspace,
+              ),
+              bottomNavigationBar:
+                  (phone ||
+                      (workspace != null &&
+                          mode != AdminBookingDetailMode.desktop))
+                  ? phoneStickyActions
+                  : desktopStickyActions,
             ),
-            body: _DetailBody(
-              mode: mode,
-              width: width,
-              banners: banners,
-              overview: overview,
-              actions: inlineActions,
-              left: left,
-              right: right,
-              handover: handover,
-              handoverHasContent: handoverHasContent,
-              forms: forms,
-              formSummary: formSummary,
-              communication: communication,
-              progress: progress,
-              petCareFuture: petCareFuture,
-              workspace: workspace,
-            ),
-            bottomNavigationBar:
-                (phone ||
-                    (workspace != null &&
-                        mode != AdminBookingDetailMode.desktop))
-                ? phoneStickyActions
-                : desktopStickyActions,
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -799,13 +858,13 @@ class AdminBookingDetailCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: tint ?? theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.borderColor.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.borderColor.withValues(alpha: 0.75)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: theme.titleColor.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: theme.titleColor.withValues(alpha: 0.025),
+            blurRadius: 16,
+            offset: const Offset(0, 3),
           ),
         ],
       ),

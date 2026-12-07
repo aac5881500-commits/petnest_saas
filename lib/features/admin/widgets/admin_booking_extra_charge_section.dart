@@ -5,13 +5,27 @@
 import 'package:flutter/material.dart';
 
 class AdminBookingExtraChargeSection extends StatelessWidget {
-  const AdminBookingExtraChargeSection({super.key, required this.data});
+  const AdminBookingExtraChargeSection({
+    super.key,
+    required this.data,
+    this.attachmentsOnly = false,
+  });
 
   final Map<String, dynamic> data;
+  final bool attachmentsOnly;
 
   @override
   Widget build(BuildContext context) {
-    final extraCharges = data['extraCharges'];
+    final extraCharges =
+        (data['extraCharges'] is List ? data['extraCharges'] as List : [])
+            .whereType<Map>()
+            .where(
+              (entry) =>
+                  !attachmentsOnly ||
+                  (entry['imageUrls'] is List &&
+                      (entry['imageUrls'] as List).isNotEmpty),
+            )
+            .toList();
 
     return Container(
       width: double.infinity,
@@ -27,10 +41,10 @@ class AdminBookingExtraChargeSection extends StatelessWidget {
           ),
         ],
       ),
-      child: (extraCharges ?? []).isEmpty
+      child: extraCharges.isEmpty
           ? const Text('目前無額外費用', style: TextStyle(color: Colors.grey))
           : Column(
-              children: List.generate((extraCharges as List).length, (index) {
+              children: List.generate(extraCharges.length, (index) {
                 final item = extraCharges[index];
                 final title = item['title'] ?? '額外費用';
                 final amount = item['amount'] ?? 0;
@@ -55,13 +69,14 @@ class AdminBookingExtraChargeSection extends StatelessWidget {
                             title,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          Text(
-                            'NT\$ $amount',
-                            style: const TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold,
+                          if (!attachmentsOnly)
+                            Text(
+                              'NT\$ $amount',
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
                         ],
                       ),
 

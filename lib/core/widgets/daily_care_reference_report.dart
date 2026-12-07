@@ -1,3 +1,6 @@
+import '../models/daily_care_photo_composition.dart';
+import '../models/daily_care_condition_tone.dart';
+import 'daily_care_condition_text.dart';
 import 'package:flutter/material.dart';
 import '../models/daily_care_setting_model.dart';
 import '../models/daily_care_photo_model.dart';
@@ -40,7 +43,21 @@ class DailyCareReferenceReport extends StatelessWidget {
     this.photosError = '',
     this.extra,
     this.footer,
+    this.editFieldBuilder,
+    this.editPhotoBuilder,
+    this.stableLayout = false,
+    this.composition = const DailyCarePhotoComposition(),
   });
+  final Widget Function(String key, String label, Widget child)?
+  editFieldBuilder;
+  final Widget Function(
+    BuildContext context,
+    DailyCarePhotoModel photo,
+    int index,
+    double ratio,
+  )?
+  editPhotoBuilder;
+  final bool stableLayout;
   final DailyCareSettingModel setting;
   final DailyCareStayInfo stay;
   final String shopName, sessionName, dateLabel, timeLabel;
@@ -52,6 +69,7 @@ class DailyCareReferenceReport extends StatelessWidget {
   final bool isDaycare;
   final String locationName;
   final Widget? extra, footer;
+  final DailyCarePhotoComposition composition;
   String get style => setting.journalTemplate;
   Color get ink => Color(
     setting.journalHeader.inkColorArgb == 0
@@ -63,8 +81,7 @@ class DailyCareReferenceReport extends StatelessWidget {
   bool get magazine => style == 'magazine';
   bool get letter => style == 'letter';
   double get gap => setting.cardGap.clamp(6, 18).toDouble();
-  List<DailyCarePhotoModel> get activePhotos =>
-      photos.where((p) => !p.retentionEnded).toList();
+  List<DailyCarePhotoModel> get activePhotos => composition.arrange(photos);
   bool get hasPhotos =>
       activePhotos.isNotEmpty &&
       setting.journalDisplay.showPhotoSection &&
@@ -166,7 +183,11 @@ class DailyCareReferenceReport extends StatelessWidget {
         Align(
           alignment: Alignment.centerRight,
           child: Text(
-            filled ? '✓ 已填寫' : '尚未填寫',
+            editFieldBuilder != null
+                ? '填寫中・尚未送出'
+                : filled
+                ? '✓ 已填寫'
+                : '尚未填寫',
             style: text(10, bold: true, color: const Color(0xFF3B7055)),
           ),
         ),
@@ -182,17 +203,19 @@ class DailyCareReferenceReport extends StatelessWidget {
     if (index >= activePhotos.length) return const SizedBox.shrink();
     final child = AspectRatio(
       aspectRatio: ratio,
-      child:
-          DailyCarePhotoGallery(
-            photos: activePhotos,
-            style: style,
-            radius: setting.photoRadius,
-          ).buildPhoto(
-            context,
-            activePhotos[index],
-            index,
-            fit: story || forest || magazine ? BoxFit.cover : BoxFit.contain,
-          ),
+      child: editPhotoBuilder != null
+          ? editPhotoBuilder!(context, activePhotos[index], index, ratio)
+          : DailyCarePhotoGallery(
+              photos: activePhotos,
+              composition: composition,
+              style: style,
+              radius: setting.photoRadius,
+            ).buildPhoto(
+              context,
+              activePhotos[index],
+              index,
+              fit: story || forest || magazine ? BoxFit.cover : BoxFit.contain,
+            ),
     );
     return Transform.rotate(angle: angle, child: child);
   }
@@ -251,6 +274,8 @@ class DailyCareReferenceReport extends StatelessWidget {
         monochrome: magazine || forest || letter,
         color: ink,
       );
+  Widget _editable(DailyCareReferenceValue item, Widget child) =>
+      editFieldBuilder?.call(item.fieldKey, item.label, child) ?? child;
   Widget values(String key, {bool horizontal = false}) {
     if (key == 'environment' && !forest && !letter) {
       return Row(
@@ -271,9 +296,12 @@ class DailyCareReferenceReport extends StatelessWidget {
                   const SizedBox(height: 4),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
-                      item.value,
-                      style: text(magazine ? 40 : 23, bold: true),
+                    child: _editable(
+                      item,
+                      Text(
+                        item.value,
+                        style: text(magazine ? 40 : 23, bold: true),
+                      ),
                     ),
                   ),
                 ],
@@ -299,9 +327,15 @@ class DailyCareReferenceReport extends StatelessWidget {
                       const SizedBox(width: 6),
                     ],
                     Expanded(
-                      child: Text(
-                        '${item.label.isEmpty ? '' : '${item.label}：'}${item.value}',
-                        style: text(13),
+                      child: _editable(
+                        item,
+                        Text(
+                          '${item.label.isEmpty ? '' : '${item.label}：'}${item.value}',
+                          style: text(
+                            13,
+                            color: DailyCareConditionTone.colorFor(item.value),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -326,18 +360,21 @@ class DailyCareReferenceReport extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: item.value == '偏少' || item.value == '異常'
-                            ? const Color(0xFFFFE5AA)
-                            : item.value == '無'
-                            ? const Color(0xFFE3DFD8)
-                            : ink.withValues(alpha: .1),
+                        color:
+                            DailyCareConditionTone.fillFor(item.value) ??
+                            (item.value == '無'
+                                ? const Color(0xFFE3DFD8)
+                                : ink.withValues(alpha: .1)),
                         borderRadius: BorderRadius.circular(magazine ? 3 : 12),
                       ),
-                      child: Text(
-                        item.value,
-                        style: text(
-                          story && key == 'toilet' ? 10 : 12,
-                          bold: true,
+                      child: _editable(
+                        item,
+                        DailyCareConditionText(
+                          item.value,
+                          style: text(
+                            story && key == 'toilet' ? 10 : 12,
+                            bold: true,
+                          ),
                         ),
                       ),
                     ),
@@ -515,7 +552,44 @@ class DailyCareReferenceReport extends StatelessWidget {
   );
   Widget note() =>
       visible('generalNote') ? section('generalNote') : const SizedBox.shrink();
-  Widget storyCollage(BuildContext context) => LayoutBuilder(
+  Widget storyCollage(BuildContext context) =>
+      !stableLayout && editFieldBuilder == null
+      ? _legacyStoryCollage(context)
+      : Column(
+          key: const ValueKey('storybook-layered-collage'),
+          children: [
+            heading(),
+            navigation,
+            if (hasPhotos) ...[
+              const SizedBox(height: 16),
+              if (activePhotos.length == 1)
+                photo(context, 0, ratio: 1.2)
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: photo(context, 0, ratio: .76, angle: -.025),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          photo(context, 1, ratio: 1.2, angle: .035),
+                          if (activePhotos.length > 2) ...[
+                            const SizedBox(height: 12),
+                            photo(context, 2, ratio: 1.35, angle: -.025),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ],
+        );
+
+  Widget _legacyStoryCollage(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final w = constraints.maxWidth;
       if (MediaQuery.textScalerOf(context).scale(1) > 1.3 || w < 290) {
@@ -567,7 +641,7 @@ class DailyCareReferenceReport extends StatelessWidget {
                 left: w * .28,
                 top: w * .66,
                 width: w * .44,
-                child: photo(context, 1, ratio: 1.20, angle: -.16),
+                child: photo(context, 1, ratio: 1.2, angle: -.16),
               ),
             if (activePhotos.length > 2)
               Positioned(
@@ -581,6 +655,7 @@ class DailyCareReferenceReport extends StatelessWidget {
       );
     },
   );
+
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];

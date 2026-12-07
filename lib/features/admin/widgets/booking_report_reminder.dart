@@ -1,3 +1,4 @@
+import '../../../core/models/booking_kind.dart';
 import 'package:flutter/material.dart';
 import '../../../core/models/daily_care_date_helper.dart';
 import '../../../core/models/daily_care_record_model.dart';
@@ -63,6 +64,9 @@ class _BookingReportReminderState extends State<BookingReportReminder> {
   }
 
   Widget card(DailyCareReportCenterSnapshot? data, {bool error = false}) {
+    if (!error && (data == null || data.totalCount == 0)) {
+      return const SizedBox.shrink();
+    }
     final today = DailyCareDateHelper.todayInTaipei();
     final items =
         data?.items
@@ -144,7 +148,12 @@ class _BookingReportReminderState extends State<BookingReportReminder> {
       builder: (_, s) {
         if (s.hasError) return card(null, error: true);
         if (!s.hasData) return card(null);
+        final enabled = BookingKind.isDaycare(booking)
+            ? s.data!.daycareEnabled
+            : s.data!.enabled;
+        if (!enabled) return const SizedBox.shrink();
         final empty = snapshot(s.data!, []);
+        if (empty.items.isEmpty) return const SizedBox.shrink();
         final signature = empty.items.map((e) => e.id).join('|');
         if (_records == null || _signature != signature) {
           _signature = signature;

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 import 'package:petnest_saas/core/web/shop_share_initial_route.dart';
 import 'package:petnest_saas/features/platform/pages/inspection_owner_bootstrap.dart';
 import 'package:petnest_saas/core/services/shop_sharing_service.dart';
@@ -186,9 +187,12 @@ class _PetNestAppState extends State<PetNestApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp(
       builder: (BuildContext context, Widget? child) {
-        return WebUpdateOverlay(child: child ?? const SizedBox.shrink());
+        return WebUpdateOverlay(
+          child: ShopChatGlobalHost(child: child ?? const SizedBox.shrink()),
+        );
       },
       navigatorKey: AppNavigator.key,
+      navigatorObservers: [ShopChatGlobalSession.observer],
       title: 'PetNest SaaS',
       initialRoute: kIsWeb ? shopShareInitialRoute(Uri.base) : null,
       debugShowCheckedModeBanner: false,

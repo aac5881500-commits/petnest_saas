@@ -19,9 +19,13 @@ DateTime? activeBookingTimeTest(
   final until = DateTime.tryParse('${raw['expiresAt']}');
   final current = now ?? DateTime.now();
   if (raw['mode'] == 'permanent') {
-    return bookingId == 'qcxaDmx9Qdn3W75LvGIP' &&
+    const allowed = {
+      'qcxaDmx9Qdn3W75LvGIP': 'SHOP0017-B000016',
+      'n5Dcti3ly2f9X3vi8LuQ': 'SHOP0017-B000032',
+    };
+    return allowed.containsKey(bookingId) &&
             booking['shopId'] == 'SHOP0017' &&
-            booking['bookingCode'] == 'SHOP0017-B000016' &&
+            booking['bookingCode'] == allowed[bookingId] &&
             from != null &&
             !current.isBefore(from)
         ? DateTime.utc(9999)
@@ -103,7 +107,7 @@ class _BookingTimeTestBannerState extends State<BookingTimeTestBanner> {
                     'permanent'
             ? '專用測試訂單・不自動關閉\n僅此訂單可提前填寫並真正儲存，結果會同步給飼主並保留測試標記。'
             : taipei == null
-            ? '限時測試已結束，已恢復正常時間限制。'
+            ? '測試權限已關閉，已恢復正常時間限制。'
             : '限時測試中・僅此訂單\n${taipei.month}/${taipei.day} ${taipei.hour.toString().padLeft(2, '0')}:${taipei.minute.toString().padLeft(2, '0')}（台灣時間）自動關閉\n可提前填寫並真正儲存，結果會同步給飼主並保留測試標記。',
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),

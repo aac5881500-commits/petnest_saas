@@ -84,6 +84,22 @@ class _MedicationFeeSummaryState extends State<MedicationFeeSummary> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.booking?['earlyCheckoutPreparedAt'] != null ||
+                  (m['tasks'] as List? ?? []).whereType<Map>().any(
+                    (task) => task['earlyCheckout'] == true,
+                  ))
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    '提早退房核對\n後續項目已因提早退房記為未執行。用藥費依已確認規則核算；房費減收請在退房結算調整，退款尚未完成。',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
               Text(
                 finalized ? '最終用藥費' : '依執行結果試算',
                 style: const TextStyle(fontWeight: FontWeight.w800),

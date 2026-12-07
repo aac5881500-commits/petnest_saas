@@ -58,6 +58,21 @@ class _BookingDetailSummaryCardState extends State<BookingDetailSummaryCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           BookingDetailSectionTitle(view.isDaycare ? '安親摘要' : '住宿摘要'),
+          if (view.hasEarlyCheckout) ...[
+            const SizedBox(height: 12),
+            Chip(
+              avatar: const Icon(Icons.event_busy_outlined, size: 18),
+              label: Text(view.earlyCheckoutLabel),
+            ),
+            if (view.actualCheckoutTime != null)
+              Text(
+                '實際退房：${view.formatDaycareDateTime(view.actualCheckoutTime)}',
+              ),
+            const Text(
+              '下方晚數與日期為原訂安排，實際收費請見費用與付款。',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -148,7 +163,14 @@ class _BookingDetailSummaryCardState extends State<BookingDetailSummaryCard> {
             ),
           ],
           const SizedBox(height: 12),
-          _meta(view.isDaycare ? '安親日期' : '住宿日期', view.dateRangeLabel),
+          _meta(
+            view.isDaycare
+                ? '安親日期'
+                : view.hasEarlyCheckout
+                ? '原訂住宿日期'
+                : '住宿日期',
+            view.dateRangeLabel,
+          ),
           if (view.isDaycare && view.daycareBillingRuleText.isNotEmpty)
             _meta('計費規則', view.daycareBillingRuleText),
           if (view.isDaycare) ...<Widget>[
@@ -325,26 +347,20 @@ class _BookingDetailSummaryCardState extends State<BookingDetailSummaryCard> {
                   label: Text(label),
                 ),
               ),
-          if (view.canCancel) ...<Widget>[
+          if (view.showCancellationEntry) ...<Widget>[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
                 onPressed: view.contactShopInsteadOfCancel
-                    ? widget.onContactShop
+                    ? widget.onRequestRefund
                     : widget.onCancel,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: view.contactShopInsteadOfCancel
-                      ? BookingDetailUi.of(context).primary
-                      : Theme.of(context).colorScheme.error,
-                  side: BorderSide(
-                    color: view.contactShopInsteadOfCancel
-                        ? BookingDetailUi.of(context).border
-                        : Theme.of(context).colorScheme.error,
-                  ),
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  side: BorderSide(color: Theme.of(context).colorScheme.error),
                 ),
                 child: Text(
-                  view.contactShopInsteadOfCancel ? '聯絡店家' : '取消訂單',
+                  '取消訂單',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

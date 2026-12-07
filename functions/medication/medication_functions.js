@@ -4,6 +4,7 @@ const {onCall, HttpsError} = require("../platform/inspection_write_guard");
 const {hasShopPermission} = require("../daycare/daycare_utils");
 const {readWindow} = require("../platform/booking_time_test");
 const logic = require("./medication_logic");
+const {prepareEarlyCheckout} = require("../care/prepare_early_checkout");
 const {settlementFields} = require("../bookings/booking_settlement_math");
 const region = "asia-east1";
 
@@ -63,6 +64,31 @@ exports.manageBookingMedication = onCall({region}, async (req) => {
       assert(booking && booking.shopId === original.shopId && booking.userId === original.userId, "failed-precondition", "訂單已變動，請重新整理");
       assert(!["cancelled", "completed"].includes(booking.status) && !booking.settlementConfirmed && !booking.settlementLocked && !booking.settledAt, "failed-precondition", "訂單已取消或結算，無法再變更用藥");
       const m = booking.medication;
+      if (action === "prepareEarlyCheckout") {
+        assert(booking.status === "checked_in", "failed-precondition", "僅入住中的訂單可提早退房");
+        assert(data.confirm === true, "invalid-argument", "請確認將後續未填寫項目記為未執行");
+        const prepared = prepareEarlyCheckout(booking, Date.now(), uid,
+            String((req.auth.token || {}).name || "店家人員").slice(0, 100));
+        const count = prepared.medicationIds.length + prepared.serviceIds.length;
+        if (!count) return {ok: true, medicationCount: 0, serviceCount: 0};
+        assert(Buffer.byteLength(JSON.stringify({...booking, ...prepared.patch}), "utf8") < 850000,
+            "resource-exhausted", "訂單紀錄接近容量上限，請逐筆處理");
+        const text = `店家辦理提早退房，後續 ${prepared.medicationIds.length} 項用藥、${prepared.serviceIds.length} 項預約服務已記為未執行。費用以最終結算明細為準。`;
+        tx.set(ref.collection("earlyCheckoutEvents").doc(), {
+          at: prepared.at, by: uid, medicationTaskIds: prepared.medicationIds, serviceTaskIds: prepared.serviceIds,
+        });
+        if (booking.userId) {
+          const info = {type: "booking_status", section: "care", bookingId, shopId: booking.shopId};
+          tx.set(db.collection("notifications").doc(), {
+            userId: booking.userId, title: "提早退房照護紀錄", body: text, ...info, data: info,
+            source: "system", category: "transactional", isMandatory: true,
+            status: "active", isRead: false, readAt: null, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
+        tx.update(ref, {...prepared.patch, earlyCheckoutPreparedAt: prepared.at,
+          earlyCheckoutPreparedBy: uid, updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+        return {ok: true, medicationCount: prepared.medicationIds.length, serviceCount: prepared.serviceIds.length};
+      }
       if (action === "prepareLegacy") {
         if (m) return {ok: true};
         const raw = booking.medicationRequest;

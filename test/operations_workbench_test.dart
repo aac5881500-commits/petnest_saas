@@ -127,6 +127,8 @@ Widget fixture(
   String state, {
   ValueChanged<String>? onAction,
   bool shift = false,
+  List<RoomDayBookingChoice> extraBookings = const [],
+  bool canManageCare = false,
   double scale = 1,
   RoomStatusPalette palette = RoomStatusPalette.defaults,
 }) {
@@ -155,7 +157,7 @@ Widget fixture(
         final original = fixtureData(state);
         final data = OperationsWorkbenchData(
           rooms: original.rooms,
-          bookings: original.bookings,
+          bookings: [...original.bookings, ...extraBookings],
           calendar: original.calendar,
           occupancies: original.occupancies,
           report: original.report,
@@ -208,6 +210,7 @@ Widget fixture(
             body: OperationsWorkbench(
               view: view,
               shift: shift,
+              canManageOrder: (_) => canManageCare,
               data: data,
               selectedRoomId: selected,
               onSelectRoom: (id) => update(() => selected = id),
@@ -303,22 +306,53 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('today presents real arrivals and room status at desktop and phone widths', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    for (final width in [390.0, 1440.0]) {
-      tester.view.physicalSize = Size(width, 900);
-      final actions = <String>[];
-      await tester.pumpWidget(fixture(WorkbenchView.rooms, 'busy', shift: true, onAction: actions.add));
-      await tester.pumpAndSettle();
-      expect(find.text('今日營運'), findsOneWidget);
-      await tester.tap(find.text('預計抵達').first);
-      await tester.pumpAndSettle();
-      expect(actions.single, startsWith('order:'));
-      expect(tester.takeException(), isNull);
-    }
-  });
+  testWidgets(
+    'today presents real arrivals and room labels at desktop and phone widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      for (final width in [320.0, 390.0, 1440.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        final actions = <String>[];
+        await tester.pumpWidget(
+          fixture(
+            WorkbenchView.rooms,
+            'busy',
+            shift: true,
+            onAction: actions.add,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('今日照護'), findsOneWidget);
+        expect(find.byKey(const ValueKey('shift-room-filter')), findsOneWidget);
+        expect(find.text('完整照護清單'), findsNothing);
+        expect(find.text('查看房況'), findsNothing);
+        final directory = Platform.environment['PETNEST_TODAY_CAPTURES'];
+        if (directory != null) {
+          await tester.runAsync(() async {
+            final boundary = tester.renderObject<RenderRepaintBoundary>(
+              find.byKey(captureKey),
+            );
+            final image = await boundary.toImage(pixelRatio: 1);
+            final bytes = (await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            ))!;
+            final file = File('$directory/today-${width.toInt()}.png');
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+
+        await tester.ensureVisible(find.text('預計抵達').first);
+        await tester.tap(find.text('預計抵達').first);
+        await tester.pumpAndSettle();
+        expect(actions.single, startsWith('order:'));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('empty room has real status actions; occupied room hides them', (
     tester,
@@ -460,6 +494,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         if (state == 'busy' && view == WorkbenchView.tasks) {
+          await tester.ensureVisible(find.text('預計抵達').first);
           await tester.tap(find.text('預計抵達').first);
           await tester.pumpAndSettle();
         }

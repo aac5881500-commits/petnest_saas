@@ -1,10 +1,12 @@
+import 'package:petnest_saas/features/shop/widgets/camera/shop_camera_share_entry.dart';
+import 'package:petnest_saas/core/widgets/shop_task_center_panel.dart';
+import 'package:petnest_saas/features/shop/pages/shop_camera_access_page.dart';
+import 'package:petnest_saas/features/medication/care_report_navigation.dart';
 import '../../medication/care_task_dialog.dart';
 import 'package:petnest_saas/features/room/widgets/room_status_palette_state.dart';
 // 檔案名稱：lib/features/room/pages/room_dashboard_page.dart
 // 訂單管理、今日與照護、房況及回報的內容頁。
 
-import 'dart:async';
-import '../../../core/widgets/shop_task_center_panel.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +26,6 @@ import 'package:petnest_saas/features/auth/pages/room_calendar_page.dart';
 import 'package:petnest_saas/features/room/pages/housekeeping_setting_page.dart';
 import 'package:petnest_saas/features/room/widgets/room_status_chip.dart';
 import 'package:petnest_saas/features/shop/pages/daily_care_report_center_page.dart';
-import 'package:petnest_saas/features/shop/widgets/camera/shop_camera_share_entry.dart';
 
 import 'package:petnest_saas/features/room/widgets/room_workbench_layout.dart';
 
@@ -178,82 +179,31 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
   DateTime selectedDate = DateTime.now();
   bool _loadingPermission = true;
   bool _hasPermission = false;
+  bool _canFillDailyCare = false;
   bool _canManageCameras = false;
   bool _canManageCare = false;
   bool _canManageDaycare = false;
-  bool _medicationOn = false, _servicesOn = false;
-  bool get _careTasksOn => _canManageCare && (_medicationOn || _servicesOn);
-  StreamSubscription<Map<String, dynamic>?>? _careShopSub;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _careAddonSub;
-  void _listenCareFeatures() {
-    _careShopSub = ShopService.instance
-        .streamShop(widget.shopId)
-        .listen(
-          (shop) {
-            if (!mounted) return;
-            setState(() {
-              final setting = shop?['medicationSetting'];
-              _medicationOn = setting is Map && setting['enabled'] == true;
-            });
-          },
-          onError: (Object _) {
-            if (mounted) {
-              setState(() {
-                _medicationOn = false;
-              });
-            }
-          },
-        );
-    _careAddonSub = FirebaseFirestore.instance
-        .collection('shops')
-        .doc(widget.shopId)
-        .collection('addons')
-        .doc('main')
-        .snapshots()
-        .listen(
-          (snap) {
-            if (!mounted) return;
-            final data = snap.data();
-            final list = data?['dailyTimedServices'];
-            setState(() {
-              _servicesOn =
-                  data?['enabled'] == true && list is List && list.isNotEmpty;
-            });
-          },
-          onError: (Object _) {
-            if (mounted) {
-              setState(() {
-                _servicesOn = false;
-              });
-            }
-          },
-        );
-  }
-
   void _openOrderManagementView(OrderManagementView view) {
+    setState(() {
+      _deskView = view;
+      _openBooking = null;
+      _activeShiftTask = null;
+    });
     final navigation = ShopDashboardNavigationScope.maybeOf(context);
     if (navigation != null && navigation.desktop) {
       navigation.openEntry(view.destinationId);
-      return;
     }
-    setState(() => _deskView = view);
   }
-
-  Widget _careTasks() => ShopTaskCenterPanel(
-    shopId: widget.shopId,
-    canViewBookings: _canManageCare,
-    canFillDailyCare: _hasPermission,
-    showViewAll: false,
-    closeBeforeOpen: false,
-    careOnly: true,
-    onOpenOrder: (item) => _showOrder(item.targetId, section: 1),
-  );
 
   String _selectedRoomTypeFilter = '__all__';
   RoomOverviewFilter _quickFilter = RoomOverviewFilter.all;
   final Set<String> _collapsedTypes = <String>{};
   final Set<String> _busyKeys = <String>{};
-  late OrderManagementView _deskView = widget.initialView;
+  late final _careNavigation = CareReportNavigation<OrderManagementView>(
+    widget.initialView,
+  );
+  OrderManagementView get _deskView => _careNavigation.selected;
+  set _deskView(OrderManagementView value) => _careNavigation.select(value);
   bool get _canOpenOrders => _canManageCare || _canManageDaycare;
   String _selectedRoomId = '';
   int _streamRetry = 0;
@@ -300,20 +250,14 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     );
   }
 
-  CareReportTarget? _reportTarget;
+  CareReportTarget? get _reportTarget => _careNavigation.target;
 
   void _openCareReportResult(CareReportTarget target) {
-    setState(() {
-      _reportTarget = target;
-      _deskView = OrderManagementView.reports;
-    });
+    setState(() => _careNavigation.open(target));
   }
 
   void _closeCareReportResult() {
-    setState(() {
-      _reportTarget = null;
-      if (!_reportsOn) _deskView = OrderManagementView.today;
-    });
+    setState(_careNavigation.close);
   }
 
   Widget _withOrderPane(Widget list) {
@@ -434,8 +378,6 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
 
   @override
   void dispose() {
-    _careShopSub?.cancel();
-    _careAddonSub?.cancel();
     _roomSearch.dispose();
     super.dispose();
   }
@@ -499,6 +441,10 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     setState(() {
       _loadingPermission = false;
       _hasPermission = hasPermission;
+      _canFillDailyCare = ShopService.instance.hasPermission(
+        memberData,
+        ShopPermissionKeys.manageRoomDashboard,
+      );
       _canManageCameras = canManageCameras;
       _canManageCare = ShopService.instance.hasPermission(
         memberData,
@@ -516,7 +462,6 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     super.initState();
     _checkPermission();
     _loadLayout();
-    _listenCareFeatures();
   }
 
   @override
@@ -524,7 +469,10 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     if (_loadingPermission) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (!_hasPermission && !_canOpenOrders) {
+    if (!_hasPermission &&
+        !_canOpenOrders &&
+        !_canManageCameras &&
+        !_canFillDailyCare) {
       return Scaffold(
         appBar: AppBar(title: const Text('權限限制')),
         body: const Center(child: Text('你沒有房務管理權限')),
@@ -535,14 +483,14 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
         final mobile = MediaQuery.sizeOf(context).width < 700;
         final mobileViews = <OrderManagementView>[
           if (_canOpenOrders) OrderManagementView.orders,
+          OrderManagementView.today,
           if (_hasPermission) ...[
-            OrderManagementView.today,
             OrderManagementView.rooms,
             OrderManagementView.reports,
           ],
         ];
         final view =
-            !_hasPermission ||
+            (!_hasPermission && _deskView != OrderManagementView.today) ||
                 (_deskView == OrderManagementView.orders && !_canOpenOrders)
             ? (_canOpenOrders
                   ? OrderManagementView.orders
@@ -573,7 +521,7 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
                       mobile
                           ? '訂單管理'
                           : switch (view) {
-                              OrderManagementView.today => '今日與照護',
+                              OrderManagementView.today => '今日照護',
                               OrderManagementView.orders => '訂單管理',
                               OrderManagementView.rooms => '房況',
                               OrderManagementView.reports => '回報',
@@ -601,14 +549,13 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
                                 : Icons.keyboard_double_arrow_left,
                           ),
                         ),
-                      if (!(ShopDashboardNavigationScope.maybeOf(
-                            context,
-                          )?.desktop ??
-                          false))
+                      if (view != OrderManagementView.today &&
+                          !(ShopDashboardNavigationScope.maybeOf(
+                                context,
+                              )?.desktop ??
+                              false))
                         ShopTaskCenterButton(shopId: widget.shopId),
-                      if (_hasPermission &&
-                          (view == OrderManagementView.rooms ||
-                              view == OrderManagementView.today))
+                      if (_hasPermission && view == OrderManagementView.today)
                         WorkbenchSettingsMenu(
                           selected: _layout,
                           enabled: _busyKeys.isEmpty,
@@ -630,6 +577,11 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
                             key: ValueKey(_reportTarget),
                             target: _reportTarget!,
                             onBack: _closeCareReportResult,
+                            backLabel: view == OrderManagementView.today
+                                ? '返回今日照護'
+                                : view == OrderManagementView.reports
+                                ? '返回回報清單'
+                                : '返回訂單',
                           )
                         : _withOrderPane(
                             view == OrderManagementView.orders
@@ -647,6 +599,23 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
                                                   'pending_review'
                                           ? 2
                                           : 0,
+                                    ),
+                                  )
+                                : !_hasPermission &&
+                                      view == OrderManagementView.today
+                                ? SingleChildScrollView(
+                                    child: ShopTaskCenterPanel(
+                                      shopId: widget.shopId,
+                                      canViewBookings: _canManageCare,
+                                      canFillDailyCare: _canFillDailyCare,
+                                      canManageDevices: _canManageCameras,
+                                      showViewAll: false,
+                                      closeBeforeOpen: false,
+                                      onOpenCamera: (item) =>
+                                          openShopCameraAccessRequest(
+                                            context,
+                                            item,
+                                          ),
                                     ),
                                   )
                                 : StreamBuilder<List<Map<String, dynamic>>>(
@@ -898,6 +867,50 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     required List<Map<String, dynamic>> occupancies,
     required DailyCareReportCenterSnapshot? report,
   }) {
+    final content = _workspaceContent(
+      desktop: desktop,
+      rooms: rooms,
+      bookings: bookings,
+      calendarDocs: calendarDocs,
+      occupancies: occupancies,
+      report: report,
+    );
+    if (_deskView != OrderManagementView.rooms) return content;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+          child: RoomWorkbenchActions(
+            onCamera: _canManageCameras
+                ? () => openShopCameraAccessPage(context, widget.shopId)
+                : null,
+            settings: WorkbenchSettingsMenu(
+              selected: _layout,
+              enabled: _busyKeys.isEmpty,
+              compact: true,
+              onChanged: _chooseLayout,
+              onHousekeeping: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      HousekeepingSettingPage(shopId: widget.shopId),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: content),
+      ],
+    );
+  }
+
+  Widget _workspaceContent({
+    required bool desktop,
+    required List<Map<String, dynamic>> rooms,
+    required List<QueryDocumentSnapshot> bookings,
+    required List<QueryDocumentSnapshot> calendarDocs,
+    required List<Map<String, dynamic>> occupancies,
+    required DailyCareReportCenterSnapshot? report,
+  }) {
     final bool reportsOn = report?.settingEnabled == true;
     final Map<String, String> calendarStatus = <String, String>{};
     for (final QueryDocumentSnapshot doc in calendarDocs) {
@@ -1059,35 +1072,30 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
             },
     );
 
-    return Column(
-      children: <Widget>[
-        stats,
-        Expanded(
-          child: _roomsOverview(
-            desktop: desktop,
-            rooms: rooms,
-            filtered: filtered,
-            allRows: allRows,
-            bookings: bookings,
-            occupancies: occupancies,
-            calendarStatus: calendarStatus,
-            typeNames: typeNames,
-            typeFilter: typeFilter,
-            emptyCount: emptyCount,
-            disabledCount: disabledCount,
-            usingCount: usingCount,
-            cleaningCount: cleaningCount,
-            closedCount: closedCount,
-            blockedCount: blockedCount,
-            reportsOn: true,
-            splitSelect: false,
-          ),
-        ),
-      ],
+    return _roomsOverview(
+      stats: stats,
+      desktop: desktop,
+      rooms: rooms,
+      filtered: filtered,
+      allRows: allRows,
+      bookings: bookings,
+      occupancies: occupancies,
+      calendarStatus: calendarStatus,
+      typeNames: typeNames,
+      typeFilter: typeFilter,
+      emptyCount: emptyCount,
+      disabledCount: disabledCount,
+      usingCount: usingCount,
+      cleaningCount: cleaningCount,
+      closedCount: closedCount,
+      blockedCount: blockedCount,
+      reportsOn: true,
+      splitSelect: false,
     );
   }
 
   Widget _roomsOverview({
+    Widget? stats,
     required bool desktop,
     required List<Map<String, dynamic>> rooms,
     required List<_DashRoom> filtered,
@@ -1141,73 +1149,13 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
                   ),
                 ],
               );
-              if (!_canManageCameras) {
-                return heading;
-              }
-              final camera = ShopCameraShareEntry(
-                shopId: widget.shopId,
-                builder: (context, view) => Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () =>
-                        openShopCameraAccessPage(context, widget.shopId),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.video_camera_front_outlined,
-                            color: _accent,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  '攝影機分享申請',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  view.subtitle,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF667085),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, size: 18),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-              if (constraints.maxWidth < 650) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [heading, camera],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: heading),
-                  SizedBox(width: 320, child: camera),
-                ],
-              );
+              return heading;
             },
           ),
         ),
         _dateBar(desktop: desktop),
         _filters(rooms: rooms, typeNames: typeNames, typeFilter: typeFilter),
+        ?stats,
         if (!reportsOn)
           _summaries(
             desktop: desktop,
@@ -1380,14 +1328,10 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
     return OperationsWorkbench(
       key: ValueKey((_deskView, _layout)),
       shift: _deskView == OrderManagementView.today,
-      careTasks: _deskView == OrderManagementView.today && _careTasksOn
-          ? _careTasks()
-          : null,
       canManageOrder: _mayEditOrder,
       shopId: widget.shopId,
       onOrderDeparture: (choice) =>
           _showOrder(choice.id, data: choice.data, section: 2),
-      onRoomView: () => _openOrderManagementView(OrderManagementView.rooms),
       onTaskPage: _showShiftTask,
       view: _layout,
       data: OperationsWorkbenchData(
@@ -1430,7 +1374,7 @@ class _RoomDashboardPageState extends State<RoomDashboardPage>
       onReports: () {
         if (_reportsOn) _openOrderManagementView(OrderManagementView.reports);
       },
-      onCamera: _canManageCameras
+      onCamera: _deskView != OrderManagementView.rooms && _canManageCameras
           ? () => openShopCameraAccessPage(context, widget.shopId)
           : null,
     );

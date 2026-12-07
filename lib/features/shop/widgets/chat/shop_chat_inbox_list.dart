@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_style.dart';
 // 檔案名稱：lib/features/shop/widgets/chat/shop_chat_inbox_list.dart
 // 功能說明：店家聊天對話列表，完整頁與右側面板共用。
 
@@ -20,6 +21,9 @@ class ShopChatInboxList extends StatefulWidget {
     this.onFilterChanged,
     this.onQueryChanged,
     this.scrollController,
+    this.onFindMember,
+    this.shopStream,
+    this.threadsStream,
   });
 
   final String shopId;
@@ -32,6 +36,11 @@ class ShopChatInboxList extends StatefulWidget {
   final ValueChanged<String>? onFilterChanged;
   final ValueChanged<String>? onQueryChanged;
   final ScrollController? scrollController;
+  final VoidCallback? onFindMember;
+  @visibleForTesting
+  final Stream<Map<String, dynamic>?>? shopStream;
+  @visibleForTesting
+  final Stream<List<ShopChatThreadModel>>? threadsStream;
 
   @override
   State<ShopChatInboxList> createState() => _ShopChatInboxListState();
@@ -44,6 +53,7 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
   late Stream<Map<String, dynamic>?> _shopStream;
   Stream<List<ShopChatThreadModel>>? _inboxStream, _archivedStream;
   Stream<List<ShopChatThreadModel>> _threads(String filter) {
+    if (widget.threadsStream != null) return widget.threadsStream!;
     if (_streamRetry != _retry) {
       _streamRetry = _retry;
       _inboxStream = null;
@@ -62,14 +72,16 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
   void initState() {
     super.initState();
     _search = TextEditingController(text: widget.query);
-    _shopStream = ShopService.instance.streamShop(widget.shopId);
+    _shopStream =
+        widget.shopStream ?? ShopService.instance.streamShop(widget.shopId);
   }
 
   @override
   void didUpdateWidget(covariant ShopChatInboxList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.shopId != widget.shopId) {
-      _shopStream = ShopService.instance.streamShop(widget.shopId);
+      _shopStream =
+          widget.shopStream ?? ShopService.instance.streamShop(widget.shopId);
       _inboxStream = null;
       _archivedStream = null;
     }
@@ -212,9 +224,22 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
                           ? const BoxConstraints(minWidth: 32, minHeight: 32)
                           : null,
                       hintText: widget.compact ? '搜尋會員' : '搜尋會員名稱或電話',
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: Color(0xFF91BAAD)),
+                      ),
                       hintMaxLines: 1,
                       isDense: true,
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: const Color(0xFFF0F5F1),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                     onChanged: (String value) {
                       widget.onQueryChanged?.call(value);
@@ -226,33 +251,9 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
                   padding: EdgeInsets.symmetric(
                     horizontal: widget.compact ? 6 : 12,
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SegmentedButton<String>(
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      segments: const <ButtonSegment<String>>[
-                        ButtonSegment<String>(
-                          value: 'inbox',
-                          label: Text('收件匣'),
-                        ),
-                        ButtonSegment<String>(
-                          value: 'unread',
-                          label: Text('未讀'),
-                        ),
-                        ButtonSegment<String>(
-                          value: 'archived',
-                          label: Text('已封存'),
-                        ),
-                      ],
-                      selected: <String>{filter},
-                      onSelectionChanged: (Set<String> value) {
-                        widget.onFilterChanged?.call(value.first);
-                      },
-                    ),
+                  child: ShopChatFilters(
+                    value: filter,
+                    onChanged: (value) => widget.onFilterChanged?.call(value),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -296,7 +297,56 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
                           );
                           if (threads.isEmpty) {
                             return Center(
-                              child: Text(_emptyLabel(filter, _search.text)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const CircleAvatar(
+                                      radius: 30,
+                                      backgroundColor: Color(0xFFEAF3EC),
+                                      child: Icon(
+                                        Icons.chat_bubble_outline_rounded,
+                                        size: 28,
+                                        color: Color(0xFF397C70),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      _emptyLabel(filter, _search.text),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _search.text.trim().isNotEmpty
+                                          ? '可以換個名字或電話再試試'
+                                          : filter == 'unread'
+                                          ? '新訊息會在這裡提醒您'
+                                          : filter == 'archived'
+                                          ? '封存的對話會保留在這裡'
+                                          : '客戶聯絡後會出現在這裡，也可以主動找會員聊聊。',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Color(0xFF7D8599),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (widget.onFindMember != null) ...[
+                                      const SizedBox(height: 16),
+                                      TextButton.icon(
+                                        onPressed: widget.onFindMember,
+                                        icon: const Icon(
+                                          Icons.person_search_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('找會員聊聊'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             );
                           }
                           return ListView.separated(
@@ -306,21 +356,31 @@ class _ShopChatInboxListState extends State<ShopChatInboxList> {
                             controller: widget.scrollController,
                             itemCount: threads.length,
                             separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
+                                const SizedBox(height: 2),
                             itemBuilder: (BuildContext context, int index) {
                               final ShopChatThreadModel thread = threads[index];
-                              return _ThreadTile(
-                                thread: thread,
-                                selected: widget.selectedThreadId == thread.id,
-                                opened: widget.openedThreadIds.contains(
-                                  thread.id,
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
-                                compact: widget.compact,
-                                minHeight: widget.compact ? 52 : 64,
-                                onTap: () => widget.onOpenThread(thread),
-                                onArchive: filter == 'archived'
-                                    ? null
-                                    : () => _archive(thread),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: _ThreadTile(
+                                    thread: thread,
+                                    selected:
+                                        widget.selectedThreadId == thread.id,
+                                    opened: widget.openedThreadIds.contains(
+                                      thread.id,
+                                    ),
+                                    compact: widget.compact,
+                                    minHeight: widget.compact ? 52 : 64,
+                                    onTap: () => widget.onOpenThread(thread),
+                                    onArchive: filter == 'archived'
+                                        ? null
+                                        : () => _archive(thread),
+                                  ),
+                                ),
                               );
                             },
                           );
@@ -363,7 +423,7 @@ class _ThreadTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onArchive,
       child: ColoredBox(
-        color: selected ? const Color(0xFFEFF6FF) : Colors.transparent,
+        color: selected ? const Color(0xFFE5F1E9) : Colors.transparent,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
@@ -459,7 +519,7 @@ class _ThreadTile extends StatelessWidget {
                             const SizedBox(width: 6),
                             CircleAvatar(
                               radius: 10,
-                              backgroundColor: Colors.red,
+                              backgroundColor: ShopChatStyle.accent,
                               child: Text(
                                 badge,
                                 style: const TextStyle(

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/services/shop_member_kind.dart';
 import 'inspection_owner_context.dart';
 // 檔案名稱：lib/core/services/shop_chat_service.dart
 // 功能說明：店家聊天：一個會員 × 一間店家一個 thread。文字與圖片都走這裡。
@@ -11,7 +12,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:petnest_saas/core/debug/chat_error_probe.dart';
 import 'package:petnest_saas/core/exceptions/inventory_exception.dart';
-import 'package:petnest_saas/core/models/home_quick_action_setting.dart';
 import 'package:petnest_saas/core/models/shop_chat_message_model.dart';
 import 'package:petnest_saas/core/models/shop_chat_thread_model.dart';
 import 'package:petnest_saas/core/services/inventory_image_service.dart';
@@ -62,25 +62,24 @@ class ShopChatService {
 
   /// 前台浮動按鈕實際功能。已儲存的類型優先，不再被 storeChatEnabled 改掉。
   static String resolvedFloatingType(Map<String, dynamic>? shop) {
-    final String saved = savedFloatingType(shop);
-    if (saved.isNotEmpty) {
-      return saved;
-    }
-    if (shop != null &&
-        shop['storeChatEnabled'] == true &&
-        isFloatingEnabled(shop)) {
-      return floatingTypePetnestChat;
-    }
-    return saved;
+    return savedFloatingType(shop);
   }
 
-  /// 聊天頁與選單是否可用。右上角明確選了聊天且店家已開通時也算。
+  /// 聊天入口只在聯絡按鈕已啟用且明確選擇 PetNest 店家聊天時可用。
   static bool isEnabled(Map<String, dynamic>? shop) {
-    if (savedFloatingType(shop) == floatingTypePetnestChat) {
-      return true;
-    }
-    return shop?['storeChatEnabled'] == true &&
-        HomeQuickActionSetting.savedSlotsUseChat(shop);
+    return isFloatingEnabled(shop) &&
+        savedFloatingType(shop) == floatingTypePetnestChat;
+  }
+
+  static bool canStartWithMember(Map<String, dynamic> data) {
+    return !ShopMemberKind.isManualMember(data) &&
+        data['memberSource'] != 'admin' &&
+        data['createdFrom'] != 'admin' &&
+        data['isArchived'] != true &&
+        data['isMerged'] != true &&
+        data['status'] != 'archived' &&
+        data['status'] != 'merged' &&
+        (data['mergedToUserId'] ?? '').toString().isEmpty;
   }
 
   static String defaultLabelForType(String type) {
@@ -716,6 +715,21 @@ class ShopChatService {
         threadRef,
       );
       final bool exists = threadSnap.exists;
+      Map<String, dynamic> member = {};
+      if (!fromCustomer && !exists) {
+        final memberSnap = await tx.get(
+          _firestore
+              .collection('shops')
+              .doc(shopId)
+              .collection('members')
+              .doc(resolvedThreadId),
+        );
+        if (!memberSnap.exists ||
+            !canStartWithMember(memberSnap.data() ?? {})) {
+          throw const ShopChatException('這位會員尚未連結可收訊的帳號，暫時無法私訊');
+        }
+        member = memberSnap.data()!;
+      }
       tx.set(messageRef, <String, dynamic>{
         'shopId': shopId,
         'threadId': resolvedThreadId,
@@ -731,6 +745,12 @@ class ShopChatService {
       final Map<String, dynamic> threadData = <String, dynamic>{
         'shopId': shopId,
         'customerUid': resolvedThreadId,
+        if (!fromCustomer && !exists) ...{
+          'customerName': (member['name'] ?? '').toString(),
+          'customerPhone': (member['phone'] ?? '').toString(),
+          'customerPhotoUrl': (member['photoUrl'] ?? member['avatarUrl'] ?? '')
+              .toString(),
+        },
         if (fromCustomer) ...<String, dynamic>{
           'customerName': customerSnapshot['customerName'] ?? '',
           'customerPhotoUrl': customerSnapshot['customerPhotoUrl'] ?? '',

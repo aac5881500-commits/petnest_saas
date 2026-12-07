@@ -354,6 +354,10 @@ void main() {
   });
 
   testWidgets('補登原因選填，儲存完成單層視窗立即關閉且回傳確定結果', (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final first = Completer<Map<String, dynamic>>();
     int calls = 0;
     Map<String, dynamic>? submitted;

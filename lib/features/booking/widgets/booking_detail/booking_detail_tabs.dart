@@ -6,7 +6,8 @@ enum BookingDetailTab {
   overview('總覽', Icons.dashboard_outlined),
   guests('入住資料', Icons.pets_outlined),
   services('服務與用藥', Icons.event_note_outlined),
-  payment('費用與付款', Icons.receipt_long_outlined);
+  payment('費用與付款', Icons.receipt_long_outlined),
+  care('照護回報', Icons.assignment_outlined);
 
   const BookingDetailTab(this.label, this.icon);
   final IconData icon;
@@ -24,12 +25,14 @@ class BookingDetailTabs extends StatelessWidget {
     this.overviewController,
     this.view,
     this.brand,
+    this.care,
   });
   final TabController controller;
   final Widget overview, guests, services, payment;
   final ScrollController? overviewController;
   final BookingDetailViewData? view;
   final Widget? brand;
+  final Widget? care;
 
   Widget _identity(BuildContext context) {
     final theme = BookingDetailUi.of(context);
@@ -97,7 +100,6 @@ class BookingDetailTabs extends StatelessWidget {
     final theme = BookingDetailUi.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final scrollTabs = MediaQuery.sizeOf(context).width < 350 * scale;
-    final milk = BookingDetailUi.isMilkTea(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
       child: Container(
@@ -106,39 +108,70 @@ class BookingDetailTabs extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
         ),
         padding: const EdgeInsets.all(4),
-        child: TabBar(
-          controller: controller,
-          isScrollable: scrollTabs,
-          tabAlignment: scrollTabs ? TabAlignment.start : TabAlignment.fill,
-          indicator: BoxDecoration(
-            color: theme.primary,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          indicatorSize: TabBarIndicatorSize.tab,
-          dividerColor: Colors.transparent,
-          labelColor: Colors.white,
-          unselectedLabelColor: theme.muted,
-          labelPadding: EdgeInsets.symmetric(horizontal: scrollTabs ? 10 : 2),
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
-          ),
-          tabs: [
-            for (final tab in BookingDetailTab.values)
-              Tab(
-                height: 40 * scale,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (!milk) ...[
-                      Icon(tab.icon, size: 16),
-                      const SizedBox(height: 3),
-                    ],
-                    Text(tab.label, maxLines: 1),
-                  ],
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            final visible = [
+              BookingDetailTab.overview,
+              BookingDetailTab.guests,
+              BookingDetailTab.services,
+              if (care != null) BookingDetailTab.care,
+              BookingDetailTab.payment,
+            ];
+            Widget button(BookingDetailTab tab) => TextButton(
+              onPressed: () => controller.animateTo(tab.index),
+              style: TextButton.styleFrom(
+                backgroundColor:
+                    (controller.index == BookingDetailTab.care.index &&
+                                care == null
+                            ? 0
+                            : controller.index) ==
+                        tab.index
+                    ? theme.primary
+                    : Colors.transparent,
+                foregroundColor:
+                    (controller.index == BookingDetailTab.care.index &&
+                                care == null
+                            ? 0
+                            : controller.index) ==
+                        tab.index
+                    ? Colors.white
+                    : theme.muted,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-          ],
+              child: Text(
+                tab.label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.fontFamily,
+                ),
+              ),
+            );
+            if (scrollTabs ||
+                (care != null &&
+                    MediaQuery.sizeOf(context).width < 600 * scale)) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [for (final tab in visible) button(tab)]),
+              );
+            }
+            return Row(
+              children: [
+                for (final tab in visible) Expanded(child: button(tab)),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -159,17 +192,30 @@ class BookingDetailTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = BookingDetailUi.of(context);
     final mobile = MediaQuery.sizeOf(context).width < 600;
-    final pages = [overview, guests, services, payment];
+    final pages = [
+      overview,
+      guests,
+      services,
+      payment,
+      care ?? const SizedBox.shrink(),
+    ];
     final navigation = _navigation(context);
     final navHeight = 40 * MediaQuery.textScalerOf(context).scale(1) + 18;
     Widget pageStack() => ListenableBuilder(
       listenable: controller,
       builder: (context, child) => IndexedStack(
-        index: controller.index,
+        index: controller.index == BookingDetailTab.care.index && care == null
+            ? 0
+            : controller.index,
         children: [
           for (final tab in BookingDetailTab.values)
             ExcludeFocus(
-              excluding: tab.index != controller.index,
+              excluding:
+                  tab.index !=
+                  (controller.index == BookingDetailTab.care.index &&
+                          care == null
+                      ? 0
+                      : controller.index),
               child: mobile
                   ? CustomScrollView(
                       key: PageStorageKey(tab),

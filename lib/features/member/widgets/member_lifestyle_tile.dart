@@ -24,9 +24,14 @@ class MemberLifestyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
+    height:
+        216 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 3) * 180,
     child: Material(
-      color: Color.alphaBlend(tint.withValues(alpha: 0.8), theme.cardColor),
-      borderRadius: BorderRadius.circular(24),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: theme.cardBorderColor),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -37,7 +42,14 @@ class MemberLifestyleTile extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 26, color: theme.textColor),
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: tint,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, size: 23, color: theme.textColor),
+                  ),
                   const Spacer(),
                   Icon(
                     Icons.north_east_rounded,
@@ -46,16 +58,22 @@ class MemberLifestyleTile extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: theme.textColor,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              if (attribution != null) attribution!,
+              attribution ??
+                  SizedBox(
+                    height: 45 * MediaQuery.textScalerOf(context).scale(1),
+                  ),
+              const Spacer(),
               const SizedBox(height: 5),
               Text(
                 subtitle,

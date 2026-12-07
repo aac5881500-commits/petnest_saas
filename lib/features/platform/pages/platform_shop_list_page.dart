@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/platform/widgets/dense_explore.dart';
 import 'package:petnest_saas/features/platform/widgets/public_shop_entry_gate.dart';
 import 'package:petnest_saas/core/models/shop_map_location.dart';
 import 'package:petnest_saas/features/platform/models/public_map_shop.dart';
@@ -56,6 +57,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
       _search.clear();
       _category = '全部';
       _openOnly = false;
+      _city = '';
+      _sort = 'default';
     });
   }
 
@@ -67,6 +70,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   Stream<QuerySnapshot<Map<String, dynamic>>>? _stayStream;
   String _category = '全部';
   bool _openOnly = false;
+  bool _grid = true;
+  String _city = '', _sort = 'default';
   bool _memberOpen = false;
   bool _showRecentEmpty = false;
 
@@ -142,6 +147,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   }
 
   void _showMap() {
+    final selectedCity = _city;
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -151,26 +157,33 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
           initialOpenOnly: _openOnly,
           onOpenShop: _openShop,
           shops: _shopStream.map(
-            (snapshot) => snapshot.docs.map((doc) {
-              final shop = _ExploreShop.fromDoc(doc);
-              final data = doc.data();
-              final raw = data['mapLocation'];
-              final point =
-                  raw is Map && raw['addressSnapshot'] == shop.fullAddress
-                  ? ShopMapLocation.fromMap(raw)
-                  : null;
-              return PublicMapShop(
-                id: shop.id,
-                name: shop.name,
-                address: shop.fullAddress,
-                area: shop.area,
-                imageUrl: shop.coverUrl,
-                services: shop.services,
-                isOpen: shop.isOpen,
-                isPublic: data['isPublic'] == true,
-                location: point,
-              );
-            }).toList(),
+            (snapshot) => snapshot.docs
+                .where(
+                  (doc) =>
+                      selectedCity.isEmpty ||
+                      doc.data()['city'] == selectedCity,
+                )
+                .map((doc) {
+                  final shop = _ExploreShop.fromDoc(doc);
+                  final data = doc.data();
+                  final raw = data['mapLocation'];
+                  final point =
+                      raw is Map && raw['addressSnapshot'] == shop.fullAddress
+                      ? ShopMapLocation.fromMap(raw)
+                      : null;
+                  return PublicMapShop(
+                    id: shop.id,
+                    name: shop.name,
+                    address: shop.fullAddress,
+                    area: shop.area,
+                    imageUrl: shop.coverUrl,
+                    services: shop.services,
+                    isOpen: shop.isOpen,
+                    isPublic: data['isPublic'] == true,
+                    location: point,
+                  );
+                })
+                .toList(),
           ),
         ),
       ),
@@ -228,7 +241,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
   List<_ExploreShop> _visible(List<_ExploreShop> shops) {
     final String keyword = _search.text.trim().toLowerCase();
-    return shops.where((_ExploreShop shop) {
+    final result = shops.where((_ExploreShop shop) {
+      if (_city.isNotEmpty && shop.city != _city) return false;
       if (_openOnly && !shop.isOpen) {
         return false;
       }
@@ -243,11 +257,20 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
               .toLowerCase();
       return haystack.contains(keyword);
     }).toList();
+    if (_sort == 'name') result.sort((a, b) => a.name.compareTo(b.name));
+    if (_sort == 'open') {
+      result.sort((a, b) {
+        final status = (a.isOpen ? 0 : 1).compareTo(b.isOpen ? 0 : 1);
+        return status != 0 ? status : a.id.compareTo(b.id);
+      });
+    }
+    return result;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _shopStream,
         builder:
@@ -281,6 +304,12 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                     shops: shops,
                     visible: visible,
                     search: _search,
+                    city: _city,
+                    sort: _sort,
+                    grid: _grid,
+                    onCity: (value) => setState(() => _city = value),
+                    onSort: (value) => setState(() => _sort = value),
+                    onGrid: (value) => setState(() => _grid = value),
                     category: _category,
                     categories: _categories,
                     openOnly: _openOnly,
@@ -412,6 +441,12 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
 class _ExploreBody extends StatelessWidget {
   const _ExploreBody({
+    required this.city,
+    required this.sort,
+    required this.grid,
+    required this.onCity,
+    required this.onSort,
+    required this.onGrid,
     required this.desktop,
     required this.shops,
     required this.visible,
@@ -432,6 +467,10 @@ class _ExploreBody extends StatelessWidget {
     required this.reviewFuture,
   });
 
+  final String city, sort;
+  final bool grid;
+  final ValueChanged<String> onCity, onSort;
+  final ValueChanged<bool> onGrid;
   final bool desktop;
   final List<_ExploreShop> shops;
   final List<_ExploreShop> visible;
@@ -461,9 +500,9 @@ class _ExploreBody extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double gridWidth = constraints.maxWidth;
-        final int columns = gridWidth >= 900
-            ? 3
-            : exploreShopColumns(gridWidth);
+        final int columns = desktop
+            ? (gridWidth >= 900 ? 3 : exploreShopColumns(gridWidth))
+            : (gridWidth >= 600 ? 3 : 2);
         final double aspect = compactShopCardAspectRatio(
           gridWidth: gridWidth,
           columns: columns,
@@ -473,6 +512,20 @@ class _ExploreBody extends StatelessWidget {
         );
         Widget cardBuilder(BuildContext context, int index) {
           final _ExploreShop shop = visible[index];
+          if (!desktop) {
+            return DenseExploreCard(
+              name: shop.name,
+              area: shop.area,
+              services: compactServiceLine(shop.services),
+              imageUrl: shop.coverUrl,
+              logoUrl: shop.logoUrl,
+              isOpen: shop.isOpen,
+              hours: shop.hoursLabel,
+              list: !grid,
+              onTap: () => onOpenShop(shop.id),
+              onFavorite: onFavorites,
+            );
+          }
           final card = CompactShopCard(
             name: shop.name,
             imageUrl: shop.coverUrl,
@@ -507,37 +560,67 @@ class _ExploreBody extends StatelessWidget {
               child: CustomScrollView(
                 controller: scroll,
                 slivers: <Widget>[
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: ExploreDiscoveryHeader(
+                  if (!desktop)
+                    SliverToBoxAdapter(
+                      child: DenseExploreHeader(
                         search: search,
                         categories: categories,
                         category: category,
+                        cities:
+                            (shops
+                                .map((s) => s.city)
+                                .where((v) => v.isNotEmpty)
+                                .toSet()
+                                .toList()
+                              ..sort()),
+                        city: city,
+                        sort: sort,
+                        grid: grid,
                         openOnly: openOnly,
                         onSearch: onSearch,
                         onCategory: onCategory,
+                        onCity: onCity,
+                        onSort: onSort,
+                        onGrid: onGrid,
                         onOpenOnly: onOpenOnly,
                         onReset: onReset,
                         onMap: onMap,
                         onMember: onMember,
-                        onBack: onBack,
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-                      child: ExploreResultsHeading(
-                        count: visible.length,
-                        total: shops.length,
-                        filtered:
-                            search.text.trim().isNotEmpty ||
-                            category != '全部' ||
-                            openOnly,
+                  if (desktop) ...[
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: ExploreDiscoveryHeader(
+                          search: search,
+                          categories: categories,
+                          category: category,
+                          openOnly: openOnly,
+                          onSearch: onSearch,
+                          onCategory: onCategory,
+                          onOpenOnly: onOpenOnly,
+                          onReset: onReset,
+                          onMap: onMap,
+                          onMember: onMember,
+                          onBack: onBack,
+                        ),
                       ),
                     ),
-                  ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                        child: ExploreResultsHeading(
+                          count: visible.length,
+                          total: shops.length,
+                          filtered:
+                              search.text.trim().isNotEmpty ||
+                              category != '全部' ||
+                              openOnly,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (shops.isEmpty)
                     const SliverFillRemaining(
                       hasScrollBody: false,
@@ -576,14 +659,20 @@ class _ExploreBody extends StatelessWidget {
                     )
                   else
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        desktop ? 16 : 12,
+                        desktop ? 0 : 10,
+                        desktop ? 16 : 12,
+                        16,
+                      ),
                       sliver:
-                          gridWidth < 600 || (desktop && visible.length <= 2)
+                          (!desktop && !grid) ||
+                              (desktop && visible.length <= 2)
                           ? SliverList.separated(
                               itemCount: visible.length,
                               itemBuilder: cardBuilder,
                               separatorBuilder: (_, index) =>
-                                  const SizedBox(height: 12),
+                                  SizedBox(height: desktop ? 12 : 0),
                             )
                           : SliverGrid(
                               gridDelegate:
@@ -591,7 +680,16 @@ class _ExploreBody extends StatelessWidget {
                                     crossAxisCount: columns,
                                     crossAxisSpacing: 10,
                                     mainAxisSpacing: 10,
-                                    childAspectRatio: aspect,
+                                    mainAxisExtent: desktop
+                                        ? null
+                                        : ((gridWidth -
+                                                      24 -
+                                                      (columns - 1) * 10) /
+                                                  columns /
+                                                  1.75 +
+                                              22 +
+                                              47 * textScale),
+                                    childAspectRatio: desktop ? aspect : 1,
                                   ),
                               delegate: SliverChildBuilderDelegate(
                                 cardBuilder,
@@ -729,6 +827,13 @@ class _ExploreShell extends StatelessWidget {
             ],
           ),
         ),
+        if (!desktop)
+          DenseExploreNav(
+            onExplore: onClose,
+            onMap: onMap,
+            onFavorites: onFavorites,
+            onMember: onToggle,
+          ),
       ],
     );
   }

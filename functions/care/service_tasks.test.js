@@ -176,3 +176,11 @@ test("correct recorded service with version check and retained history", async (
   await assert.rejects(f.call({expectedRevision: old.revision}), {code: "aborted"});
   assert.equal(f.docs["bookings/b"].careServiceRecords[f.task.id].revision, 2);
 });
+
+test("legacy disabled service gate cannot bypass fixed one-hour rule", async () => {
+  let now; const f=fixture(()=>now);now=Date.parse(f.task.scheduledAt)-2*3600000;
+  const payload={actualAt:new Date(now).toISOString()};
+  await assert.rejects(f.call(payload),{code:"failed-precondition"});
+  f.docs["bookings/b"].careEntryPolicy={serviceOneHour:false};
+  await assert.rejects(f.call(payload),{code:"failed-precondition"});
+});

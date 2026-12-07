@@ -1,3 +1,4 @@
+const {dailyReportDateAllowed} = require("../platform/booking_time_test");
 /* eslint-disable require-jsdoc */
 // 檔案名稱：functions/daily_care/daily_care_photo_ops.js
 // 功能說明：照護照片原子預留、完成確認、釋放與刪除計數。
@@ -147,6 +148,9 @@ exports.reserveDailyCarePhoto = onCall(
         throwHttp("failed-precondition", "目前狀態不可上傳照護照片");
       }
       const dateKey = compactDateKey(recordDate);
+      if (!dailyReportDateAllowed(booking, dateKey)) {
+        throwHttp("failed-precondition", "尚未到這場回報日期（台灣時間），暫時不能上傳照片");
+      }
       const expectedRecordId = expectedDailyCareRecordId(
           bookingId, dateKey, sessionIndex,
       );
@@ -319,6 +323,9 @@ exports.completeDailyCarePhotoUpload = onCall(
       const booking = bookingSnap.data() || {};
       if (!canWriteBooking(booking)) {
         throwHttp("failed-precondition", "訂單已結清，回報已鎖定");
+      }
+      if (!dailyReportDateAllowed(booking, reservation.dateKey)) {
+        throwHttp("failed-precondition", "尚未到這場回報日期（台灣時間），暫時不能上傳照片");
       }
       let expiresAt = computeExpiresAt(booking);
       if (!bookingEnded(booking)) {

@@ -2,6 +2,7 @@
 // 功能說明：右側可同時操作的聊天小視窗，含獨立輸入、焦點、捲動與訊息監聽。
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 import 'package:petnest_saas/core/models/shop_chat_thread_model.dart';
 import 'package:petnest_saas/core/services/shop_chat_service.dart';
 import 'package:petnest_saas/features/shop/controllers/shop_chat_multi_dock_controller.dart';
@@ -14,12 +15,14 @@ class ShopChatMiniWindow extends StatefulWidget {
     required this.thread,
     required this.controller,
     this.highlighted = false,
+    this.active = true,
   });
 
   final String shopId;
   final ShopChatThreadModel thread;
   final ShopChatMultiDockController controller;
   final bool highlighted;
+  final bool active;
 
   @override
   State<ShopChatMiniWindow> createState() => _ShopChatMiniWindowState();
@@ -64,7 +67,7 @@ class _ShopChatMiniWindowState extends State<ShopChatMiniWindow> {
   }
 
   void _onInput() {
-    widget.controller.touch(widget.thread.id);
+    widget.controller.persist();
   }
 
   @override
@@ -150,6 +153,20 @@ class _ShopChatMiniWindowState extends State<ShopChatMiniWindow> {
                       ),
                     ),
                   IconButton(
+                    tooltip: '縮小聊天室',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        widget.controller.minimizeWindow(thread.id),
+                    icon: const Icon(Icons.remove, size: 16),
+                  ),
+                  IconButton(
+                    tooltip: '完整聊天',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () =>
+                        ShopChatGlobalSession.openThread(thread.id),
+                    icon: const Icon(Icons.open_in_full, size: 16),
+                  ),
+                  IconButton(
                     tooltip: '關閉聊天室',
                     visualDensity: VisualDensity.compact,
                     onPressed: () =>
@@ -168,7 +185,7 @@ class _ShopChatMiniWindowState extends State<ShopChatMiniWindow> {
               child: ShopChatThreadPane(
                 shopId: widget.shopId,
                 threadId: widget.thread.id,
-                active: true,
+                active: widget.active,
                 showToolbar: false,
                 compact: true,
                 focusNode: _focus,

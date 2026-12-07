@@ -1,3 +1,4 @@
+import '../../../../core/models/customer_schedule_cutoff.dart';
 import 'booking_editorial_design.dart';
 import 'booking_appearance_scope.dart';
 import 'booking_service_templates.dart';
@@ -30,6 +31,8 @@ class BookingAddonSection extends StatelessWidget {
     this.selectedDailyTimedServices = const {},
     this.theme = HomeThemeModel.classicDefault,
     this.addonTotal = 0,
+    this.preventPastTimes = false,
+    this.currentTime,
     this.medication,
     this.medicationRate = '',
     required this.onToggleShowAddons,
@@ -43,6 +46,11 @@ class BookingAddonSection extends StatelessWidget {
   /// 舊版整區展開參數仍由外層傳入，各分類內容預設完整顯示。
   // ignore: unused_field
   final bool showAddons;
+  final bool preventPastTimes;
+  final DateTime Function()? currentTime;
+  bool _passed(DateTime day, String label) =>
+      preventPastTimes &&
+      CustomerScheduleCutoff.passed(day, label, now: currentTime?.call());
   final bool addonLoading;
   final Map<String, dynamic>? addonData;
   final List<String> selectedPetIds;
@@ -326,6 +334,7 @@ class BookingAddonSection extends StatelessWidget {
       bool selected,
       ValueChanged<bool> change, {
       bool reserveCheckmarkSpace = false,
+      bool enabled = true,
     }) => FilterChip(
       showCheckmark: !reserveCheckmarkSpace,
       avatar: reserveCheckmarkSpace
@@ -335,14 +344,22 @@ class BookingAddonSection extends StatelessWidget {
                   ? Icon(
                       Icons.check,
                       size: 16,
-                      color: BookingEditorial.theme(context).primaryColor,
+                      color: enabled
+                          ? BookingEditorial.theme(context).primaryColor
+                          : Colors.grey,
                     )
                   : null,
             )
           : null,
-      label: Text(label, style: BookingEditorial.body(14, context)),
+      label: Text(
+        label,
+        style: BookingEditorial.body(
+          14,
+          context,
+        ).copyWith(color: enabled ? null : Colors.grey),
+      ),
       selected: selected,
-      onSelected: change,
+      onSelected: enabled ? change : null,
       selectedColor: BookingEditorial.tint(context),
       backgroundColor: BookingEditorial.theme(context).backgroundColor,
       checkmarkColor: BookingEditorial.theme(context).primaryColor,
@@ -567,6 +584,10 @@ class BookingAddonSection extends StatelessWidget {
                                     onDailyTimedServicesChanged();
                                   },
                                   reserveCheckmarkSpace: true,
+                                  enabled: !_passed(
+                                    date,
+                                    slot['label'].toString(),
+                                  ),
                                 ),
                             ],
                           ),
@@ -590,7 +611,52 @@ class BookingAddonSection extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => preventPastTimes
+      ? StreamBuilder<int>(
+          stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
+          builder: (context, _) => _withExpiryNotice(context),
+        )
+      : _buildContent(context);
+
+  Widget _withExpiryNotice(BuildContext context) {
+    final expired = CustomerScheduleCutoff.expiredServices(
+      selectedDailyTimedServices,
+      addonData,
+      now: currentTime?.call(),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (expired.isNotEmpty)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '已選時段已過，請移除後再繼續。',
+                style: TextStyle(color: Colors.orange),
+              ),
+              TextButton(
+                onPressed: () {
+                  for (final item in expired) {
+                    final days =
+                        selectedDailyTimedServices[item.service]?[item.pet];
+                    days?[item.date]?.remove(item.slot);
+                    if (days?[item.date]?.isEmpty ?? false) {
+                      days?.remove(item.date);
+                    }
+                  }
+                  onDailyTimedServicesChanged();
+                },
+                child: const Text('移除已過時段'),
+              ),
+            ],
+          ),
+        _buildContent(context),
+      ],
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (BookingAppearanceScope.of(context).serviceStyle == 'editorial' ||
         BookingAppearanceScope.of(context).style == 'cream') {
       return _editorial(context);
@@ -1219,74 +1285,74 @@ class BookingAddonSection extends StatelessWidget {
                                                                     8,
                                                                   ),
                                                             ),
-                                                            onSelected: (value) {
-                                                              final serviceSelections =
-                                                                  selectedDailyTimedServices.putIfAbsent(
-                                                                    serviceId,
-                                                                    () {
-                                                                      return <
-                                                                        String,
-                                                                        Map<
+                                                            onSelected:
+                                                                _passed(
+                                                                  date,
+                                                                  slotLabel,
+                                                                )
+                                                                ? null
+                                                                : (value) {
+                                                                    final serviceSelections = selectedDailyTimedServices.putIfAbsent(
+                                                                      serviceId,
+                                                                      () {
+                                                                        return <
+                                                                          String,
+                                                                          Map<
+                                                                            String,
+                                                                            List<
+                                                                              String
+                                                                            >
+                                                                          >
+                                                                        >{};
+                                                                      },
+                                                                    );
+
+                                                                    final petSelections = serviceSelections.putIfAbsent(
+                                                                      petId,
+                                                                      () {
+                                                                        return <
                                                                           String,
                                                                           List<
                                                                             String
                                                                           >
-                                                                        >
-                                                                      >{};
-                                                                    },
-                                                                  );
-
-                                                              final petSelections =
-                                                                  serviceSelections.putIfAbsent(
-                                                                    petId,
-                                                                    () {
-                                                                      return <
-                                                                        String,
-                                                                        List<
-                                                                          String
-                                                                        >
-                                                                      >{};
-                                                                    },
-                                                                  );
-
-                                                              final dateSelections =
-                                                                  petSelections
-                                                                      .putIfAbsent(
-                                                                        dateKey,
-                                                                        () {
-                                                                          return <
-                                                                            String
-                                                                          >[];
-                                                                        },
-                                                                      );
-
-                                                              if (value) {
-                                                                if (!dateSelections
-                                                                    .contains(
-                                                                      slotId,
-                                                                    )) {
-                                                                  dateSelections
-                                                                      .add(
-                                                                        slotId,
-                                                                      );
-                                                                }
-                                                              } else {
-                                                                dateSelections
-                                                                    .remove(
-                                                                      slotId,
+                                                                        >{};
+                                                                      },
                                                                     );
 
-                                                                if (dateSelections
-                                                                    .isEmpty) {
-                                                                  petSelections
-                                                                      .remove(
-                                                                        dateKey,
-                                                                      );
-                                                                }
-                                                              }
+                                                                    final dateSelections = petSelections.putIfAbsent(
+                                                                      dateKey,
+                                                                      () {
+                                                                        return <
+                                                                          String
+                                                                        >[];
+                                                                      },
+                                                                    );
 
-                                                              onDailyTimedServicesChanged();
-                                                            },
+                                                                    if (value) {
+                                                                      if (!dateSelections
+                                                                          .contains(
+                                                                            slotId,
+                                                                          )) {
+                                                                        dateSelections.add(
+                                                                          slotId,
+                                                                        );
+                                                                      }
+                                                                    } else {
+                                                                      dateSelections
+                                                                          .remove(
+                                                                            slotId,
+                                                                          );
+
+                                                                      if (dateSelections
+                                                                          .isEmpty) {
+                                                                        petSelections.remove(
+                                                                          dateKey,
+                                                                        );
+                                                                      }
+                                                                    }
+
+                                                                    onDailyTimedServicesChanged();
+                                                                  },
                                                           );
                                                         }).toList(),
                                                       ),

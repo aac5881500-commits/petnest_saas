@@ -79,14 +79,14 @@ void main() {
     expect(controller.openIds.length, 6);
   });
 
-  test('點擊聊天室後更新 LRU 順序', () {
+  test('操作聊天室更新使用時間但不移動視窗位置', () {
     controller.openFromInbox(_thread(id: 'a'));
     controller.openFromInbox(_thread(id: 'b'));
     controller.openFromInbox(_thread(id: 'c'));
     expect(controller.openIds.first, 'c');
     controller.touch('a');
-    expect(controller.openIds.first, 'a');
-    expect(controller.openIds.last, 'b');
+    expect(controller.openIds, <String>['c', 'b', 'a']);
+    expect(controller.lastActiveAt['a'], isNotNull);
   });
 
   test('關閉其中一個不影響其他聊天室', () {

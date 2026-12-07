@@ -43,6 +43,22 @@ class BookingPaymentProofFunctionService {
     }
   }
 
+  Future<void> requestCorrection({
+    required String bookingId,
+    required String reason,
+    required String expectedProofId,
+  }) async {
+    await FirebaseFunctions.instanceFor(
+      region: DaycareFunctionService.functionsRegion,
+    ).httpsCallable('appendBookingPaymentProof').call(<String, dynamic>{
+      'action': 'request_correction',
+      'bookingId': bookingId,
+      'purpose': 'deposit',
+      'reason': reason,
+      'expectedProofId': expectedProofId,
+    });
+  }
+
   static const String writeFailedMessage = '照片已上傳，但付款資料寫入失敗，請重新送出付款資料。';
   static const String storageFailedMessage = '照片上傳失敗，請重試。';
 

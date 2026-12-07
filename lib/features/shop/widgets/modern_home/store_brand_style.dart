@@ -93,6 +93,8 @@ class StoreBrandStyle {
     return null;
   }
 
+  bool get usesWordmark =>
+      markType == 'wordmark' || markType == 'wordmarkWithIcon';
   bool get showsMark => markType == 'logo' || markType == 'builtinIcon';
 
   double get logoExtent {
@@ -371,6 +373,7 @@ class StoreBrandStyle {
   static String _markType(Map<String, dynamic> map, String logoUrl) {
     final String raw = (map['homepageBrandMarkType'] ?? '').toString();
     if (raw == 'wordmark' ||
+        raw == 'wordmarkWithIcon' ||
         raw == 'logo' ||
         raw == 'builtinIcon' ||
         raw == 'none') {

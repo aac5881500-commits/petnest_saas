@@ -14,6 +14,7 @@ class ShopChatMessageList extends StatelessWidget {
     required this.shopName,
     required this.primaryColor,
     this.appearance,
+    this.viewerIsShop = false,
     this.showShopReadReceipt = false,
     this.shopHasReadLast = false,
     this.onLoadOlder,
@@ -26,6 +27,7 @@ class ShopChatMessageList extends StatelessWidget {
   final String shopName;
   final Color primaryColor;
   final ShopFrontendTheme? appearance;
+  final bool viewerIsShop;
   final bool showShopReadReceipt;
   final bool shopHasReadLast;
   final VoidCallback? onLoadOlder;
@@ -86,6 +88,7 @@ class ShopChatMessageList extends StatelessWidget {
                     ),
                   _Bubble(
                     message: message,
+                    viewerIsShop: viewerIsShop,
                     shopName: shopName,
                     primaryColor: primaryColor,
                     appearance: appearance,
@@ -163,6 +166,7 @@ class _Bubble extends StatelessWidget {
     required this.primaryColor,
     required this.maxWidth,
     this.appearance,
+    this.viewerIsShop = false,
   });
 
   final ShopChatMessageModel message;
@@ -170,14 +174,16 @@ class _Bubble extends StatelessWidget {
   final Color primaryColor;
   final double maxWidth;
   final ShopFrontendTheme? appearance;
+  final bool viewerIsShop;
 
   @override
   Widget build(BuildContext context) {
-    final bool mine = !message.isFromShop;
+    final bool mine = viewerIsShop ? message.isFromShop : !message.isFromShop;
     final String timeText = _timeLabel(message.createdAt);
     final Color bubbleColor = mine
         ? (appearance?.primaryColor ?? primaryColor)
-        : (appearance?.primarySoft ?? const Color(0xFFF3EEE8));
+        : (appearance?.primarySoft ??
+              (viewerIsShop ? Colors.white : const Color(0xFFF3EEE8)));
     final Color textColor = mine
         ? (appearance?.onPrimaryColor ?? Colors.white)
         : (appearance?.bodyTextColor ?? const Color(0xFF2A221C));
@@ -222,14 +228,30 @@ class _Bubble extends StatelessWidget {
               : const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: BoxDecoration(
             color: bubbleColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: viewerIsShop
+                ? BorderRadius.only(
+                    topLeft: Radius.circular(!mine ? 6 : 20),
+                    topRight: Radius.circular(mine ? 6 : 20),
+                    bottomLeft: const Radius.circular(20),
+                    bottomRight: const Radius.circular(20),
+                  )
+                : BorderRadius.circular(16),
+            boxShadow: viewerIsShop
+                ? const [
+                    BoxShadow(
+                      color: Color(0x0B304B42),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             crossAxisAlignment: mine
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             children: <Widget>[
-              if (!mine && !message.isImage)
+              if (!mine && !viewerIsShop && !message.isImage)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: Text(

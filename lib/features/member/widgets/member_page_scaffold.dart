@@ -1,3 +1,4 @@
+import 'member_platform_style.dart';
 // 檔案名稱：lib/features/member/widgets/member_page_scaffold.dart
 // 功能說明：會員子頁共用 Scaffold：暖色背景、置中寬度、返回箭頭。
 
@@ -22,25 +23,30 @@ class MemberPageScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ShopFrontendTheme theme = MemberUi.of(context);
-    return Scaffold(
-      backgroundColor: theme.pageBackgroundColor,
-      appBar: AppBar(
+    return MemberPlatformScope(
+      child: Scaffold(
         backgroundColor: theme.pageBackgroundColor,
-        foregroundColor: theme.titleColor,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          title,
-          style: TextStyle(
-            fontSize: MemberUi.titleSize,
-            fontWeight: FontWeight.w700,
-            color: theme.titleColor,
+        appBar: AppBar(
+          backgroundColor: theme.pageBackgroundColor,
+          foregroundColor: theme.titleColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: Text(
+            title,
+            style: TextStyle(
+              fontSize: MemberUi.titleSize,
+              fontWeight: FontWeight.w700,
+              color: theme.titleColor,
+            ),
           ),
+          actions: actions,
+          bottom: bottom,
         ),
-        actions: actions,
-        bottom: bottom,
+        body: DecoratedBox(
+          decoration: MemberPlatformStyle.background,
+          child: SizedBox.expand(child: body),
+        ),
       ),
-      body: body,
     );
   }
 }

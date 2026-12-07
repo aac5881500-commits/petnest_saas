@@ -1,3 +1,10 @@
+import '../../../core/widgets/daily_care_editable_photo.dart';
+import '../../../core/models/daily_care_photo_composition.dart';
+import '../../../core/widgets/daily_care_photo_composer.dart';
+import '../../../core/models/daily_care_condition_tone.dart';
+import '../../../core/widgets/daily_care_condition_text.dart';
+import '../../../core/models/daily_care_journal_snapshot.dart';
+import '../../../core/models/booking_care_entry_policy.dart';
 // 檔案名稱：lib/features/room/widgets/daily_care_record_editor.dart
 // 功能說明：一房一天一場的共同照護紀錄填寫內容（可重用）。
 // 🐾 由 DailyCareRecordEditPage 整頁包裝，也可嵌入桌機每日回報右側面板。
@@ -10,9 +17,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/models/booking_medication_task.dart';
-import '../../../core/models/booking_service_task.dart';
-import '../../../core/services/booking_service.dart';
 import '../../../core/models/daily_care_entitlement.dart';
 import '../../../core/models/daily_care_journal_layout.dart';
 import '../../../core/models/daily_care_photo_model.dart';
@@ -111,6 +115,9 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
   bool _saving = false;
   String? _saveError;
   bool _locked = false;
+  bool _dateRestricted = false;
+  static const _dateRestrictionMessage =
+      '尚未到這場回報日期（台灣時間）。入住中可補填已過日期的回報，辦理退房或結清後整筆鎖定。';
   bool _hasMultiplePets = false;
   DailyCareStayInfo _previewStay = const DailyCareStayInfo(
     roomName: '',
@@ -123,6 +130,56 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
 
   bool _uploadingPhoto = false;
   final List<Uint8List> _pendingPhotos = <Uint8List>[];
+  final Map<Uint8List, String> _draftPhotoIds = {};
+  final Map<String, String> _uploadedPhotoIds = {};
+  int _nextDraftPhotoId = 0;
+  String _draftId(Uint8List bytes) => _draftPhotoIds.putIfAbsent(
+    bytes,
+    () => 'local-draft-${_nextDraftPhotoId++}',
+  );
+  List<DailyCarePhotoModel> _compositionPhotos(
+    List<DailyCarePhotoModel> uploaded,
+  ) => [
+    ...uploaded,
+    for (final bytes in _pendingPhotos)
+      if (!uploaded.any((p) => p.id == _uploadedPhotoIds[_draftId(bytes)]))
+        DailyCarePhotoModel(
+          id: _uploadedPhotoIds[_draftId(bytes)] ?? _draftId(bytes),
+          shopId: widget.shopId,
+          bookingId: widget.bookingId,
+          roomId: widget.roomId,
+          roomName: widget.roomName,
+          recordDate: widget.recordDate,
+          sessionIndex: widget.sessionIndex,
+          sessionName: widget.sessionName,
+          previewUrl: '',
+          previewStoragePath: '',
+          dailyCareRecordId: _dailyCareRecordId,
+          localBytes: bytes,
+          createdAt: null,
+        ),
+  ];
+  Future<void> _arrangePhotos(List<DailyCarePhotoModel> uploaded) async {
+    final result = await Navigator.of(context).push<DailyCarePhotoComposition>(
+      MaterialPageRoute(
+        builder: (_) => DailyCarePhotoComposer(
+          photos: _compositionPhotos(uploaded),
+          initial: DailyCarePhotoComposition.decode(
+            _values[DailyCarePhotoComposition.key],
+          ).remap(_uploadedPhotoIds),
+          storybook:
+              DailyCareJournalSnapshot.resolve(
+                _setting,
+                _loadedRecord,
+              ).journalTemplate ==
+              'storybook',
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() => _values[DailyCarePhotoComposition.key] = result.encode());
+  }
+
   int _uploadedPendingCount = 0;
 
   final ImagePicker _imagePicker = ImagePicker();
@@ -222,9 +279,13 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
           (pets is List && pets.length > 1) ||
           (ids is List && ids.length > 1) ||
           widget.petIds.length > 1;
+      _dateRestricted = !BookingCareEntryPolicy.fromBooking(
+        booking,
+      ).canFillDailyReport(widget.recordDate);
       _locked =
           widget.readOnly ||
-          !DailyCareReportWriteAccess.canWrite(bookingSnap.data());
+          _dateRestricted ||
+          !DailyCareReportWriteAccess.canWrite(booking);
     } catch (_) {
       _locked = widget.readOnly;
     }
@@ -340,7 +401,8 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     }
   }
 
-  Future<void> _pickPendingPhoto(int uploadedCount) async {
+  Future<void> _pickPendingPhoto(List<DailyCarePhotoModel> photos) async {
+    final uploadedCount = photos.length;
     if (_locked || _uploadingPhoto) return;
     final int remaining =
         DailyCarePhotoService.maxPhotosPerSession -
@@ -354,22 +416,30 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     }
 
     try {
-      final Uint8List? bytes;
+      final List<Uint8List> selected = <Uint8List>[];
+      int selectedCount = 0;
       if (widget.pickPhotoOverride != null) {
-        bytes = await widget.pickPhotoOverride!();
+        final bytes = await widget.pickPhotoOverride!();
+        if (bytes != null) selected.add(bytes);
+        selectedCount = selected.length;
       } else {
-        final XFile? file = await _imagePicker.pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 100,
-        );
-        bytes = await file?.readAsBytes();
+        final files = await _imagePicker.pickMultiImage(imageQuality: 100);
+        selectedCount = files.length;
+        for (final file in files.take(remaining)) {
+          selected.add(await file.readAsBytes());
+        }
       }
-      if (bytes == null) return;
-      if (!mounted) return;
+      if (!mounted || selected.isEmpty) return;
       setState(() {
-        _pendingPhotos.add(bytes!);
+        _pendingPhotos.addAll(selected.take(remaining));
         _uploadedPendingCount = 0;
       });
+      if (selectedCount > remaining) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('此場最多 3 張照片，已加入前 $remaining 張')));
+      }
+      if (!_usesInlineTemplate) await _arrangePhotos(photos);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -378,65 +448,17 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
     }
   }
 
-  bool _checkingCare = false;
-  Future<bool> _reviewDueCare() async {
-    _checkingCare = true;
-    try {
-      final booking = await BookingService.instance.getBooking(
-        widget.bookingId,
-      );
-      if (booking == null) throw StateError('訂單已不存在');
-      final day = BookingMedicationTask.dateKey(widget.recordDate);
-      final now = DateTime.now();
-      final pending = <String>[
-        for (final t in BookingMedicationTask.fromBooking(booking))
-          if (t.day == day && t.pending && !t.scheduledAt.isAfter(now))
-            '${BookingMedicationTask.timeLabel(t.scheduledAt)} ${t.pet} · ${t.types}',
-        for (final t in BookingServiceTask.fromBooking(booking))
-          if (t.day == day && t.pending && !t.scheduledAt.isAfter(now))
-            '${BookingMedicationTask.timeLabel(t.scheduledAt)} ${t.pet} · ${t.title}',
-      ];
-      if (!mounted) return false;
-      if (pending.isEmpty) return true;
-      return await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text('還有 ${pending.length} 項到點照護尚未記錄'),
-              content: SingleChildScrollView(
-                child: Text(
-                  '${pending.join('\n')}\n\n可以先補齊結果再送出；若先送出本場回報，後續紀錄仍會同步更新，尚未記錄的項目不會被標成已完成。',
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('先補紀錄'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('先送出本場回報'),
-                ),
-              ],
-            ),
-          ) ==
-          true;
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('無法核對照護時程，請確認連線後重試')));
-      }
-      return false;
-    } finally {
-      _checkingCare = false;
-    }
-  }
-
   Future<void> _save() async {
-    if (_saving || _checkingCare) return;
+    if (_saving) return;
     if (_locked) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(DailyCareReportWriteAccess.lockedMessage)),
+        SnackBar(
+          content: Text(
+            _dateRestricted
+                ? _dateRestrictionMessage
+                : DailyCareReportWriteAccess.lockedMessage,
+          ),
+        ),
       );
       return;
     }
@@ -480,8 +502,6 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
       return;
     }
 
-    if (!await _reviewDueCare() || !mounted) return;
-
     if (_pendingPhotos.isNotEmpty) {
       final bool? confirmed = await showDialog<bool>(
         context: context,
@@ -516,6 +536,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
 
     try {
       final Map<String, dynamic> values = Map<String, dynamic>.from(_values);
+      if (_usesInlineTemplate) values['_templateLayoutVersion'] = 2;
 
       for (final DailyCareCustomField field in widget.customFields) {
         if (field.inputType != 'text') {
@@ -562,17 +583,19 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
         }
         final List<Uint8List> queue = List<Uint8List>.from(_pendingPhotos);
         for (int index = _uploadedPendingCount; index < queue.length; index++) {
-          await DailyCarePhotoUploadService.instance.uploadPhoto(
-            originalBytes: queue[index],
-            shopId: widget.shopId,
-            bookingId: widget.bookingId,
-            roomId: widget.roomId,
-            roomName: widget.roomName,
-            recordDate: widget.recordDate,
-            sessionIndex: widget.sessionIndex,
-            sessionName: widget.sessionName,
-            dailyCareRecordId: _dailyCareRecordId,
-          );
+          final uploadedId = await DailyCarePhotoUploadService.instance
+              .uploadPhoto(
+                originalBytes: queue[index],
+                shopId: widget.shopId,
+                bookingId: widget.bookingId,
+                roomId: widget.roomId,
+                roomName: widget.roomName,
+                recordDate: widget.recordDate,
+                sessionIndex: widget.sessionIndex,
+                sessionName: widget.sessionName,
+                dailyCareRecordId: _dailyCareRecordId,
+              );
+          _uploadedPhotoIds[_draftId(queue[index])] = uploadedId;
           _uploadedPendingCount = index + 1;
         }
       }
@@ -594,6 +617,12 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
           ? _uploadedPendingCount
           : photos.length;
 
+      if (values.containsKey(DailyCarePhotoComposition.key)) {
+        values[DailyCarePhotoComposition.key] =
+            DailyCarePhotoComposition.decode(
+              values[DailyCarePhotoComposition.key],
+            ).remap(_uploadedPhotoIds).encode();
+      }
       await DailyCarePhotoFunctionService.instance.completeDailyCareReport(
         shopId: widget.shopId,
         bookingId: widget.bookingId,
@@ -684,8 +713,11 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
           child: ListView(
             padding: widget.padding,
             children: <Widget>[
-              if (widget.showHeaderCard) _headerCard(dateText),
-              if (_hasMultiplePets)
+              if (_usesInlineTemplate)
+                _compactReportHeader(dateText, quotaBanner),
+              if (!_usesInlineTemplate && widget.showHeaderCard)
+                _headerCard(dateText),
+              if (!_usesInlineTemplate && _hasMultiplePets)
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.pets_outlined),
@@ -695,7 +727,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                     onTap: _openPetReports,
                   ),
                 ),
-              if (widget.showTaskSummary)
+              if (!_usesInlineTemplate && widget.showTaskSummary)
                 StaffDailyCareMedicationSummary(
                   key: ValueKey(widget.bookingId),
                   bookingId: widget.bookingId,
@@ -705,210 +737,179 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                 if (widget.showHeaderCard) const SizedBox(height: 12),
                 _lockBanner(),
               ],
-              if (quotaBanner != null) ...<Widget>[
+              if (!_usesInlineTemplate && quotaBanner != null) ...<Widget>[
                 const SizedBox(height: 14),
                 quotaBanner,
               ],
 
               const SizedBox(height: 14),
 
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final environment = _environmentCard();
-                  final toilet = _illustratedSection(
-                    cardKey: DailyCareJournalCardKeys.toilet,
-                    title: '大小便狀況',
-                    children: [
-                      _choiceRow(
-                        keyName: 'stool',
-                        options: _fixedConditionOptions,
-                      ),
-                      _choiceRow(
-                        keyName: 'urine',
-                        options: _fixedConditionOptions,
-                      ),
-                    ],
-                  );
-                  if (constraints.maxWidth < 620) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [environment, toilet],
+              if (_usesInlineTemplate)
+                _inlineTemplateEditor()
+              else ...[
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final environment = _environmentCard();
+                    final toilet = _illustratedSection(
+                      cardKey: DailyCareJournalCardKeys.toilet,
+                      title: '大小便狀況',
+                      children: [
+                        _choiceRow(
+                          keyName: 'stool',
+                          options: _fixedConditionOptions,
+                        ),
+                        _choiceRow(
+                          keyName: 'urine',
+                          options: _fixedConditionOptions,
+                        ),
+                      ],
                     );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      Expanded(child: environment),
-                      Expanded(child: toilet),
-                    ],
-                  );
-                },
-              ),
-
-              if (_hasAny(<String>[
-                'water',
-                'dryFood',
-                'wetFood',
-                'snack',
-              ])) ...<Widget>[
-                const SizedBox(height: 14),
-                _illustratedSection(
-                  cardKey: DailyCareJournalCardKeys.food,
-                  title: '生活狀況',
-                  children: <Widget>[
-                    if (_enabled('water'))
-                      _choiceRow(
-                        keyName: 'water',
-                        options: _fixedConditionOptions,
-                      ),
-                    if (_enabled('dryFood'))
-                      _choiceRow(
-                        keyName: 'dryFood',
-                        options: _fixedConditionOptions,
-                      ),
-                    if (_enabled('wetFood'))
-                      _choiceRow(
-                        keyName: 'wetFood',
-                        options: _fixedConditionOptions,
-                      ),
-                    if (_enabled('snack'))
-                      _choiceRow(
-                        keyName: 'snack',
-                        options: _fixedConditionOptions,
-                      ),
-                  ],
+                    if (constraints.maxWidth < 620) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 12,
+                        children: [environment, toilet],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [
+                        Expanded(child: environment),
+                        Expanded(child: toilet),
+                      ],
+                    );
+                  },
                 ),
-              ],
 
-              if (_enabled('generalNote')) ...<Widget>[
-                const SizedBox(height: 14),
-                _illustratedSection(
-                  cardKey: DailyCareJournalCardKeys.generalNote,
-                  title: '今日概況',
-                  children: <Widget>[
-                    TextField(
-                      controller: _generalNoteController,
-                      minLines: 4,
-                      maxLines: 8,
-                      maxLength: 1000,
-                      decoration: const InputDecoration(
-                        hintText: '例如：今天整體狀況穩定，進食正常，活動力良好...',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-
-              if (_hasAny([
-                    'wandToy',
-                    'scratchBoard',
-                    'jumpPlatform',
-                    'toyBall',
-                    'catHouse',
-                    'catnip',
-                    'silverVine',
-                    'catGrass',
-                  ]) ||
-                  ['activity', 'relax', 'other'].any(
-                    (category) => _customFieldsByCategory(category).isNotEmpty,
-                  ))
-                Card(
-                  child: ExpansionTile(
-                    key: PageStorageKey(
-                      'report-extra-${widget.bookingId}-${widget.recordDate}',
-                    ),
-                    title: const Text('活動、放鬆與其他紀錄'),
-                    childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    children: [
-                      if (_hasAny(<String>[
-                            'wandToy',
-                            'scratchBoard',
-                            'jumpPlatform',
-                            'toyBall',
-                            'catHouse',
-                          ]) ||
-                          _customFieldsByCategory(
-                            'activity',
-                          ).isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 14),
-                        _illustratedSection(
-                          cardKey: DailyCareJournalCardKeys.activity,
-                          title: '活動與玩樂',
-                          children: <Widget>[
-                            for (final String key in <String>[
-                              'wandToy',
-                              'scratchBoard',
-                              'jumpPlatform',
-                              'toyBall',
-                              'catHouse',
-                            ])
-                              if (_enabled(key))
-                                _choiceRow(
-                                  keyName: key,
-                                  options: const <String>['無', '有'],
-                                ),
-                            for (final DailyCareCustomField field
-                                in _customFieldsByCategory('activity'))
-                              _customFieldWidget(field),
-                          ],
+                if (_hasAny(<String>[
+                  'water',
+                  'dryFood',
+                  'wetFood',
+                  'snack',
+                ])) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _illustratedSection(
+                    cardKey: DailyCareJournalCardKeys.food,
+                    title: '生活狀況',
+                    children: <Widget>[
+                      if (_enabled('water'))
+                        _choiceRow(
+                          keyName: 'water',
+                          options: _fixedConditionOptions,
                         ),
-                      ],
-
-                      if (_hasAny(<String>[
-                            'catnip',
-                            'silverVine',
-                            'catGrass',
-                          ]) ||
-                          _customFieldsByCategory(
-                            'relax',
-                          ).isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 14),
-                        _illustratedSection(
-                          cardKey: DailyCareJournalCardKeys.relax,
-                          title: '放鬆與用品',
-                          children: <Widget>[
-                            for (final String key in <String>[
-                              'catnip',
-                              'silverVine',
-                              'catGrass',
-                            ])
-                              if (_enabled(key))
-                                _choiceRow(
-                                  keyName: key,
-                                  options: const <String>['無', '有'],
-                                ),
-                            for (final DailyCareCustomField field
-                                in _customFieldsByCategory('relax'))
-                              _customFieldWidget(field),
-                          ],
+                      if (_enabled('dryFood'))
+                        _choiceRow(
+                          keyName: 'dryFood',
+                          options: _fixedConditionOptions,
                         ),
-                      ],
-
-                      if (_customFieldsByCategory(
-                        'other',
-                      ).isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 14),
-                        _illustratedSection(
-                          cardKey: 'other',
-                          title: '其他紀錄',
-                          children: <Widget>[
-                            for (final DailyCareCustomField field
-                                in _customFieldsByCategory('other'))
-                              _customFieldWidget(field),
-                          ],
+                      if (_enabled('wetFood'))
+                        _choiceRow(
+                          keyName: 'wetFood',
+                          options: _fixedConditionOptions,
                         ),
-                      ],
+                      if (_enabled('snack'))
+                        _choiceRow(
+                          keyName: 'snack',
+                          options: _fixedConditionOptions,
+                        ),
                     ],
                   ),
-                ),
-              if (widget.photoEnabled) ...<Widget>[
-                const SizedBox(height: 14),
-                _photoCard(),
-              ],
+                ],
 
+                if (_hasAny(<String>[
+                      'wandToy',
+                      'scratchBoard',
+                      'jumpPlatform',
+                      'toyBall',
+                      'catHouse',
+                    ]) ||
+                    _customFieldsByCategory('activity').isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _illustratedSection(
+                    cardKey: DailyCareJournalCardKeys.activity,
+                    title: '活動與玩樂',
+                    children: <Widget>[
+                      for (final String key in <String>[
+                        'wandToy',
+                        'scratchBoard',
+                        'jumpPlatform',
+                        'toyBall',
+                        'catHouse',
+                      ])
+                        if (_enabled(key))
+                          _choiceRow(
+                            keyName: key,
+                            options: const <String>['無', '有'],
+                          ),
+                      for (final DailyCareCustomField field
+                          in _customFieldsByCategory('activity'))
+                        _customFieldWidget(field),
+                    ],
+                  ),
+                ],
+
+                if (_hasAny(<String>['catnip', 'silverVine', 'catGrass']) ||
+                    _customFieldsByCategory('relax').isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _illustratedSection(
+                    cardKey: DailyCareJournalCardKeys.relax,
+                    title: '放鬆與用品',
+                    children: <Widget>[
+                      for (final String key in <String>[
+                        'catnip',
+                        'silverVine',
+                        'catGrass',
+                      ])
+                        if (_enabled(key))
+                          _choiceRow(
+                            keyName: key,
+                            options: const <String>['無', '有'],
+                          ),
+                      for (final DailyCareCustomField field
+                          in _customFieldsByCategory('relax'))
+                        _customFieldWidget(field),
+                    ],
+                  ),
+                ],
+
+                if (_customFieldsByCategory('other').isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _illustratedSection(
+                    cardKey: 'other',
+                    title: '其他紀錄',
+                    children: <Widget>[
+                      for (final DailyCareCustomField field
+                          in _customFieldsByCategory('other'))
+                        _customFieldWidget(field),
+                    ],
+                  ),
+                ],
+                if (widget.photoEnabled) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _photoCard(),
+                ],
+
+                if (_enabled('generalNote')) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _illustratedSection(
+                    cardKey: DailyCareJournalCardKeys.generalNote,
+                    title: '今日概況',
+                    children: <Widget>[
+                      TextField(
+                        controller: _generalNoteController,
+                        minLines: 4,
+                        maxLines: 8,
+                        maxLength: 1000,
+                        decoration: const InputDecoration(
+                          hintText: '例如：今天整體狀況穩定，進食正常，活動力良好...',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
               const SizedBox(height: 16),
             ],
           ),
@@ -940,6 +941,396 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
       ],
     );
   }
+
+  Widget _compactReportHeader(String dateText, Widget? quotaBanner) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: Color(0xFFE0E5EF)),
+    ),
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+          child: Row(
+            children: [
+              const Icon(Icons.pets_outlined, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${widget.roomName}・${widget.sessionName}  $dateText',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (_hasMultiplePets)
+                TextButton.icon(
+                  onPressed: _openPetReports,
+                  icon: const Icon(Icons.pets, size: 16),
+                  label: const Text('逐貓回報', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+        ),
+        ExpansionTile(
+          key: const PageStorageKey('compact-care-report-info'),
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          title: const Text('回報資訊', style: TextStyle(fontSize: 12)),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          children: [
+            ?quotaBanner,
+            if (_hasMultiplePets)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text(
+                  '逐貓回報可各自存草稿、發送給飼主。',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            if (widget.showTaskSummary)
+              StaffDailyCareMedicationSummary(
+                key: ValueKey(widget.bookingId),
+                bookingId: widget.bookingId,
+                recordDate: widget.recordDate,
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  bool get _usesInlineTemplate =>
+      const ['storybook', 'forest', 'magazine', 'bento', 'letter'].contains(
+        DailyCareJournalSnapshot.resolve(
+          _setting,
+          _loadedRecord,
+        ).journalTemplate,
+      );
+
+  Widget _inlineField(String key, String label, Widget child) {
+    final type =
+        _findCustomField(key)?.inputType ??
+        DailyCareReportFormat.builtInInputType(key);
+    if (key == 'temperature' || key == 'humidity' || type == 'text') {
+      return InkWell(
+        key: ValueKey('inline-field-$key'),
+        onTap: _locked || _saving
+            ? null
+            : () async {
+                final controller = key == 'temperature'
+                    ? _temperatureController
+                    : key == 'humidity'
+                    ? _humidityController
+                    : key == 'generalNote'
+                    ? _generalNoteController
+                    : _customTextControllers.putIfAbsent(
+                        key,
+                        () => TextEditingController(),
+                      );
+                final draft = TextEditingController(text: controller.text);
+                final numeric = key == 'temperature' || key == 'humidity';
+                final result = await showDialog<String>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text(label.isEmpty ? '今日概況' : label),
+                    content: TextField(
+                      key: ValueKey('inline-input-$key'),
+                      controller: draft,
+                      autofocus: true,
+                      keyboardType: numeric
+                          ? const TextInputType.numberWithOptions(decimal: true)
+                          : TextInputType.multiline,
+                      minLines: numeric ? 1 : 3,
+                      maxLines: numeric ? 1 : 6,
+                      maxLength: numeric
+                          ? null
+                          : key == 'generalNote'
+                          ? 1000
+                          : 500,
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('取消'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, draft.text),
+                        child: const Text('套用'),
+                      ),
+                    ],
+                  ),
+                );
+                if (result != null && mounted) {
+                  setState(() => controller.text = result);
+                }
+              },
+        child: child,
+      );
+    }
+    final options = type == 'condition'
+        ? const ['正常', '偏少', '偏多', '異常']
+        : type == 'amount'
+        ? const ['無', '少', '一般', '多']
+        : const ['無', '有'];
+    return PopupMenuButton<String>(
+      key: ValueKey('inline-field-$key'),
+      tooltip: '選擇$label',
+      enabled: !_locked && !_saving,
+      initialValue: _values[key],
+      onSelected: (value) => setState(() => _values[key] = value),
+      itemBuilder: (_) => [
+        for (final option in options)
+          PopupMenuItem(
+            value: option,
+            child: Text(
+              option,
+              style: TextStyle(color: DailyCareConditionTone.colorFor(option)),
+            ),
+          ),
+      ],
+      child: child,
+    );
+  }
+
+  Widget _inlineTemplateEditor() => StreamBuilder<List<DailyCarePhotoModel>>(
+    stream: _photoStream ??= _recordPhotoStream(),
+    builder: (context, snapshot) {
+      final uploaded = snapshot.data ?? const <DailyCarePhotoModel>[];
+      return AnimatedBuilder(
+        animation: Listenable.merge([
+          _temperatureController,
+          _humidityController,
+          _generalNoteController,
+          ..._customTextControllers.values,
+        ]),
+        builder: (context, _) {
+          final values = <String, dynamic>{
+            '_templateLayoutVersion': 2,
+            ..._values,
+            'temperature': _temperatureController.text,
+            'humidity': _humidityController.text,
+            'generalNote': _generalNoteController.text,
+            for (final e in _customTextControllers.entries) e.key: e.value.text,
+          };
+          final rawComposition = DailyCarePhotoComposition.decode(
+            _values[DailyCarePhotoComposition.key],
+          ).remap(_uploadedPhotoIds);
+          final photos = _compositionPhotos(uploaded);
+          final arranged = rawComposition.arrange(photos);
+          final composition = DailyCarePhotoComposition([
+            for (final p in arranged) {...rawComposition.crop(p.id)},
+            for (final p in photos.where(
+              (p) => rawComposition.hidden.contains(p.id),
+            ))
+              {...rawComposition.crop(p.id)},
+          ], rawComposition.hidden);
+          values[DailyCarePhotoComposition.key] = composition.encode();
+          final frames = arranged;
+          final setting =
+              DailyCareJournalSnapshot.resolve(
+                _setting,
+                _loadedRecord,
+              ).copyWith(
+                enabledFields: widget.enabledFields,
+                customFields: widget.customFields,
+              );
+          final dateKey = DailyCareDateHelper.dateKey(widget.recordDate);
+          final record = DailyCareRecordModel(
+            id: _dailyCareRecordId,
+            shopId: widget.shopId,
+            bookingId: widget.bookingId,
+            roomId: widget.roomId,
+            roomName: widget.roomName,
+            recordDate: widget.recordDate,
+            sessionIndex: widget.sessionIndex,
+            sessionName: widget.sessionName,
+            values: values,
+            petNotes: _loadedRecord?.petNotes ?? {},
+            petReports: _loadedRecord?.petReports ?? {},
+            photoCount: photos.length,
+            createdAt: _loadedRecord?.createdAt,
+            updatedAt: _loadedRecord?.updatedAt,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  '直接在模板內填寫；照片可拖曳取景，右上角可換圖。',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+              if (snapshot.hasError) const Text('照片載入失敗，請稍後重試。'),
+              if (widget.photoEnabled)
+                Row(
+                  children: [
+                    const Text('顯示照片', style: TextStyle(fontSize: 12)),
+                    const SizedBox(width: 8),
+                    DropdownButton<int>(
+                      key: const ValueKey('inline-photo-count'),
+                      value: arranged.length.clamp(0, 3),
+                      items: [
+                        for (var i = 0; i <= photos.length.clamp(0, 3); i++)
+                          DropdownMenuItem(value: i, child: Text('$i 張')),
+                      ],
+                      onChanged: _locked || _saving
+                          ? null
+                          : (photoTotal) {
+                              if (photoTotal == null) return;
+                              final order = [
+                                ...arranged,
+                                ...photos.where(
+                                  (p) => composition.hidden.contains(p.id),
+                                ),
+                              ];
+                              setState(
+                                () => _values[DailyCarePhotoComposition.key] =
+                                    DailyCarePhotoComposition(
+                                      [
+                                        for (final p in order)
+                                          {...composition.crop(p.id)},
+                                      ],
+                                      [
+                                        for (final p in order.skip(photoTotal))
+                                          p.id,
+                                      ],
+                                    ).encode(),
+                              );
+                            },
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _locked || _saving || _uploadingPhoto
+                          ? null
+                          : () => _pickPendingPhoto(uploaded),
+                      icon: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('加入照片'),
+                    ),
+                  ],
+                ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: DailyCareJournalRenderer(
+                  setting: setting,
+                  stay: _previewStay,
+                  dateKeys: [dateKey],
+                  selectedDateKey: dateKey,
+                  sessionTabs: [
+                    DailyCareJournalSessionTab(
+                      sessionIndex: widget.sessionIndex,
+                      sessionName: widget.sessionName,
+                    ),
+                  ],
+                  selectedSessionIndex: widget.sessionIndex,
+                  record: record,
+                  fallbackRoomName: widget.roomName,
+                  photos: widget.photoEnabled ? frames : const [],
+                  photosBoundToSelectedRecord: true,
+                  showPhotoSection: widget.photoEnabled,
+                  shopName: _previewShopName,
+                  isDaycare:
+                      widget.serviceType == DailyCareServiceTypes.daycare,
+                  editFieldBuilder: _inlineField,
+                  editPhotoBuilder: (context, photo, index, ratio) =>
+                      DailyCareEditablePhoto(
+                        key: ValueKey('inline-photo-frame-$index'),
+                        photo: photo,
+                        crop: composition.crop(photo.id),
+                        enabled: !_locked && !_saving && !_uploadingPhoto,
+                        menuItems: [
+                          const PopupMenuItem(
+                            value: 'add',
+                            child: Text('從相簿加入照片'),
+                          ),
+                          for (var i = 0; i < photos.length; i++)
+                            PopupMenuItem(
+                              value: photos[i].id,
+                              child: Text('使用照片 ${i + 1}'),
+                            ),
+                          if (!photo.id.startsWith('empty-slot-'))
+                            const PopupMenuItem(
+                              value: 'hide',
+                              child: Text('不顯示這張'),
+                            ),
+                          if (!photo.id.startsWith('empty-slot-'))
+                            const PopupMenuItem(
+                              value: 'reset',
+                              child: Text('重設取景'),
+                            ),
+                        ],
+                        onSelect: (choice) {
+                          if (choice == 'add') {
+                            _pickPendingPhoto(uploaded);
+                            return;
+                          }
+                          if (choice == 'reset') {
+                            _setInlineCrop(composition, {
+                              'id': photo.id,
+                              'zoom': 1.0,
+                              'x': 0.0,
+                              'y': 0.0,
+                            });
+                            return;
+                          }
+                          final order = arranged.map((p) => p.id).toList();
+                          final hidden = composition.hidden.toSet();
+                          if (choice == 'hide') {
+                            order.remove(photo.id);
+                            hidden.add(photo.id);
+                          } else {
+                            hidden.remove(choice);
+                            final old = order.indexOf(choice);
+                            if (old >= 0 && index < order.length) {
+                              final id = order[index];
+                              order[index] = choice;
+                              order[old] = id;
+                            } else {
+                              order.remove(choice);
+                              order.insert(
+                                index.clamp(0, order.length),
+                                choice,
+                              );
+                            }
+                          }
+                          setState(
+                            () => _values[DailyCarePhotoComposition.key] =
+                                DailyCarePhotoComposition([
+                                  for (final id in order)
+                                    {...composition.crop(id)},
+                                  for (final id in hidden)
+                                    {...composition.crop(id)},
+                                ], hidden.toList()).encode(),
+                          );
+                        },
+                        onCrop: (crop) => _setInlineCrop(composition, crop),
+                      ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+  void _setInlineCrop(
+    DailyCarePhotoComposition composition,
+    Map<String, dynamic> crop,
+  ) => setState(() {
+    _values[DailyCarePhotoComposition.key] = DailyCarePhotoComposition([
+      for (final slot in composition.slots)
+        if (slot['id'] == crop['id']) {...crop} else {...slot},
+      if (!composition.slots.any((slot) => slot['id'] == crop['id'])) crop,
+    ], composition.hidden).encode();
+  });
 
   Future<void> _openPetReports() async {
     await showDialog<void>(
@@ -990,8 +1381,10 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
         color: const Color(0xFFEEEEEE),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: const Text(
-        DailyCareReportWriteAccess.lockedMessage,
+      child: Text(
+        _dateRestricted
+            ? _dateRestrictionMessage
+            : DailyCareReportWriteAccess.lockedMessage,
         style: TextStyle(fontWeight: FontWeight.w800),
       ),
     );
@@ -1409,7 +1802,7 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                 child: FilledButton.icon(
                   onPressed: _uploadingPhoto
                       ? null
-                      : () => _pickPendingPhoto(uploadedCount),
+                      : () => _pickPendingPhoto(photos),
                   icon: _uploadingPhoto
                       ? const SizedBox(
                           width: 18,
@@ -1419,6 +1812,18 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                       : const Icon(Icons.add_photo_alternate_outlined),
                   label: Text(_uploadingPhoto ? '上傳中...' : '本機選擇照片'),
                 ),
+              ),
+            ],
+            if (!_locked &&
+                (photos.isNotEmpty || _pendingPhotos.isNotEmpty)) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const ValueKey('arrange-care-photos'),
+                onPressed: _saving || _uploadingPhoto
+                    ? null
+                    : () => _arrangePhotos(photos),
+                icon: const Icon(Icons.photo_size_select_large_outlined),
+                label: const Text('照片編排・張數／位置／取景'),
               ),
             ],
             const SizedBox(height: 16),
@@ -1478,25 +1883,15 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
           for (final entry in _customTextControllers.entries)
             entry.key: entry.value.text.trim(),
         };
-        final photos = <DailyCarePhotoModel>[
-          ...uploaded,
-          for (var i = _uploadedPendingCount; i < _pendingPhotos.length; i++)
-            DailyCarePhotoModel(
-              id: 'local-draft-$i',
-              shopId: widget.shopId,
-              bookingId: widget.bookingId,
-              roomId: widget.roomId,
-              roomName: widget.roomName,
-              recordDate: widget.recordDate,
-              sessionIndex: widget.sessionIndex,
-              sessionName: widget.sessionName,
-              previewUrl: '',
-              previewStoragePath: '',
-              dailyCareRecordId: _dailyCareRecordId,
-              localBytes: _pendingPhotos[i],
-              createdAt: null,
-            ),
-        ];
+        values[DailyCarePhotoComposition.key] =
+            DailyCarePhotoComposition.decode(
+              values[DailyCarePhotoComposition.key],
+            ).remap(_uploadedPhotoIds).encode();
+        final photos = _compositionPhotos(uploaded);
+        final previewSetting = DailyCareJournalSnapshot.resolve(
+          _setting,
+          _loadedRecord,
+        );
         final record = DailyCareRecordModel(
           id: _dailyCareRecordId,
           shopId: widget.shopId,
@@ -1536,11 +1931,11 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                     children: [
                       Positioned.fill(
                         child: DailyCareJournalPageBackground(
-                          setting: _setting,
+                          setting: previewSetting,
                         ),
                       ),
                       DailyCareJournalRenderer(
-                        setting: _setting.copyWith(
+                        setting: previewSetting.copyWith(
                           enabledFields: widget.enabledFields,
                           customFields: widget.customFields,
                         ),
@@ -1576,11 +1971,11 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
                     children: [
                       Positioned.fill(
                         child: DailyCareJournalPageBackground(
-                          setting: _setting,
+                          setting: previewSetting,
                         ),
                       ),
                       DailyCareJournalRenderer(
-                        setting: _setting.copyWith(
+                        setting: previewSetting.copyWith(
                           enabledFields: widget.enabledFields,
                           customFields: widget.customFields,
                         ),
@@ -1703,8 +2098,18 @@ class _DailyCareRecordEditorState extends State<DailyCareRecordEditor> {
             spacing: 8,
             runSpacing: 8,
             children: options.map((String value) {
+              final tone = DailyCareConditionTone.colorFor(value);
               return ChoiceChip(
-                label: Text(value),
+                label: DailyCareConditionText(
+                  value,
+                  semanticColor: selected == value,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                selectedColor: DailyCareConditionTone.fillFor(value),
+                checkmarkColor: tone,
                 selected: selected == value,
                 onSelected: _locked
                     ? null

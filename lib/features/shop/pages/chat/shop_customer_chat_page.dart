@@ -1,3 +1,4 @@
+import '../../widgets/modern_home/shop_modern_logo.dart';
 import 'package:petnest_saas/core/services/inspection_owner_context.dart';
 // 檔案名稱：lib/features/shop/pages/chat/shop_customer_chat_page.dart
 // 功能說明：會員端店家聊天室
@@ -302,28 +303,12 @@ class _ShopCustomerChatPageState extends State<ShopCustomerChatPage> {
                   surfaceTintColor: Colors.transparent,
                   title: Row(
                     children: <Widget>[
-                      CircleAvatar(
-                        radius: 16,
-                        backgroundColor: theme.primarySoft,
-                        child: logo.isEmpty
-                            ? Icon(
-                                Icons.storefront_outlined,
-                                size: 18,
-                                color: theme.primaryColor,
-                              )
-                            : ClipOval(
-                                child: Image.network(
-                                  logo,
-                                  width: 32,
-                                  height: 32,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Icon(
-                                    Icons.storefront_outlined,
-                                    size: 18,
-                                    color: theme.primaryColor,
-                                  ),
-                                ),
-                              ),
+                      ShopModernLogo(
+                        imageUrl: logo,
+                        size: 32,
+                        width: logo.trim().isEmpty ? 32 : 56,
+                        borderRadius: 0,
+                        primaryColor: theme.primaryColor,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -478,23 +463,12 @@ class _CustomerChatEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: theme.primarySoft,
-              child: logoUrl.isEmpty
-                  ? Icon(Icons.chat_bubble_outline, color: theme.primaryColor)
-                  : ClipOval(
-                      child: Image.network(
-                        logoUrl,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Icon(
-                          Icons.chat_bubble_outline,
-                          color: theme.primaryColor,
-                        ),
-                      ),
-                    ),
+            ShopModernLogo(
+              imageUrl: logoUrl,
+              size: 72,
+              width: logoUrl.trim().isEmpty ? 72 : 144,
+              borderRadius: 0,
+              primaryColor: theme.primaryColor,
             ),
             const SizedBox(height: 16),
             Text(

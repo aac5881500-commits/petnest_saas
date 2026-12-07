@@ -5,6 +5,8 @@ const docs = new Map();
 const stamp = () => new Date();
 const ref = (path) => ({
   path,
+  get: async () => ({exists: docs.has(path), data: () => docs.get(path)}),
+  where: () => ({get: async () => ({docs: []})}),
   doc: (id) => ref(path + "/" + id),
   collection: (name) => ref(path + "/" + name),
 });
@@ -13,7 +15,7 @@ const firestore = Object.assign(() => ({
   runTransaction: async (run) => {
     const writes = [];
     const result = await run({
-      get: async (r) => ({data: () => docs.get(r.path)}),
+      get: async (r) => ({exists: docs.has(r.path), data: () => docs.get(r.path)}),
       set: (r, payload, options) => writes.push([r, payload, options]),
     });
     for (const [r, payload, options] of writes) {
@@ -42,18 +44,20 @@ Module._load = function(name, parent, main) {
   };
   return load.call(this, name, parent, main);
 };
-let manage;
-try { manage = require("./complete_daily_care_report").manageDailyCarePetReport; } finally {
+let manage; let complete;
+try { const handlers = require("./complete_daily_care_report"); manage = handlers.manageDailyCarePetReport; complete = handlers.completeDailyCareReport; } finally {
   Module._load = load;
 }
 
 test("drafts stay private, publication exposes only the selected cat, session completes after both", async () => {
   const booking = {
     shopId: "s", roomId: "r", status: "checked_in", bookingKind: "accommodation",
+    careEntryPolicy: {dailyReportSameDay: false},
     startDate: "2026-11-12", endDate: "2026-11-14",
     pets: [{petId: "a", name: "栗子"}, {petId: "b", name: "麻糬"}],
     dailyCareEntitlement: {enabled: true, finalReports: 1},
   };
+  docs.set("shops/s", {dailyCareSetting: {journalTemplate: "storybook"}});
   docs.set("bookings/o", booking);
   const payload = {shopId: "s", roomId: "r", bookingId: "o", recordDate: "2026-11-12", sessionIndex: 0};
   const call = (data, uid = "staff") => manage({auth: {uid}, data: {...payload, ...data}});
@@ -70,12 +74,59 @@ test("drafts stay private, publication exposes only the selected cat, session co
   await assert.rejects(draft("a", "stale"), {code: "aborted"});
   await call({mode: "publish", petId: "a", revision: 1, values: {note: "栗子回報"}});
   assert.equal(docs.get(recordPath).reportStatus, "partial");
+  assert.equal(docs.get(recordPath).journalSnapshot.journalTemplate, "storybook");
+  docs.set("shops/s", {dailyCareSetting: {journalTemplate: "changed"}});
   assert.deepEqual(Object.keys(docs.get(recordPath).petReports), ["a"]);
   assert.equal(docs.get(drafts[0]).drafts.b.values.note, "麻糬草稿");
   assert.equal((await call({mode: "publish", petId: "a", revision: 1})).published, true);
   await call({mode: "publish", petId: "b", revision: 1, values: {note: "麻糬回報"}});
   assert.equal(docs.get(recordPath).reportStatus, "completed");
+  assert.equal(docs.get(recordPath).journalSnapshot.journalTemplate, "storybook");
   assert.deepEqual(docs.get(drafts[0]).drafts, {});
   docs.set("bookings/o", {...booking, settlementConfirmed: true});
   await assert.rejects(draft("a", "locked"), {code: "failed-precondition"});
+});
+
+test("future daily pet report is readonly by default and writable after owner override",async()=>{
+ const b={shopId:"s",roomId:"r",status:"checked_in",bookingKind:"accommodation",startDate:"2099-01-01",endDate:"2099-01-03",pets:[{petId:"a",name:"小米"}],dailyCareEntitlement:{enabled:true,finalReports:1}};
+ docs.set("bookings/future",b);
+ const call=(mode)=>manage({auth:{uid:"staff"},data:{shopId:"s",roomId:"r",bookingId:"future",recordDate:"2099-01-01",sessionIndex:0,mode,petId:"a",values:{note:"draft"},revision:0}});
+ assert.equal((await call("read")).writable,false);
+ await assert.rejects(call("draft"),{code:"failed-precondition"});
+ docs.set("bookings/future",{...b,careEntryPolicy:{dailyReportSameDay:false}});
+ assert.equal((await call("read")).writable,true);await call("draft");
+});
+
+test("shared completion captures current layout, edits retain it, later sessions use the new layout", async () => {
+  docs.set("bookings/shared", {shopId: "s", roomId: "r", status: "checked_in", startDate: "2026-11-12", endDate: "2026-11-14", careEntryPolicy: {dailyReportSameDay: false}, dailyCareEntitlement: {enabled: true, finalReports: 2}});
+  const call = (sessionIndex) => complete({auth: {uid: "staff"}, data: {shopId: "s", bookingId: "shared", roomId: "r", recordDate: "2026-11-12", sessionIndex, values: {temperature: 28}, journalSnapshot: {journalTemplate: "forged"}}});
+  docs.set("shops/s", {dailyCareSetting: {journalTemplate: "first"}});
+  const first = await call(0);
+  assert.equal(docs.get("daily_care_records/" + first.recordId).journalSnapshot.journalTemplate, "first");
+  docs.set("shops/s", {dailyCareSetting: {journalTemplate: "second"}});
+  await call(0);
+  assert.equal(docs.get("daily_care_records/" + first.recordId).journalSnapshot.journalTemplate, "first");
+  const next = await call(1);
+  assert.equal(docs.get("daily_care_records/" + next.recordId).journalSnapshot.journalTemplate, "second");
+});
+
+test("missed reports stay writable until actual checkout or settlement with default policy", async () => {
+  const taipei = Date.now() + 8 * 3600000;
+  const yesterday = new Date(taipei - 86400000).toISOString().slice(0, 10);
+  const tomorrow = new Date(taipei + 86400000).toISOString().slice(0, 10);
+  const booking = {shopId: "s", roomId: "r", status: "checked_in", startDate: yesterday, endDate: tomorrow, pets: [{petId: "a", name: "小米"}], dailyCareEntitlement: {enabled: true, finalReports: 1}, careEntryPolicy: {dailyReportSameDay: true}};
+  docs.set("bookings/missed-shared", booking);
+  const shared = () => complete({auth: {uid: "staff"}, data: {shopId: "s", bookingId: "missed-shared", roomId: "r", recordDate: yesterday, sessionIndex: 0, values: {temperature: 28}}});
+  await shared();
+  for (const patch of [{status: "checked_out"}, {status: "completed"}, {settlementConfirmed: true}]) {
+    docs.set("bookings/missed-shared", {...booking, ...patch});
+    await assert.rejects(shared(), {code: "failed-precondition"});
+  }
+  docs.set("bookings/missed-pets", booking);
+  const pet = (mode) => manage({auth: {uid: "staff"}, data: {shopId: "s", bookingId: "missed-pets", roomId: "r", recordDate: yesterday, sessionIndex: 0, mode, petId: "a", revision: 0, values: {note: "補填昨天"}}});
+  assert.equal((await pet("read")).writable, true);
+  await pet("draft");
+  docs.set("bookings/missed-pets", {...booking, status: "checked_out"});
+  assert.equal((await pet("read")).writable, false);
+  await assert.rejects(pet("publish"), {code: "failed-precondition"});
 });

@@ -7,6 +7,53 @@ import 'package:petnest_saas/core/services/booking_payment_status.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_view_data.dart';
 
 void main() {
+  test(
+    'cancellation keeps a contact entry after payment evidence or confirmation',
+    () {
+      for (final evidence in <Map<String, dynamic>>[
+        {'depositStatus': 'pending_review'},
+        {'depositStatus': 'confirmed'},
+        {'depositPaid': true},
+        {'paidAmount': 500},
+        {'paymentPaidAmount': 500},
+        {'depositSubmittedAt': DateTime(2026, 12, 5)},
+        {
+          'depositStatus': 'unpaid',
+          'paymentProofs': [
+            {'status': 'rejected'},
+          ],
+        },
+        {'transferImageUrl': 'https://example.test/proof.jpg'},
+      ]) {
+        final data = {'status': 'pending', ...evidence};
+        final view = BookingDetailViewData.fromBooking(
+          data: data,
+          docId: 'test',
+        );
+        expect(view.canCancel, isFalse);
+        expect(view.showCancellationEntry, isTrue);
+        expect(view.contactShopInsteadOfCancel, isTrue);
+      }
+      final view = BookingDetailViewData.fromBooking(
+        data: {'status': 'pending', 'depositStatus': 'unpaid'},
+        docId: 'test',
+      );
+      expect(view.canCancel, isTrue);
+      expect(view.contactShopInsteadOfCancel, isFalse);
+    },
+  );
+
+  test('payment under review hides the expired initial deadline', () {
+    final data = {
+      'status': 'pending',
+      'depositStatus': 'pending_review',
+      'depositAmount': 500,
+      'depositExpireAt': DateTime(2020),
+    };
+    expect(BookingPaymentStatus.showPaymentDeadline(data), isFalse);
+    expect(BookingPaymentStatus.isDeadlineOverdue(data), isFalse);
+  });
+
   test('初次付款期限在全額或訂金已入帳後隱藏，相容未同步的舊訂金旗標', () {
     final data = <String, dynamic>{
       'status': 'confirmed',

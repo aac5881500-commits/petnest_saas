@@ -130,9 +130,11 @@ class FrontendRoleActionsPanel extends StatelessWidget {
     required this.onFloatingSize,
     required this.onQuickActions,
     required this.onLabelChanged,
+    this.showQuickActions = true,
+    this.showFloating = true,
   });
 
-  final bool floatingEnabled;
+  final bool floatingEnabled, showQuickActions, showFloating;
   final String floatingType;
   final String floatingSize;
   final TextEditingController labelController;
@@ -147,7 +149,7 @@ class FrontendRoleActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String floatingSummary = floatingEnabled
-        ? (_optionLabel(floatingType) ?? '已啟用')
+        ? (_optionLabel(_floatingOptionId) ?? '已啟用')
         : '已關閉';
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -162,119 +164,124 @@ class FrontendRoleActionsPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                '前台快捷按鈕',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                '統一設定首頁右上角與懸浮按鈕，左側即時預覽。',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  color: Colors.black54,
+              if (showQuickActions) ...[
+                const Text(
+                  '前台快捷按鈕',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
-              ),
-              const Text(
-                '右上角圖示大小（含通知鈴鐺）',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in const {
-                    'small': '小',
-                    'medium': '中',
-                    'large': '大',
-                  }.entries)
-                    ChoiceChip(
-                      label: Text('圖示${entry.value}'),
-                      selected: quickActions.iconSize == entry.key,
-                      onSelected: (_) => onQuickActions(
-                        quickActions.copyWith(iconSize: entry.key),
-                      ),
-                    ),
-                ],
-              ),
-              const Text(
-                '右上角按鈕外觀',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final entry in const {
-                    'plain': '無外框',
-                    'capsule': '膠囊外框',
-                    'circles': '獨立圓形',
-                  }.entries)
-                    ChoiceChip(
-                      label: Text(entry.value),
-                      selected: quickActions.containerStyle == entry.key,
-                      onSelected: (_) => onQuickActions(
-                        quickActions.copyWith(containerStyle: entry.key),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                '右上角快捷鍵',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '目前：${_shortcutSummary()}。通知鈴鐺固定顯示。',
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  color: Colors.black54,
-                ),
-              ),
-              const SizedBox(height: 10),
-              HomeQuickActionSettingsPanel(
-                setting: quickActions,
-                gate: gate,
-                onChanged: onQuickActions,
-              ),
-              const SizedBox(height: 14),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  const Expanded(
-                    child: Text(
-                      '懸浮聯絡按鈕',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                const SizedBox(height: 2),
+                const Text(
+                  '設定首頁右上角的快捷入口與外觀。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: Colors.black54,
                   ),
-                  const Text(
-                    '啟用',
-                    style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+                const Text(
+                  '右上角圖示大小（含通知鈴鐺）',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in const {
+                      'small': '小',
+                      'medium': '中',
+                      'large': '大',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text('圖示${entry.value}'),
+                        selected: quickActions.iconSize == entry.key,
+                        onSelected: (_) => onQuickActions(
+                          quickActions.copyWith(iconSize: entry.key),
+                        ),
+                      ),
+                  ],
+                ),
+                const Text(
+                  '右上角按鈕外觀',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in const {
+                      'plain': '無外框',
+                      'capsule': '膠囊外框',
+                      'circles': '獨立圓形',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: quickActions.containerStyle == entry.key,
+                        onSelected: (_) => onQuickActions(
+                          quickActions.copyWith(containerStyle: entry.key),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  '右上角快捷鍵',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '目前：${_shortcutSummary()}。通知鈴鐺固定顯示。',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: Colors.black54,
                   ),
-                  Switch(value: floatingEnabled, onChanged: onFloatingEnabled),
-                ],
-              ),
-              Text(
-                '目前：$floatingSummary。關閉後仍保留功能、大小與文字。',
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  color: Colors.black54,
                 ),
-              ),
-              const SizedBox(height: 10),
-              IgnorePointer(
-                ignoring: !floatingEnabled,
-                child: Opacity(
-                  opacity: floatingEnabled ? 1 : 0.45,
-                  child: _floatingBody(),
+                const SizedBox(height: 10),
+                HomeQuickActionSettingsPanel(
+                  setting: quickActions,
+                  gate: gate,
+                  onChanged: onQuickActions,
                 ),
-              ),
+              ],
+              if (showQuickActions && showFloating) const Divider(height: 24),
+              if (showFloating) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        '懸浮聯絡按鈕',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      '啟用',
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
+                    Switch(
+                      value: floatingEnabled,
+                      onChanged: onFloatingEnabled,
+                    ),
+                  ],
+                ),
+                Text(
+                  '目前：$floatingSummary。關閉後仍保留功能、大小與文字。',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                IgnorePointer(
+                  ignoring: !floatingEnabled,
+                  child: Opacity(
+                    opacity: floatingEnabled ? 1 : 0.45,
+                    child: _floatingBody(),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -297,6 +304,11 @@ class FrontendRoleActionsPanel extends StatelessWidget {
     return HomeShortcutCatalog.find(id)?.label;
   }
 
+  String get _floatingOptionId =>
+      floatingType == ShopChatService.floatingTypePetnestChat
+      ? HomeQuickActionIds.chat
+      : floatingType;
+
   Widget _floatingBody() {
     final String size =
         const <String>{'small', 'medium', 'large'}.contains(floatingSize)
@@ -307,7 +319,7 @@ class FrontendRoleActionsPanel extends StatelessWidget {
       children: <Widget>[
         _ShortcutMenu(
           label: '按鈕功能',
-          value: floatingType,
+          value: _floatingOptionId,
           options: HomeShortcutCatalog.options
               .where(
                 (HomeShortcutOption option) =>
@@ -321,7 +333,7 @@ class FrontendRoleActionsPanel extends StatelessWidget {
           reasonFor: (String id) {
             final bool usedByOtherSlot =
                 (quickActions.slotOne == id || quickActions.slotTwo == id) &&
-                id != floatingType;
+                id != _floatingOptionId;
             if (usedByOtherSlot) {
               return '已用於右上角快捷鍵';
             }
@@ -331,7 +343,11 @@ class FrontendRoleActionsPanel extends StatelessWidget {
             final String? reason = gate.blockReason(id);
             return reason == '已由懸浮按鈕使用' ? null : reason;
           },
-          onChanged: onFloatingType,
+          onChanged: (id) => onFloatingType(
+            id == HomeQuickActionIds.chat
+                ? ShopChatService.floatingTypePetnestChat
+                : id,
+          ),
         ),
         const SizedBox(height: 12),
         const Text('按鈕大小', style: TextStyle(fontWeight: FontWeight.w700)),

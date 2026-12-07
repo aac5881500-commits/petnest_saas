@@ -13,10 +13,12 @@ class ShopModernLogo extends StatelessWidget {
     required this.size,
     required this.primaryColor,
     this.borderRadius = 12,
+    this.width,
   });
 
   final String imageUrl;
   final double size;
+  final double? width;
   final Color primaryColor;
   final double borderRadius;
 
@@ -26,7 +28,7 @@ class ShopModernLogo extends StatelessWidget {
     final double iconSize = size * 0.46;
 
     return SizedBox(
-      width: size,
+      width: width ?? size,
       height: size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
@@ -34,7 +36,7 @@ class ShopModernLogo extends StatelessWidget {
             ? _FallbackIcon(color: primaryColor, size: iconSize)
             : Image.network(
                 url,
-                width: size,
+                width: width ?? size,
                 height: size,
 
                 // 完整顯示圖片，不再裁切。

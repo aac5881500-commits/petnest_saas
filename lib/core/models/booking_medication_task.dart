@@ -10,6 +10,7 @@ class BookingMedicationTask {
     required this.types,
     this.actualAt,
     this.reviewLabel = '',
+    this.earlyCheckout = false,
     this.medicineOutcomes = const [],
   });
 
@@ -19,6 +20,7 @@ class BookingMedicationTask {
   final DateTime scheduledAt;
   final DateTime? actualAt;
   final bool finished;
+  final bool earlyCheckout;
 
   static const advanceNotice = Duration(minutes: 15);
 
@@ -200,6 +202,7 @@ class BookingMedicationTask {
           result: awaiting ? 'requested' : '${raw['result'] ?? 'pending'}',
           finished: !awaiting && raw['finished'] == true,
           medicineOutcomes: details,
+          earlyCheckout: raw['earlyCheckout'] == true,
           types: taskTypes.isEmpty ? '用藥' : taskTypes,
           actualAt: awaiting
               ? null

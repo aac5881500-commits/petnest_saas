@@ -1,3 +1,4 @@
+import '../widgets/member_platform_style.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import 'member_care_history_page.dart';
 import 'package:petnest_saas/features/member/widgets/member_shop_scope_label.dart';
@@ -20,7 +21,6 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/services/member_avatar_service.dart';
 import 'package:petnest_saas/core/services/auth_service.dart';
@@ -62,7 +62,7 @@ class MemberPage extends StatelessWidget {
   final String shopId;
   final String shopName;
 
-  /// 保留建構子相容；實際配色一律讀取店家 homeAppearance。
+  /// 保留建構子相容；會員中心採用固定平台視覺。
   final HomeThemeModel theme;
 
   @override
@@ -77,10 +77,8 @@ class MemberPage extends StatelessWidget {
           return MemberSignInPrompt(shopId: shopId);
         }
         return PlatformPolicyGate(
-          child: ShopFrontendThemeScope(
-            shopId: shopId,
-            builder: (context) =>
-                _MemberPageBody(shopId: shopId, shopName: shopName),
+          child: MemberPlatformScope(
+            child: _MemberPageBody(shopId: shopId, shopName: shopName),
           ),
         );
       },
@@ -1196,6 +1194,11 @@ class _MemberPageState extends State<_MemberPageBody> {
       ),
       body: Stack(
         children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(decoration: MemberPlatformStyle.background),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Form(
@@ -1346,36 +1349,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                 ),
 
                               _buildSummaryCard(user, data),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 18, 4, 4),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '今天也要，好好寵牠。',
-                                        style: TextStyle(
-                                          fontSize: 25,
-                                          height: 1.25,
-                                          fontWeight: FontWeight.w900,
-                                          color: ShopFrontendTheme.of(
-                                            context,
-                                          ).home.textColor,
-                                        ),
-                                      ),
-                                    ),
-                                    Transform.rotate(
-                                      angle: -0.18,
-                                      child: Icon(
-                                        Icons.pets_rounded,
-                                        size: 38,
-                                        color: ShopFrontendTheme.of(
-                                          context,
-                                        ).home.primaryColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              const MemberPlatformHeading(),
                               const SizedBox(height: 14),
                               PreArrivalShortcutCards(
                                 shopId: widget.shopId,
@@ -1872,18 +1846,16 @@ class _MemberPageState extends State<_MemberPageBody> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          ShopFrontendTheme.of(
-            context,
-          ).home.primaryColor.withValues(alpha: 0.06),
-          ShopFrontendTheme.of(context).home.cardColor,
-        ),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(28),
-          topRight: Radius.circular(28),
-          bottomLeft: Radius.circular(10),
-          bottomRight: Radius.circular(28),
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFEAE5DF)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06342E3E),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2005,6 +1977,7 @@ class _MemberPageState extends State<_MemberPageBody> {
               ? MemberShopScopeLabel(
                   shopId: widget.shopId,
                   shopName: widget.shopName,
+                  compact: true,
                   note: title == '店家訊息'
                       ? '與此店聯絡'
                       : title == '通知設定'

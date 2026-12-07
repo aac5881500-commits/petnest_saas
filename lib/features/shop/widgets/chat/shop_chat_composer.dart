@@ -63,7 +63,10 @@ class ShopChatComposer extends StatelessWidget {
                       if (showAttach)
                         IconButton(
                           onPressed: canUse ? onPickImage : null,
-                          icon: Icon(Icons.add, color: addColor),
+                          icon: Icon(
+                            Icons.add_photo_alternate_outlined,
+                            color: addColor,
+                          ),
                           tooltip: '選擇圖片',
                         ),
                       Expanded(
@@ -71,6 +74,12 @@ class ShopChatComposer extends StatelessWidget {
                           onKeyEvent: (FocusNode node, KeyEvent event) {
                             if (event is! KeyDownEvent ||
                                 event.logicalKey != LogicalKeyboardKey.enter) {
+                              return KeyEventResult.ignored;
+                            }
+                            // Enter confirms Chinese IME text; it must never send it.
+                            final composing = controller.value.composing;
+                            if ((composing.isValid && !composing.isCollapsed) ||
+                                MediaQuery.sizeOf(context).width < 1100) {
                               return KeyEventResult.ignored;
                             }
                             if (HardwareKeyboard.instance.isShiftPressed) {
@@ -95,7 +104,9 @@ class ShopChatComposer extends StatelessWidget {
                               hintStyle: TextStyle(color: theme?.subtitleColor),
                               isDense: true,
                               filled: true,
-                              fillColor: theme?.pageBackgroundColor,
+                              fillColor:
+                                  theme?.pageBackgroundColor ??
+                                  const Color(0xFFF0F5F1),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 10,
@@ -132,7 +143,16 @@ class ShopChatComposer extends StatelessWidget {
                       IconButton.filled(
                         onPressed: canSend ? onSendText : null,
                         style: theme == null
-                            ? null
+                            ? IconButton.styleFrom(
+                                backgroundColor: const Color(0xFF397C70),
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: const Color(
+                                  0xFFE3EBE5,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              )
                             : IconButton.styleFrom(
                                 backgroundColor: canSend
                                     ? theme.buttonColor

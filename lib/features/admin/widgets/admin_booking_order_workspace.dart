@@ -1,3 +1,4 @@
+import '../../../core/models/booking_kind.dart';
 import 'booking_report_reminder.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:petnest_saas/core/constants/inventory_constants.dart';
@@ -153,18 +154,18 @@ class AdminBookingOrderWorkspaceState
     final brand = ShopFrontendTheme.of(context);
     final theme = ShopFrontendTheme(
       home: brand.home,
-      primaryColor: brand.primaryColor,
-      secondaryColor: brand.secondaryColor,
-      pageBackgroundColor: const Color(0xFFF4F5F7),
+      primaryColor: const Color(0xFFA4563D),
+      secondaryColor: const Color(0xFF567663),
+      pageBackgroundColor: const Color(0xFFFAF6EE),
       cardColor: Colors.white,
-      titleColor: const Color(0xFF273349),
-      bodyTextColor: const Color(0xFF39465B),
-      subtitleColor: const Color(0xFF778091),
-      borderColor: const Color(0xFFE4E7EE),
-      buttonColor: brand.buttonColor,
-      onPrimaryColor: brand.onPrimaryColor,
+      titleColor: const Color(0xFF3F3A32),
+      bodyTextColor: const Color(0xFF514A41),
+      subtitleColor: const Color(0xFF81796D),
+      borderColor: const Color(0xFFE9DFD1),
+      buttonColor: const Color(0xFFA4563D),
+      onPrimaryColor: Colors.white,
       primarySoft: Color.alphaBlend(
-        brand.primaryColor.withValues(alpha: 0.10),
+        const Color(0xFFA4563D).withValues(alpha: 0.10),
         Colors.white,
       ),
       disabledColor: brand.disabledColor,
@@ -173,18 +174,59 @@ class AdminBookingOrderWorkspaceState
       theme: theme,
       child: Theme(
         data: Theme.of(context).copyWith(
-          dividerColor: const Color(0xFFE7E9EF),
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: const Color(0xFFA4563D),
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFF8E2D4),
+            onPrimaryContainer: const Color(0xFF59382B),
+            secondary: const Color(0xFF567663),
+            onSecondary: Colors.white,
+            secondaryContainer: const Color(0xFFEDF2E7),
+            onSecondaryContainer: const Color(0xFF344C3A),
+            surface: const Color(0xFFFFFDFA),
+            onSurface: const Color(0xFF3F3A32),
+            outlineVariant: const Color(0xFFE9DFD1),
+          ),
+          dividerColor: const Color(0xFFECE3D6),
+          textTheme: Theme.of(context).textTheme.copyWith(
+            bodyMedium: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.45),
+            bodySmall: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(height: 1.4),
+          ),
+          expansionTileTheme: const ExpansionTileThemeData(
+            shape: Border(),
+            collapsedShape: Border(),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+          ),
           cardTheme: CardThemeData(
             color: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: Color(0xFFE7E9EF)),
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFFE8E5DF)),
             ),
           ),
         ),
         child: ColoredBox(
-          color: const Color(0xFFF4F5F7),
+          color: const Color(0xFFFAF6EE),
           child: AdminBookingDetailExperience(
             key: _experienceKey,
             scope: widget.content.preferenceScope,
@@ -313,7 +355,11 @@ class AdminBookingOrderWorkspaceState
                       KeyedSubtree(key: _financeCancellationKey, child: panel)
                     else
                       panel,
-                  if (hasMedicationFees)
+                  if (hasMedicationFees &&
+                      (BookingKind.isDaycare(schedule.booking) ||
+                          !BookingSettlementMath.isSettlementConfirmed(
+                            schedule.booking,
+                          )))
                     AdminBookingMedicationFees(
                       booking: schedule.booking,
                       inFinance: true,
@@ -323,7 +369,27 @@ class AdminBookingOrderWorkspaceState
                     ),
                   ...widget.content.charges,
                 ],
-                3: [...widget.content.details, ...widget.documents],
+                3: [
+                  if (widget.content.details.isNotEmpty)
+                    widget.content.details.first,
+                  if (widget.content.details.length > 1)
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        final width = bounds.maxWidth >= 850
+                            ? (bounds.maxWidth - 16) / 2
+                            : bounds.maxWidth;
+                        return Wrap(
+                          spacing: 16,
+                          runSpacing: 16,
+                          children: [
+                            for (final child in widget.content.details.skip(1))
+                              SizedBox(width: width, child: child),
+                          ],
+                        );
+                      },
+                    ),
+                  ...widget.documents,
+                ],
                 4: [...widget.activity, ...widget.content.activity],
               };
               final children = panels[index]!;
@@ -945,7 +1011,7 @@ class AdminBookingWorkspaceOrigin extends StatelessWidget {
     final String sign = (data['policySignMethod'] ?? '').toString().trim();
     final List<String> lines = <String>[
       '建立時間：${created == null ? '未記錄' : '${created.year}-${created.month}-${created.day} ${created.hour.toString().padLeft(2, '0')}:${created.minute.toString().padLeft(2, '0')}'}',
-      '訂單來源：${source == 'admin' ? '店家代建' : (source == 'app' ? '客戶預約' : (source.isEmpty ? '未記錄' : source))}',
+      '訂單來源：${source == 'admin' ? '店家代建' : ((source == 'app' || source == 'customer') ? '客戶預約' : (source.isEmpty ? '未記錄' : source))}',
       if (source == 'admin')
         '建立人：${(data['createdByEmail'] ?? '').toString().trim().isEmpty ? '未記錄' : data['createdByEmail']}',
       if (sign.isNotEmpty) '條款確認：${PolicySignMethods.label(sign)}',

@@ -1,3 +1,5 @@
+import '../widgets/booking_detail/booking_detail_stay_services_section.dart';
+import '../widgets/booking_detail/booking_detail_care_reports.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_shop_brand.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_tabs.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_booked_services.dart';
@@ -46,7 +48,6 @@ import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_det
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_finance_section.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_message_preview.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_preparation_section.dart';
-import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_stay_services_section.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_summary_card.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_refund_request_sheet.dart';
 import 'package:petnest_saas/features/booking/pages/booking_message_page.dart';
@@ -120,8 +121,12 @@ class BookingDetailPage extends StatelessWidget {
     required this.docId,
     this.showCare = false,
     this.showPayment = false,
+    this.initialTab,
+    this.initialServiceSection = 0,
   });
   final bool showCare, showPayment;
+  final BookingDetailTab? initialTab;
+  final int initialServiceSection;
 
   final Map<String, dynamic> data;
   final String docId;
@@ -137,6 +142,8 @@ class BookingDetailPage extends StatelessWidget {
             docId: docId,
             showCare: showCare,
             showPayment: showPayment,
+            initialTab: initialTab,
+            initialServiceSection: initialServiceSection,
           ),
         );
       },
@@ -150,8 +157,12 @@ class _BookingDetailBody extends StatefulWidget {
     required this.docId,
     this.showCare = false,
     this.showPayment = false,
+    this.initialTab,
+    this.initialServiceSection = 0,
   });
   final bool showCare, showPayment;
+  final BookingDetailTab? initialTab;
+  final int initialServiceSection;
 
   final Map<String, dynamic> data;
   final String docId;
@@ -164,11 +175,13 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(
     length: BookingDetailTab.values.length,
-    initialIndex: widget.showPayment
-        ? BookingDetailTab.payment.index
-        : widget.showCare
-        ? BookingDetailTab.services.index
-        : 0,
+    initialIndex:
+        widget.initialTab?.index ??
+        (widget.showPayment
+            ? BookingDetailTab.payment.index
+            : widget.showCare
+            ? BookingDetailTab.services.index
+            : 0),
     vsync: this,
   );
   final TextEditingController _last5Controller = TextEditingController();
@@ -360,248 +373,270 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                   ),
                 ],
               ),
-              body: BookingDetailTabs(
-                brand: BookingDetailShopBrand(booking: data),
-                controller: _tabs,
-                overviewController: _scrollController,
-                view: view,
-                overview: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final summary = BookingDetailSummaryCard(
-                      view: view,
-                      onOpenCare: () =>
-                          _tabs.index = BookingDetailTab.services.index,
-                      onCancel: () => _onCancel(view),
-                      onOpenPayment: () {
-                        _focusPaymentAction = true;
-                        _scrollToFinance();
-                      },
-                      onContactShop: _scrollToMessageSection,
-                      onRequestRefund: () => _onRequestRefund(view),
-                    );
-                    final next = <Widget>[
-                      if (BookingServiceTask.fromBooking(view.raw).isNotEmpty ||
-                          SafeParse.parseMap(
-                            view.raw['medication'],
-                          ).isNotEmpty ||
-                          SafeParse.parseMap(
-                            view.raw['medicationRequest'],
-                          ).isNotEmpty)
-                        BookingDetailCard(
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.event_available_outlined),
-                            title: const Text('照護時程與結果'),
-                            subtitle: const Text('查看用藥、陪玩與服務紀錄'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () =>
-                                _tabs.index = BookingDetailTab.services.index,
-                          ),
-                        ),
-                      FutureBuilder<PreArrivalGuideModel>(
-                        future: _guideFuture,
-                        builder: (context, snapshot) => BookingDetailGuideEntry(
+              body: FutureBuilder<DailyCareSettingModel>(
+                future: _dailyCareSettingFuture,
+                builder: (context, careSnapshot) {
+                  final setting = careSnapshot.data;
+                  final showReports =
+                      setting != null &&
+                      BookingDetailCareReports.isAvailable(view, setting);
+                  return BookingDetailTabs(
+                    care: showReports
+                        ? BookingDetailCareReports(
+                            view: view,
+                            setting: setting,
+                            bookingId: widget.docId,
+                          )
+                        : null,
+                    brand: BookingDetailShopBrand(booking: data),
+                    controller: _tabs,
+                    overviewController: _scrollController,
+                    view: view,
+                    overview: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final summary = BookingDetailSummaryCard(
                           view: view,
-                          guide: snapshot.data,
-                        ),
-                      ),
-                      BookingDetailPreparationSection(
-                        view: view,
-                        onOpenTerms: () => _openTerms(view),
-                        onOpenPayment: _scrollToFinance,
-                      ),
-                      BookingDetailMessagePreview(
-                        view: view,
-                        bookingId: widget.docId,
-                        sectionKey: _messageSectionKey,
-                      ),
-                      BookingDetailCompletionSection(
-                        showNote: false,
-                        view: view,
-                        bookingId: widget.docId,
-                      ),
-                    ];
-                    if (constraints.maxWidth < 760) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [summary, ...next],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 3, child: summary),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: next,
+                          onOpenCare: () => _tabs.index = showReports
+                              ? BookingDetailTab.care.index
+                              : BookingDetailTab.services.index,
+                          onCancel: () => _onCancel(view),
+                          onOpenPayment: () {
+                            _focusPaymentAction = true;
+                            _scrollToFinance();
+                          },
+                          onContactShop: _scrollToMessageSection,
+                          onRequestRefund: () => _onRequestRefund(view),
+                        );
+                        final next = <Widget>[
+                          if (BookingServiceTask.fromBooking(
+                                view.raw,
+                              ).isNotEmpty ||
+                              SafeParse.parseMap(
+                                view.raw['medication'],
+                              ).isNotEmpty ||
+                              SafeParse.parseMap(
+                                view.raw['medicationRequest'],
+                              ).isNotEmpty)
+                            BookingDetailCard(
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                  Icons.event_available_outlined,
+                                ),
+                                title: const Text('照護時程與結果'),
+                                subtitle: const Text('查看用藥、陪玩與服務紀錄'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _tabs.index =
+                                    BookingDetailTab.services.index,
+                              ),
+                            ),
+                          FutureBuilder<PreArrivalGuideModel>(
+                            future: _guideFuture,
+                            builder: (context, snapshot) =>
+                                BookingDetailGuideEntry(
+                                  view: view,
+                                  guide: snapshot.data,
+                                ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                guests: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    BookingDetailCustomerPetSection(
-                      data: data,
-                      view: view,
-                      showFullDetails: true,
-                    ),
-                    if (view.showCustomerSubmitFormOnCustomerPage)
-                      OrderFormAnswersView(
-                        orderRaw: view.customerSubmitFormRaw,
-                        petAnswersByPetId: view.customerPetFormAnswers,
-                        pets: view.pets,
-                        theme: ShopFrontendTheme.of(context).home,
-                        orderTitle: '訂單資訊',
-                        collapsible: false,
-                        initiallyExpanded: false,
-                      ),
-                    if (view.showCustomerNote)
-                      BookingDetailCard(
-                        child: Column(
+                          BookingDetailPreparationSection(
+                            view: view,
+                            onOpenTerms: () => _openTerms(view),
+                            onOpenPayment: _scrollToFinance,
+                          ),
+                          BookingDetailMessagePreview(
+                            view: view,
+                            bookingId: widget.docId,
+                            sectionKey: _messageSectionKey,
+                          ),
+                          BookingDetailCompletionSection(
+                            showNote: false,
+                            view: view,
+                            bookingId: widget.docId,
+                          ),
+                        ];
+                        if (constraints.maxWidth < 760) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [summary, ...next],
+                          );
+                        }
+                        return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const BookingDetailSectionTitle('預約備註'),
-                            const SizedBox(height: 8),
-                            Text(view.customerNote),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                services: CustomerCareSections(
-                  reports: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      BookingCareActivity(
-                        bookingId: widget.docId,
-                        booking: view.raw,
-                        recordedOnly: false,
-                      ),
-                      FutureBuilder<DailyCareSettingModel>(
-                        future: _dailyCareSettingFuture,
-                        builder:
-                            (
-                              BuildContext context,
-                              AsyncSnapshot<DailyCareSettingModel> careSnap,
-                            ) {
-                              final DailyCareSettingModel setting =
-                                  careSnap.data ??
-                                  const DailyCareSettingModel();
-                              return BookingDetailStayServicesSection(
-                                view: view,
-                                bookingId: widget.docId,
-                                daycareCareEnabled: setting.daycareEnabled,
-                              );
-                            },
-                      ),
-                    ],
-                  ),
-                  medication: _customerMedicationPanel(view),
-                  addons: BookingDetailBookedServices(view: view),
-                ),
-                payment: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                      stream: shopId.isEmpty
-                          ? const Stream.empty()
-                          : FirebaseFirestore.instance
-                                .collection('shops')
-                                .doc(shopId)
-                                .snapshots(),
-                      builder:
-                          (
-                            BuildContext context,
-                            AsyncSnapshot<
-                              DocumentSnapshot<Map<String, dynamic>>
-                            >
-                            shopSnapshot,
-                          ) {
-                            final Map<String, dynamic> shopData =
-                                SafeParse.parseMap(shopSnapshot.data?.data());
-                            final ShopPaymentCatalog catalog =
-                                BookingSettlementMath.isSettlementConfirmed(
-                                  view.raw,
-                                )
-                                ? ShopPaymentMethods.settlementTopUpCatalog(
-                                    shopData: shopData,
-                                    serviceType: view.isDaycare
-                                        ? PolicyApplicableService.daycare
-                                        : PolicyApplicableService.accommodation,
-                                  )
-                                : ShopPaymentMethods.resolve(
-                                    shopData: shopData,
-                                    serviceType: view.isDaycare
-                                        ? PolicyApplicableService.daycare
-                                        : PolicyApplicableService.accommodation,
-                                    daycareDepositType: SafeParse.parseString(
-                                      view.raw['daycareDepositType'] ??
-                                          view.raw['depositType'],
-                                    ),
-                                  );
-                            final BookingDetailShopPaymentFlags flags =
-                                BookingDetailShopPaymentFlags(
-                                  catalog: catalog,
-                                  bookingAllowsOnlinePayment:
-                                      view.canCreateOnlinePaymentCandidate,
-                                );
-                            if (_focusPaymentAction &&
-                                _tabs.index == BookingDetailTab.payment.index &&
-                                (view.showBankTransferForm ||
-                                    shopSnapshot.connectionState !=
-                                        ConnectionState.waiting)) {
-                              _focusPaymentAction = false;
-                              _schedulePaymentScroll();
-                            }
-                            return KeyedSubtree(
-                              key: _financeKey,
-                              child: BookingDetailFinanceSection(
-                                paymentActionKey: _paymentActionKey,
-                                showFeeDetailsInitially: true,
-                                onOpenServices: () => _tabs.index =
-                                    BookingDetailTab.services.index,
-                                view: view,
-                                bookingId: widget.docId,
-                                shopFlags: flags,
-                                last5Controller: _last5Controller,
-                                loading: _loading,
-                                creatingPayment: _creatingPayment,
-                                onUploadImage: _uploadImage,
-                                hasPendingProof: _pendingProof != null,
-                                selectedProofBytes: _selectedProofBytes,
-                                onSubmitDeposit: _submitDeposit,
-                                onDeleteTransferImage:
-                                    _remindPaymentProofCannotDelete,
-                                onChangePayment: () => _showChangePaymentSheet(
-                                  booking: data,
-                                  flags: flags,
-                                ),
-                                onPayOnline: () =>
-                                    PaymentMethodType.isOnlinePayment(
-                                          view.paymentMethod,
-                                        ) &&
-                                        catalog.isEnabled(view.paymentMethod)
-                                    ? _createRemainingPayment(
-                                        booking: data,
-                                        paymentMethod: view.paymentMethod,
-                                      )
-                                    : _showOnlinePaymentMethodSheet(
-                                        booking: data,
-                                        flags: flags,
-                                      ),
+                            Expanded(flex: 3, child: summary),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: next,
                               ),
-                            );
-                          },
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    BookingDetailPointsCard(booking: data),
-                  ],
-                ),
+                    guests: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        BookingDetailCustomerPetSection(
+                          data: data,
+                          view: view,
+                          showFullDetails: true,
+                        ),
+                        if (view.showCustomerSubmitFormOnCustomerPage)
+                          OrderFormAnswersView(
+                            orderRaw: view.customerSubmitFormRaw,
+                            petAnswersByPetId: view.customerPetFormAnswers,
+                            pets: view.pets,
+                            theme: ShopFrontendTheme.of(context).home,
+                            orderTitle: '訂單資訊',
+                            collapsible: false,
+                            initiallyExpanded: false,
+                          ),
+                        if (view.showCustomerNote)
+                          BookingDetailCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const BookingDetailSectionTitle('預約備註'),
+                                const SizedBox(height: 8),
+                                Text(view.customerNote),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    services: CustomerCareSections(
+                      initialSection: widget.initialServiceSection,
+                      reports: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          BookingCareActivity(
+                            bookingId: widget.docId,
+                            booking: view.raw,
+                            recordedOnly: false,
+                          ),
+                          BookingDetailStayServicesSection(
+                            view: view,
+                            bookingId: widget.docId,
+                            daycareCareEnabled:
+                                setting?.daycareEnabled ?? false,
+                          ),
+                        ],
+                      ),
+                      medication: _customerMedicationPanel(view),
+                      addons: BookingDetailBookedServices(view: view),
+                    ),
+                    payment: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          stream: shopId.isEmpty
+                              ? const Stream.empty()
+                              : FirebaseFirestore.instance
+                                    .collection('shops')
+                                    .doc(shopId)
+                                    .snapshots(),
+                          builder:
+                              (
+                                BuildContext context,
+                                AsyncSnapshot<
+                                  DocumentSnapshot<Map<String, dynamic>>
+                                >
+                                shopSnapshot,
+                              ) {
+                                final Map<String, dynamic> shopData =
+                                    SafeParse.parseMap(
+                                      shopSnapshot.data?.data(),
+                                    );
+                                final ShopPaymentCatalog catalog =
+                                    BookingSettlementMath.isSettlementConfirmed(
+                                      view.raw,
+                                    )
+                                    ? ShopPaymentMethods.settlementTopUpCatalog(
+                                        shopData: shopData,
+                                        serviceType: view.isDaycare
+                                            ? PolicyApplicableService.daycare
+                                            : PolicyApplicableService
+                                                  .accommodation,
+                                      )
+                                    : ShopPaymentMethods.resolve(
+                                        shopData: shopData,
+                                        serviceType: view.isDaycare
+                                            ? PolicyApplicableService.daycare
+                                            : PolicyApplicableService
+                                                  .accommodation,
+                                        daycareDepositType:
+                                            SafeParse.parseString(
+                                              view.raw['daycareDepositType'] ??
+                                                  view.raw['depositType'],
+                                            ),
+                                      );
+                                final BookingDetailShopPaymentFlags flags =
+                                    BookingDetailShopPaymentFlags(
+                                      catalog: catalog,
+                                      bookingAllowsOnlinePayment:
+                                          view.canCreateOnlinePaymentCandidate,
+                                    );
+                                if (_focusPaymentAction &&
+                                    _tabs.index ==
+                                        BookingDetailTab.payment.index &&
+                                    (view.showBankTransferForm ||
+                                        shopSnapshot.connectionState !=
+                                            ConnectionState.waiting)) {
+                                  _focusPaymentAction = false;
+                                  _schedulePaymentScroll();
+                                }
+                                return KeyedSubtree(
+                                  key: _financeKey,
+                                  child: BookingDetailFinanceSection(
+                                    paymentActionKey: _paymentActionKey,
+                                    showFeeDetailsInitially: true,
+                                    onCancel: () => _onCancel(view),
+                                    onOpenServices: () => _tabs.index =
+                                        BookingDetailTab.services.index,
+                                    view: view,
+                                    bookingId: widget.docId,
+                                    shopFlags: flags,
+                                    last5Controller: _last5Controller,
+                                    loading: _loading,
+                                    creatingPayment: _creatingPayment,
+                                    onUploadImage: _uploadImage,
+                                    hasPendingProof: _pendingProof != null,
+                                    selectedProofBytes: _selectedProofBytes,
+                                    onSubmitDeposit: _submitDeposit,
+                                    onDeleteTransferImage:
+                                        _remindPaymentProofCannotDelete,
+                                    onChangePayment: () =>
+                                        _showChangePaymentSheet(
+                                          booking: data,
+                                          flags: flags,
+                                        ),
+                                    onPayOnline: () =>
+                                        PaymentMethodType.isOnlinePayment(
+                                              view.paymentMethod,
+                                            ) &&
+                                            catalog.isEnabled(
+                                              view.paymentMethod,
+                                            )
+                                        ? _createRemainingPayment(
+                                            booking: data,
+                                            paymentMethod: view.paymentMethod,
+                                          )
+                                        : _showOnlinePaymentMethodSheet(
+                                            booking: data,
+                                            flags: flags,
+                                          ),
+                                  ),
+                                );
+                              },
+                        ),
+                        BookingDetailPointsCard(booking: data),
+                      ],
+                    ),
+                  );
+                },
               ),
             );
           },
@@ -645,6 +680,11 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
     await showBookingRefundRequestSheet(
       context: context,
       shopId: view.shopId,
+      cancellation: true,
+      paymentUnderReview: const [
+        'pending',
+        'pending_review',
+      ].contains(view.depositStatus),
       onGoToMessages: () {
         _scrollToMessageSection();
         Navigator.push<void>(
@@ -710,6 +750,10 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
   }
 
   Future<void> _onCancel(BookingDetailViewData view) async {
+    if (view.contactShopInsteadOfCancel) {
+      await _onRequestRefund(view);
+      return;
+    }
     if (view.paidCancelNeedsRefundHint) {
       final bool? go = await showDialog<bool>(
         context: context,
@@ -1315,6 +1359,7 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
       if (!mounted) return;
       final settled = BookingSettlementMath.isSettlementConfirmed(bookingData);
       final initial = BookingPaymentStatus.initialPaymentChoice(bookingData);
+      if (!settled && initial.settled) throw StateError('這筆付款已確認，無法重新回傳');
       final purpose = settled ? 'balance' : initial.purpose;
       final amount = settled
           ? BookingSettlementMath.remainingDue(data: bookingData)
@@ -1327,6 +1372,13 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
         return;
       }
       final bytes = _selectedProofBytes;
+      if (!settled &&
+          bookingData['depositStatus'] == 'needs_correction' &&
+          bytes == null &&
+          pending == null) {
+        throw StateError('請重新選擇正確的轉帳照片再送出');
+      }
+
       final hasPhoto =
           bytes != null ||
           pending != null ||
@@ -1529,6 +1581,7 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
     Map<String, dynamic> data, {
     bool isDaycare = false,
   }) {
+    _expireTimer?.cancel();
     if (isDaycare) {
       return;
     }
@@ -1556,22 +1609,28 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
 class CustomerCareSections extends StatefulWidget {
   const CustomerCareSections({
     super.key,
-    required this.reports,
+    this.reports,
+    this.initialSection = 0,
     required this.medication,
     required this.addons,
   });
-  final Widget reports, medication, addons;
+  final Widget? reports;
+  final Widget medication, addons;
+  final int initialSection;
 
   @override
   State<CustomerCareSections> createState() => _CustomerCareSectionsState();
 }
 
 class _CustomerCareSectionsState extends State<CustomerCareSections> {
-  int _selected = 0;
+  late int _selected = widget.initialSection.clamp(
+    0,
+    widget.reports == null ? 1 : 2,
+  );
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['照護回報', '用藥安排', '加購內容'];
+    final labels = [if (widget.reports != null) '照護回報', '用藥安排', '加購內容'];
     final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1614,7 +1673,11 @@ class _CustomerCareSectionsState extends State<CustomerCareSections> {
             ],
           ),
         ),
-        [widget.reports, widget.medication, widget.addons][_selected],
+        [
+          if (widget.reports != null) widget.reports!,
+          widget.medication,
+          widget.addons,
+        ][_selected],
       ],
     );
   }

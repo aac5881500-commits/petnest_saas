@@ -180,7 +180,13 @@ class StoreBrandSettingsCard extends StatelessWidget {
           selected: style.markType == 'wordmark',
           onSelected: (_) => onChanged(style.copyWith(markType: 'wordmark')),
         ),
-        if (style.markType == 'wordmark')
+        ChoiceChip(
+          label: const Text('小圖示＋完整 Logo'),
+          selected: style.markType == 'wordmarkWithIcon',
+          onSelected: (_) =>
+              onChanged(style.copyWith(markType: 'wordmarkWithIcon')),
+        ),
+        if (style.usesWordmark)
           Wrap(
             spacing: 8,
             children: [
@@ -229,7 +235,8 @@ class StoreBrandSettingsCard extends StatelessWidget {
             ),
           ),
         ],
-        if (style.markType == 'builtinIcon') ...<Widget>[
+        if (style.markType == 'builtinIcon' ||
+            style.markType == 'wordmarkWithIcon') ...<Widget>[
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,

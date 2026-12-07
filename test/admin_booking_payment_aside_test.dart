@@ -44,10 +44,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       _wrap(
-        AdminBookingDetailPaymentAside(
-          data: _transfer(),
-          bookingId: 'b1',
-        ),
+        AdminBookingDetailPaymentAside(data: _transfer(), bookingId: 'b1'),
         width: 390,
       ),
     );
@@ -63,15 +60,30 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       _wrap(
-        AdminBookingDetailPaymentAside(
-          data: _transfer(),
-          bookingId: 'b1',
-        ),
+        AdminBookingDetailPaymentAside(data: _transfer(), bookingId: 'b1'),
         width: 1440,
       ),
     );
     await tester.pump();
     expect(find.text('查看完整交易'), findsOneWidget);
     expect(find.text('查看付款回傳照片'), findsOneWidget);
+  });
+  testWidgets('結算內憑證模式保留照片交易入口但不重列金額', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        AdminBookingDetailPaymentAside(
+          data: _transfer(),
+          bookingId: 'b',
+          evidenceOnly: true,
+        ),
+        width: 390,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('付款摘要'), findsNothing);
+    expect(find.text('應付總額'), findsNothing);
+    expect(find.text('NT\$ 2000'), findsNothing);
+    expect(find.text('查看完整交易'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

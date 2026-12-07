@@ -25,6 +25,7 @@ class DailyCarePhotoModel {
     required this.createdAt,
     this.localBytes,
     this.dailyCareRecordId = '',
+    this.taskKey = '',
     this.dateKey = '',
     this.previewBytes,
     this.uploadedByUid,
@@ -47,6 +48,7 @@ class DailyCarePhotoModel {
 
   /// 對應 daily_care_records 文件 ID
   final String dailyCareRecordId;
+  final String taskKey;
 
   /// 台北照護日 yyyyMMdd
   final String dateKey;
@@ -138,6 +140,7 @@ class DailyCarePhotoModel {
       shopId: _readString(map['shopId']),
       bookingId: _readString(map['bookingId']),
       dailyCareRecordId: _readString(map['dailyCareRecordId']),
+      taskKey: _readString(map['taskKey']),
       dateKey: _readCompactDateKey(map['dateKey']),
       roomId: _readString(map['roomId']),
       roomName: _readString(map['roomName']),
@@ -160,6 +163,7 @@ class DailyCarePhotoModel {
       'shopId': shopId,
       'bookingId': bookingId,
       'dailyCareRecordId': dailyCareRecordId,
+      if (taskKey.isNotEmpty) 'taskKey': taskKey,
       'dateKey': dateKey.isNotEmpty
           ? dateKey
           : DailyCareDateHelper.recordIdDateKey(recordDate),

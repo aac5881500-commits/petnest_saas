@@ -1,3 +1,5 @@
+import '../models/daily_care_photo_composition.dart';
+import 'daily_care_composed_photo.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../models/daily_care_photo_model.dart';
@@ -9,10 +11,12 @@ class DailyCarePhotoGallery extends StatelessWidget {
     required this.photos,
     this.style = '',
     this.radius = 10,
+    this.composition = const DailyCarePhotoComposition(),
   });
   final List<DailyCarePhotoModel> photos;
   final String style;
   final double radius;
+  final DailyCarePhotoComposition composition;
 
   static ImageProvider? provider(DailyCarePhotoModel photo) {
     if (photo.retentionEnded) return null;
@@ -100,14 +104,10 @@ class DailyCarePhotoGallery extends StatelessWidget {
                   )
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(radius / 2),
-                    child: Image(
-                      image: image,
-                      width: double.infinity,
-                      height: double.infinity,
+                    child: DailyCareComposedPhoto(
+                      photo: photo,
+                      crop: composition.crop(photo.id),
                       fit: fit,
-                      errorBuilder: (_, e, s) => const Center(
-                        child: Icon(Icons.broken_image_outlined),
-                      ),
                     ),
                   ),
           ),
@@ -118,6 +118,7 @@ class DailyCarePhotoGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photos = composition.arrange(this.photos);
     // New sessions are limited to 3 by the upload service; do not hide legacy photos.
     if (photos.isEmpty) return const SizedBox.shrink();
     if (style == 'storybook' || style == 'magazine') {

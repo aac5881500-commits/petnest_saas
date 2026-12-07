@@ -20,12 +20,14 @@ class PreArrivalGuidePage extends StatefulWidget {
     this.embedded = false,
     this.shortcut,
     this.backLabel = '返回訂單',
+    this.askToPinOnReturn = true,
   });
 
   final PreArrivalGuideModel guide;
   final bool embedded;
   final PreArrivalShortcut? shortcut;
   final String backLabel;
+  final bool askToPinOnReturn;
 
   /// Null for shop previews: preview checks never alter customer progress.
   final String? progressScope;
@@ -40,6 +42,7 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
   SharedPreferences? _preferences;
   bool _ready = false;
   bool _leaving = false;
+  bool _pinSaving = false;
   late final Future<void> _progressLoad;
   Future<void> _writeQueue = Future<void>.value();
   String? get _storageKey => widget.progressScope == null
@@ -103,6 +106,21 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
     await _writeQueue;
   }
 
+  Future<void> _pinToHome() async {
+    final shortcut = widget.shortcut;
+    final prefs = _preferences;
+    if (shortcut == null || prefs == null || _pinSaving) return;
+    setState(() => _pinSaving = true);
+    final saved = await shortcut.saveChoice(prefs, true);
+    if (!mounted) return;
+    setState(() => _pinSaving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(saved ? '已加入店家首頁，入住前可從首頁繼續準備。' : '目前無法儲存首頁設定，請再試一次。'),
+      ),
+    );
+  }
+
   Future<void> _returnToOrder() async {
     if (_leaving) return;
     _leaving = true;
@@ -112,7 +130,10 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
       if (!mounted) return;
       final shortcut = widget.shortcut;
       final prefs = _preferences;
-      if (shortcut != null && prefs != null && shortcut.choice(prefs) == null) {
+      if (widget.askToPinOnReturn &&
+          shortcut != null &&
+          prefs != null &&
+          shortcut.choice(prefs) == null) {
         final choice = await showModalBottomSheet<bool>(
           context: context,
           showDragHandle: true,
@@ -175,7 +196,34 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
         return PreArrivalAppearanceSurface(
           guide: guide,
           builder: (context) {
+            final pinned =
+                _preferences != null &&
+                widget.shortcut?.choice(_preferences!) == true;
             final page = Scaffold(
+              bottomNavigationBar: widget.shortcut != null && !widget.embedded
+                  ? SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: FilledButton.icon(
+                          onPressed: !_ready || _pinSaving || pinned
+                              ? null
+                              : _pinToHome,
+                          icon: Icon(
+                            pinned
+                                ? Icons.check_circle_outline
+                                : Icons.add_home_outlined,
+                          ),
+                          label: Text(
+                            pinned
+                                ? '已加入店家首頁'
+                                : _pinSaving
+                                ? '加入中…'
+                                : '加到店家首頁',
+                          ),
+                        ),
+                      ),
+                    )
+                  : null,
               backgroundColor: PreArrivalAppearanceScope.of(context).paper,
               appBar: guide.style == PreArrivalGuideStyle.classic
                   ? AppBar(

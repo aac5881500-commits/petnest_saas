@@ -69,16 +69,28 @@ Future<void> _openOrderReportPage(
 }
 
 class CareReportResultPage extends StatelessWidget {
-  const CareReportResultPage({super.key, required this.target, this.onBack});
+  const CareReportResultPage({
+    super.key,
+    required this.target,
+    this.onBack,
+    this.backLabel = '返回',
+  });
 
   final CareReportTarget target;
   final VoidCallback? onBack;
+  final String backLabel;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('訂單照護待辦'),
-      leading: onBack == null ? null : BackButton(onPressed: onBack),
+      leading: onBack == null
+          ? null
+          : IconButton(
+              tooltip: backLabel,
+              icon: const Icon(Icons.arrow_back),
+              onPressed: onBack,
+            ),
     ),
     body: Center(
       child: ConstrainedBox(

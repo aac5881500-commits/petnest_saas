@@ -13,7 +13,7 @@ import '../../../../core/services/daily_care_record_service.dart';
 import '../../../../core/models/daily_care_photo_model.dart';
 import '../../../../core/services/inspection_owner_context.dart';
 import '../../../../core/services/daily_care_setting_service.dart';
-import '../../../booking/pages/customer_daily_care_page.dart';
+import '../../../booking/widgets/booking_detail/booking_detail_tabs.dart';
 import 'home_diary_widgets.dart';
 import '../../../../core/models/booking_medication_task.dart';
 import '../../../../core/models/booking_service_task.dart';
@@ -104,9 +104,10 @@ class _StaysState extends State<_Stays> {
                   Column(
                     key: ValueKey(stay.id),
                     children: [
-                      if (!DailyCareEntitlement.explicitlyNoReports(
-                        stay.data(),
-                      ))
+                      if (settings.data?.enabled == true &&
+                          !DailyCareEntitlement.explicitlyNoReports(
+                            stay.data(),
+                          ))
                         _StayCard(
                           shopId: widget.shopId,
                           bookingId: stay.id,
@@ -122,7 +123,18 @@ class _StaysState extends State<_Stays> {
                             builder: (_) => BookingDetailPage(
                               data: stay.data(),
                               docId: stay.id,
-                              showCare: true,
+                              initialTab: BookingDetailTab.services,
+                              initialServiceSection: 0,
+                            ),
+                          ),
+                        ),
+                        onOpenAddons: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => BookingDetailPage(
+                              data: stay.data(),
+                              docId: stay.id,
+                              initialTab: BookingDetailTab.services,
+                              initialServiceSection: 2,
                             ),
                           ),
                         ),
@@ -224,14 +236,10 @@ class _StayCardState extends State<_StayCard> {
             ready: ready,
             onOpen: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => CustomerDailyCarePage(
-                  shopId: widget.shopId,
-                  bookingId: widget.bookingId,
-                  roomName: stay.roomName,
-                  initialDate: careDay,
-                  initialSessionIndex: done.isEmpty
-                      ? null
-                      : completed.last.sessionIndex,
+                builder: (_) => BookingDetailPage(
+                  data: widget.booking,
+                  docId: widget.bookingId,
+                  initialTab: BookingDetailTab.care,
                 ),
               ),
             ),
@@ -374,14 +382,10 @@ class _StayCardState extends State<_StayCard> {
                       label: const Text('查看回報'),
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => CustomerDailyCarePage(
-                            shopId: widget.shopId,
-                            bookingId: widget.bookingId,
-                            roomName: stay.roomName,
-                            initialDate: careDay,
-                            initialSessionIndex: done.isEmpty
-                                ? null
-                                : completed.last.sessionIndex,
+                          builder: (_) => BookingDetailPage(
+                            data: widget.booking,
+                            docId: widget.bookingId,
+                            initialTab: BookingDetailTab.care,
                           ),
                         ),
                       ),
@@ -466,10 +470,12 @@ class StayingServiceUpdates extends StatelessWidget {
     required this.theme,
     required this.onOpen,
     this.today,
+    this.onOpenAddons,
   });
   final Map<String, dynamic> booking;
   final HomeThemeModel theme;
   final VoidCallback onOpen;
+  final VoidCallback? onOpenAddons;
   final DateTime? today;
 
   @override
@@ -493,7 +499,13 @@ class StayingServiceUpdates extends StatelessWidget {
         .toList();
     final todayServices = services.where((task) => task.day == date).toList();
 
-    Widget entry(String title, IconData icon, int total, int recorded) {
+    Widget entry(
+      String title,
+      IconData icon,
+      int total,
+      int recorded,
+      VoidCallback open,
+    ) {
       final accent = theme.primaryColor;
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
@@ -505,7 +517,7 @@ class StayingServiceUpdates extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: onOpen,
+            onTap: open,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
               child: Row(
@@ -580,6 +592,7 @@ class StayingServiceUpdates extends StatelessWidget {
             Icons.medication_outlined,
             todayMedication.length,
             todayMedication.where((task) => task.result != 'pending').length,
+            onOpen,
           ),
         if (services.isNotEmpty)
           entry(
@@ -587,6 +600,7 @@ class StayingServiceUpdates extends StatelessWidget {
             Icons.auto_awesome_outlined,
             todayServices.length,
             todayServices.where((task) => !task.pending).length,
+            onOpenAddons ?? onOpen,
           ),
       ],
     );

@@ -2,8 +2,10 @@
 // 功能說明：店家後台共用狀態：聊天面板、草稿、預覽尺寸。不新增 Firestore 欄位。
 
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:petnest_saas/core/models/shop_chat_thread_model.dart';
 import 'package:petnest_saas/core/services/shop_chat_service.dart';
 import 'package:petnest_saas/features/shop/controllers/shop_chat_multi_dock_controller.dart';
@@ -13,6 +15,13 @@ class ShopAdminWorkspaceController extends ChangeNotifier {
   ShopAdminWorkspaceController({this.canUseChat = false});
 
   bool canUseChat;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _settingSub;
+  String _boundShop = '';
+  String _boundUid = '';
+  bool _permission = false;
+  bool _disposed = false;
+  int _settingsGeneration = 0;
+  bool get isDisposed => _disposed;
   String inboxFilter = 'inbox';
   String inboxQuery = '';
   ShopFrontendPhoneSize previewSize = ShopFrontendPhoneSize.live;
@@ -29,19 +38,85 @@ class ShopAdminWorkspaceController extends ChangeNotifier {
       unreadCount.value = 0;
       return;
     }
-    _unreadSub = ShopChatService.instance.watchShopUnreadTotal(shopId).listen((
-      int value,
-    ) {
-      unreadCount.value = value;
-    });
+    _unreadSub = ShopChatService.instance
+        .watchShopUnreadTotal(shopId)
+        .listen(
+          (int value) {
+            unreadCount.value = value;
+          },
+          onError: (Object error) {
+            unreadCount.value = 0;
+          },
+        );
+  }
+
+  void revokeChat() {
+    final generation = ++_settingsGeneration;
+    _permission = false;
+    canUseChat = false;
+    _settingSub?.cancel();
+    _settingSub = null;
+    _unreadSub?.cancel();
+    void finish() {
+      if (_disposed || generation != _settingsGeneration) return;
+      unreadCount.value = 0;
+      chat.suspend();
+      notifyListeners();
+    }
+
+    // A shop can change while the dashboard updates its widget tree.
+    // Notify the root overlay after that frame, never during ancestor build.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => finish());
+    } else {
+      finish();
+    }
   }
 
   void bindChat({required String shopId, required String uid}) {
-    bindUnread(shopId);
-    if (!canUseChat) {
-      return;
-    }
-    chat.attach(shopId: shopId, uid: uid);
+    final generation = ++_settingsGeneration;
+    _permission = canUseChat;
+    canUseChat = false;
+    _settingSub?.cancel();
+    _settingSub = FirebaseFirestore.instance
+        .collection('shops')
+        .doc(shopId)
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (snapshot) {
+            // Only acknowledged saved settings control the shared backend surface.
+            if (_disposed ||
+                generation != _settingsGeneration ||
+                snapshot.metadata.hasPendingWrites) {
+              return;
+            }
+            final allowed =
+                _permission && ShopChatService.isEnabled(snapshot.data());
+            if (allowed == canUseChat &&
+                _boundShop == shopId &&
+                _boundUid == uid) {
+              return;
+            }
+            canUseChat = allowed;
+            _boundShop = shopId;
+            _boundUid = uid;
+            bindUnread(shopId);
+            if (allowed) {
+              chat.attach(shopId: shopId, uid: uid);
+            } else {
+              chat.suspend();
+            }
+            notifyListeners();
+          },
+          onError: (Object error) {
+            if (_disposed || generation != _settingsGeneration) return;
+            canUseChat = false;
+            bindUnread('');
+            chat.suspend();
+            notifyListeners();
+          },
+        );
   }
 
   TextEditingController draftOf(String threadId) {
@@ -113,6 +188,8 @@ class ShopAdminWorkspaceController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _settingSub?.cancel();
     _unreadSub?.cancel();
     unreadCount.dispose();
     chat.dispose();

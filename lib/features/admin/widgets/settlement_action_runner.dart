@@ -331,6 +331,12 @@ class SettlementActionRunner {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setDialog) {
             return AlertDialog(
+              backgroundColor: const Color(0xFFFFFDFA),
+              surfaceTintColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
@@ -342,14 +348,14 @@ class SettlementActionRunner {
                   Container(
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
+                      color: const Color(0xFFF7E6D7),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       action == 'confirmRefund'
                           ? Icons.currency_exchange_rounded
                           : Icons.account_balance_wallet_outlined,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      color: const Color(0xFFA4563D),
                       size: 22,
                     ),
                   ),
@@ -366,7 +372,7 @@ class SettlementActionRunner {
                 ],
               ),
               content: SizedBox(
-                width: 360,
+                width: 400,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -375,9 +381,7 @@ class SettlementActionRunner {
                         width: double.infinity,
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: .07),
+                          color: const Color(0xFFF0F4EA),
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Column(
@@ -400,7 +404,7 @@ class SettlementActionRunner {
                                 fontSize: 30,
                                 height: 1.2,
                                 fontWeight: FontWeight.w800,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: const Color(0xFF496847),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -431,45 +435,26 @@ class SettlementActionRunner {
                         style: TextStyle(fontSize: 13, height: 1.5),
                       ),
                       const SizedBox(height: 18),
-                      DropdownButtonFormField<String>(
-                        initialValue: method,
-                        items: action == 'confirmRefund'
-                            ? SettlementAdjustDisplay.refundMethodOptions
-                                  .map(
-                                    (Map<String, String> item) =>
-                                        DropdownMenuItem<String>(
-                                          value: item['id'],
-                                          child: Text(item['title'] ?? ''),
-                                        ),
-                                  )
-                                  .toList()
-                            : const <DropdownMenuItem<String>>[
-                                DropdownMenuItem<String>(
-                                  value: 'cash',
-                                  child: Text('店內付款'),
-                                ),
-                                DropdownMenuItem<String>(
-                                  value: 'transfer',
-                                  child: Text('銀行轉帳'),
-                                ),
-                              ],
-                        onChanged: (String? value) {
-                          setDialog(() {
-                            method = value ?? 'cash';
-                          });
-                        },
-                        decoration: InputDecoration(
-                          labelText: action == 'confirmRefund'
-                              ? '退款方式'
-                              : '收款方式',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          action == 'confirmRefund' ? '選擇退款方式' : '選擇收款方式',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF4D4036),
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      SettlementMoneyMethodPicker(
+                        value: method,
+                        options: action == 'confirmRefund'
+                            ? SettlementAdjustDisplay.refundMethodOptions
+                            : const [
+                                {'id': 'cash', 'title': '店內付款'},
+                                {'id': 'transfer', 'title': '銀行轉帳'},
+                              ],
+                        onChanged: (value) => setDialog(() => method = value),
                       ),
                       if (action == 'confirmRefund' &&
                           method == SettlementAdjustDisplay.otherRefundMethod)
@@ -501,6 +486,14 @@ class SettlementActionRunner {
                   child: const Text('取消'),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFA4563D),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 14,
+                    ),
+                  ),
                   onPressed: amount > 0
                       ? () => Navigator.pop(context, true)
                       : null,
@@ -598,6 +591,114 @@ class SettlementActionRunner {
   String _fmt(Object? raw) {
     return DaycareTimeHelper.formatDateTimeOrUnrecorded(
       SafeParse.parseDate(raw),
+    );
+  }
+}
+
+/// Visible choices keep the receipt method available without opening a menu.
+class SettlementMoneyMethodPicker extends StatelessWidget {
+  const SettlementMoneyMethodPicker({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+  final String value;
+  final List<Map<String, String>> options;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final columns = options.length == 2 && bounds.maxWidth >= 260 ? 2 : 1;
+      final width = (bounds.maxWidth - (columns - 1) * 10) / columns;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final option in options)
+            SizedBox(width: width, child: _option(option)),
+        ],
+      );
+    },
+  );
+  Widget _option(Map<String, String> option) {
+    final id = option['id'] ?? '';
+    final selected = id == value;
+    final transfer =
+        id.toLowerCase().contains('transfer') ||
+        id.toLowerCase().contains('bank');
+    final title = option['title'] ?? '';
+    final other = title.contains('其他');
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? const Color(0xFFF8EBDD) : const Color(0xFFFAF8F4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? const Color(0xFFAE7253) : const Color(0xFFE9E2D8),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('money-method-$id'),
+          onTap: () => onChanged(id),
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      other
+                          ? Icons.more_horiz_rounded
+                          : transfer
+                          ? Icons.account_balance_outlined
+                          : Icons.payments_outlined,
+                      color: const Color(0xFF9B6647),
+                      size: 22,
+                    ),
+                    const Spacer(),
+                    Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked,
+                      color: selected
+                          ? const Color(0xFFA4563D)
+                          : const Color(0xFFB9B0A5),
+                      size: 20,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4D4036),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  option['subtitle'] ??
+                      (other
+                          ? '補充實際退款方式'
+                          : transfer
+                          ? '核對銀行交易後登錄'
+                          : '確認現場款項後登錄'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF81796D),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -3,8 +3,13 @@
 
 class BookingAddonsHelper {
   static bool isDepartureTimeAddon(Map<String, dynamic> option) =>
-      '${option['label'] ?? option['name'] ?? ''} ${option['desc'] ?? ''}'
-          .contains('退房');
+      switch (option['timeKind']) {
+        'departure' => true,
+        'arrival' => false,
+        _ =>
+          '${option['label'] ?? option['name'] ?? ''} ${option['desc'] ?? ''}'
+              .contains('退房'),
+      };
 
   static bool isStandardTimeAddon(Map<String, dynamic> option) {
     final label = (option['label'] ?? option['name'] ?? '').toString().trim();

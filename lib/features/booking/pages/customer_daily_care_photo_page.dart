@@ -1,3 +1,4 @@
+import '../../../core/models/care_photo_category.dart';
 // 檔案名稱：lib/features/booking/pages/customer_daily_care_photo_page.dart
 // 功能說明：讓會員在入住期間查看店家回報的照護照片。
 // 📷 客戶端每日照護照片頁
@@ -11,13 +12,15 @@ import '../../../core/models/daily_care_photo_model.dart';
 import '../../../core/services/daily_care_photo_service.dart';
 import 'customer_daily_care_download_page.dart';
 
-class CustomerDailyCarePhotoPage extends StatelessWidget {
+class CustomerDailyCarePhotoPage extends StatefulWidget {
   const CustomerDailyCarePhotoPage({
     super.key,
     required this.bookingId,
     required this.roomName,
     this.shopId = '',
     this.photoId,
+    this.initialCategory = CarePhotoCategory.all,
+    this.photosOverride,
   });
 
   final String bookingId;
@@ -25,6 +28,26 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
   final String shopId;
   final String? photoId;
 
+  final CarePhotoCategory initialCategory;
+  final Stream<List<DailyCarePhotoModel>>? photosOverride;
+  @override
+  State<CustomerDailyCarePhotoPage> createState() =>
+      _CustomerDailyCarePhotoPageState();
+}
+
+class _CustomerDailyCarePhotoPageState
+    extends State<CustomerDailyCarePhotoPage> {
+  late CarePhotoCategory _category = widget.initialCategory;
+  late final Stream<List<DailyCarePhotoModel>> _photos =
+      widget.photosOverride ??
+      DailyCarePhotoService.instance.streamBookingPhotos(
+        bookingId: widget.bookingId,
+        shopId: widget.shopId,
+      );
+  String get bookingId => widget.bookingId;
+  String get shopId => widget.shopId;
+  String get roomName => widget.roomName;
+  String? get photoId => widget.photoId;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -51,10 +74,7 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<List<DailyCarePhotoModel>>(
-        stream: DailyCarePhotoService.instance.streamBookingPhotos(
-          bookingId: bookingId,
-          shopId: shopId,
-        ),
+        stream: _photos,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -72,14 +92,12 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final List<DailyCarePhotoModel> photos =
+          final List<DailyCarePhotoModel> allPhotos =
               (snapshot.data ?? <DailyCarePhotoModel>[])
                   .where((photo) => photoId == null || photo.id == photoId)
                   .toList();
 
-          if (photos.isEmpty) {
-            return const _EmptyPhotoView();
-          }
+          final photos = allPhotos.where(_category.includes).toList();
 
           final Map<String, List<DailyCarePhotoModel>> grouped =
               <String, List<DailyCarePhotoModel>>{};
@@ -100,10 +118,34 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
             children: <Widget>[
               _headerCard(),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final category in CarePhotoCategory.values)
+                    ChoiceChip(
+                      label: Text(
+                        '${category.label} ${allPhotos.where(category.includes).length}',
+                      ),
+                      selected: _category == category,
+                      onSelected: (_) => setState(() => _category = category),
+                    ),
+                ],
+              ),
+              if (photos.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Text(
+                    '目前沒有${_category == CarePhotoCategory.all ? '照護' : _category.label}照片',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
 
-              if (photos.every(
-                (DailyCarePhotoModel photo) => photo.retentionEnded,
-              )) ...<Widget>[
+              if (photos.isNotEmpty &&
+                  photos.every(
+                    (DailyCarePhotoModel photo) => photo.retentionEnded,
+                  )) ...<Widget>[
                 const SizedBox(height: 12),
                 const Text(
                   '照片保存期限已結束',
@@ -163,9 +205,14 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text(
-                  '住宿照護照片',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                Text(
+                  _category == CarePhotoCategory.all
+                      ? '住宿照護照片'
+                      : '${_category.label}照片',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -241,8 +288,8 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: photos.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: MediaQuery.sizeOf(context).width < 600 ? 3 : 5,
               crossAxisSpacing: 7,
               mainAxisSpacing: 7,
               childAspectRatio: 1,
@@ -404,40 +451,6 @@ class CustomerDailyCarePhotoPage extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _EmptyPhotoView extends StatelessWidget {
-  const _EmptyPhotoView();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              Icons.photo_library_outlined,
-              size: 54,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              '目前還沒有照護照片',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '店家上傳照護照片後，會顯示在這裡。',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

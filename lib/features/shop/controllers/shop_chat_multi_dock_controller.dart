@@ -92,6 +92,38 @@ class ShopChatMultiDockController extends ChangeNotifier {
     persist();
   }
 
+  int _generation = 0;
+  bool _restored = false;
+  final ValueNotifier<ShopChatThreadModel?> incoming = ValueNotifier(null);
+  final Map<String, ShopChatThreadModel> _previousInbox = {};
+  bool _inboxInitialized = false;
+  final Set<String> minimizedIds = <String>{};
+  void minimizeWindow(String id) {
+    minimizedIds.add(id);
+    persist();
+    notifyListeners();
+  }
+
+  void restoreWindow(String id) {
+    minimizedIds.remove(id);
+    dockOpen = true;
+    dockMinimized = false;
+    notifyListeners();
+  }
+
+  void suspend() {
+    _generation++;
+    _inboxInitialized = false;
+    incoming.value = null;
+    _inboxSub?.cancel();
+    _inboxSub = null;
+    _captureAllDrafts();
+    inboxOpen = false;
+    dockOpen = false;
+    dockMinimized = false;
+    notifyListeners();
+  }
+
   final Map<String, GlobalKey> windowKeys = <String, GlobalKey>{};
 
   bool inboxOpen = false;
@@ -149,27 +181,42 @@ class ShopChatMultiDockController extends ChangeNotifier {
     required String uid,
     bool listenInbox = true,
   }) async {
+    final generation = ++_generation;
     if (_shopId != shopId || _uid != uid) {
       _clearMemory();
+      _restored = false;
     }
     _shopId = shopId;
     _uid = uid;
-    await restore();
+    if (!_restored) {
+      await restore(generation: generation);
+      if (_disposed || generation != _generation) return;
+      _restored = true;
+    }
+    if (_disposed || generation != _generation) return;
     if (listenInbox) {
       _inboxSub?.cancel();
       _inboxSub = ShopChatService.instance
           .watchShopInbox(shopId)
-          .listen(ingestInbox);
+          .listen(
+            ingestInbox,
+            onError: (Object error) {
+              debugPrint('Chat inbox unavailable: $error');
+            },
+          );
     }
   }
 
-  Future<void> restore() async {
+  Future<void> restore({int? generation}) async {
     if (_uid.isEmpty || _shopId.isEmpty) {
       notifyListeners();
       return;
     }
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (_disposed || (generation != null && generation != _generation)) {
+        return;
+      }
       final String raw = prefs.getString(prefsKey(_uid, _shopId)) ?? '';
       if (raw.isEmpty) {
         notifyListeners();
@@ -199,14 +246,27 @@ class ShopChatMultiDockController extends ChangeNotifier {
                 useSingleWorkspace ? maxSlots : ShopChatLayout.desktopSlotMax,
               ),
         );
+      if (!useSingleWorkspace) {
+        final restoredWindows = <String>{
+          ...openIds,
+          ...slotIds,
+        }.take(maxSlots).toList();
+        openIds
+          ..clear()
+          ..addAll(restoredWindows);
+        slotIds.clear();
+        // Old sidebar open state must not recreate a full-height side panel.
+      }
       lastActiveAt
         ..clear()
         ..addAll(_readTimes(map['active']));
       drafts
         ..clear()
         ..addAll(_readDrafts(map['drafts']));
-      inboxOpen = map['inboxOpen'] == true;
-      dockOpen = map['dockOpen'] == true;
+      inboxOpen = false;
+      dockOpen =
+          map['dockOpen'] == true ||
+          (!useSingleWorkspace && openIds.isNotEmpty);
       dockMinimized = map['dockMinimized'] == true;
       if (useSingleWorkspace) {
         final restored = <String>{
@@ -256,14 +316,28 @@ class ShopChatMultiDockController extends ChangeNotifier {
     final Map<String, ShopChatThreadModel> byId = <String, ShopChatThreadModel>{
       for (final ShopChatThreadModel thread in threads) thread.id: thread,
     };
-    final List<String> staleInputs = <String>[];
+    if (_inboxInitialized) {
+      for (final thread in threads) {
+        final previous = _previousInbox[thread.id];
+        if (thread.lastSenderType == 'customer' &&
+            thread.shopUnreadCount > 0 &&
+            (previous == null ||
+                previous.lastMessageAt != thread.lastMessageAt ||
+                previous.lastMessage != thread.lastMessage ||
+                previous.shopUnreadCount < thread.shopUnreadCount)) {
+          incoming.value = thread;
+          break;
+        }
+      }
+    }
+    _inboxInitialized = true;
+    _previousInbox
+      ..clear()
+      ..addAll(byId);
     for (final String id in List<String>.from(openIds)) {
       final ShopChatThreadModel? thread = byId[id];
       if (thread != null) {
         snapshots[id] = thread;
-      } else if (threads.isNotEmpty) {
-        _detachWindow(id, keepDraft: true);
-        staleInputs.add(id);
       }
     }
     for (final String id in List<String>.from(slotIds)) {
@@ -273,9 +347,6 @@ class ShopChatMultiDockController extends ChangeNotifier {
       }
     }
     notifyListeners();
-    for (final String id in staleInputs) {
-      _disposeInput(id);
-    }
   }
 
   ShopChatOpenResult openFromInbox(ShopChatThreadModel thread) {
@@ -287,6 +358,7 @@ class ShopChatMultiDockController extends ChangeNotifier {
       );
     }
     snapshots[thread.id] = thread;
+    minimizedIds.remove(thread.id);
     dockOpen = true;
     dockMinimized = false;
     if (openIds.contains(thread.id)) {
@@ -348,12 +420,8 @@ class ShopChatMultiDockController extends ChangeNotifier {
     if (!openIds.contains(threadId)) {
       return;
     }
-    final bool alreadyFront = openIds.first == threadId;
-    _moveToFront(threadId);
+    lastActiveAt[threadId] = DateTime.now();
     persist();
-    if (!alreadyFront) {
-      notifyListeners();
-    }
   }
 
   void closeWindow(String threadId) {
@@ -539,13 +607,17 @@ class ShopChatMultiDockController extends ChangeNotifier {
       drafts.remove(threadId);
     }
     openIds.remove(threadId);
+    minimizedIds.remove(threadId);
     lastActiveAt.remove(threadId);
     liveMessageListeners.remove(threadId);
     windowKeys.remove(threadId);
   }
 
   void _disposeInput(String threadId) {
-    _inputs.remove(threadId)?.dispose();
+    final input = _inputs.remove(threadId);
+    if (input != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => input.dispose());
+    }
   }
 
   void _clearMemory() {
@@ -555,7 +627,11 @@ class ShopChatMultiDockController extends ChangeNotifier {
       input.dispose();
     }
     _inputs.clear();
+    _previousInbox.clear();
+    _inboxInitialized = false;
+    incoming.value = null;
     openIds.clear();
+    minimizedIds.clear();
     slotIds.clear();
     lastActiveAt.clear();
     snapshots.clear();
@@ -601,6 +677,8 @@ class ShopChatMultiDockController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
+    incoming.dispose();
     _highlightTimer?.cancel();
     _inboxSub?.cancel();
     for (final TextEditingController input in _inputs.values) {

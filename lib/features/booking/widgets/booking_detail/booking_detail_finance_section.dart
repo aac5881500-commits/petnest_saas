@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+import '../../../../core/widgets/booking_charge_summary.dart';
+import 'booking_medication_charge_reconciliation.dart';
 
 // 檔案名稱：lib/features/booking/widgets/booking_detail/booking_detail_finance_section.dart
 // 功能說明：費用與付款：摘要、付款操作、明細展開、轉帳、付款紀錄、退房追加費用。
@@ -10,7 +11,6 @@ import 'package:petnest_saas/core/models/payment_gateway_status.dart';
 import 'package:petnest_saas/core/models/payment_model.dart';
 import 'package:petnest_saas/core/services/booking_settlement_math.dart';
 import 'package:petnest_saas/core/services/payment_service.dart';
-import 'package:petnest_saas/core/services/settlement_adjust_display.dart';
 import 'package:petnest_saas/core/services/shop_payment_methods.dart';
 import 'package:petnest_saas/core/utils/safe_parse.dart';
 import 'package:petnest_saas/core/widgets/booking_payment_deadline_banner.dart';
@@ -64,6 +64,7 @@ class BookingDetailFinanceSection extends StatefulWidget {
     this.selectedProofBytes,
     this.showFeeDetailsInitially = false,
     this.onOpenServices,
+    this.onCancel,
   });
 
   final BookingDetailViewData view;
@@ -82,6 +83,7 @@ class BookingDetailFinanceSection extends StatefulWidget {
   final Uint8List? selectedProofBytes;
   final bool showFeeDetailsInitially;
   final VoidCallback? onOpenServices;
+  final VoidCallback? onCancel;
 
   @override
   State<BookingDetailFinanceSection> createState() =>
@@ -93,6 +95,17 @@ class _BookingDetailFinanceSectionState
   late bool _detailsOpen = widget.showFeeDetailsInitially;
   bool _paymentsOpen = false;
   bool _extraOpen = false;
+  bool _revisingProof = false;
+
+  @override
+  void didUpdateWidget(covariant BookingDetailFinanceSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.view.raw['depositSubmittedAt'] !=
+            widget.view.raw['depositSubmittedAt'] ||
+        !widget.view.canRevisePaymentProof) {
+      _revisingProof = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,39 +121,67 @@ class _BookingDetailFinanceSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const BookingDetailSectionTitle('費用總覽'),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: BookingDetailUi.of(context).iconSoft,
-              borderRadius: BorderRadius.circular(16),
+          const BookingDetailSectionTitle('費用與付款'),
+          if (view.hasEarlyCheckout) ...[
+            const SizedBox(height: 8),
+            Text(
+              view.earlyCheckoutLabel,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: BookingDetailUi.of(context).primary,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  view.totalAmountLabel,
-                  style: TextStyle(
-                    fontSize: BookingDetailUi.captionSize,
-                    color: BookingDetailUi.of(context).muted,
+            const Text('原訂房費保留，減收與最終補款／退款以下方結算明細為準。'),
+          ],
+          if (!view.isDaycare)
+            BookingChargeSummary(
+              booking: view.raw,
+              totalOverride: view.displayOrderTotal,
+            )
+          else ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: BookingDetailUi.of(context).iconSoft,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    view.totalAmountLabel,
+                    style: TextStyle(
+                      fontSize: BookingDetailUi.captionSize,
+                      color: BookingDetailUi.of(context).muted,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'NT\$ ${view.displayOrderTotal}',
-                  style: TextStyle(
-                    fontSize: 30,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    color: BookingDetailUi.of(context).text,
+                  const SizedBox(height: 8),
+                  Text(
+                    'NT\$ ${view.displayOrderTotal}',
+                    style: TextStyle(
+                      fontSize: 30,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: BookingDetailUi.of(context).text,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+            _toggle(
+              title: _detailsOpen ? '收起費用組成' : '查看費用組成與加購',
+              open: _detailsOpen,
+              onTap: () => setState(() => _detailsOpen = !_detailsOpen),
+            ),
+            if (_detailsOpen) ...[
+              _feeDetails(view, includeTotal: false),
+              if (hasMedication && medication['finalized'] != true)
+                Text(_medicationFeeNote(medication, activeMedication)),
+            ],
+          ],
           if (view.daycareBillingRuleText.isNotEmpty) ...<Widget>[
             const SizedBox(height: 4),
             Text(
@@ -159,13 +200,27 @@ class _BookingDetailFinanceSectionState
               'NT\$ ${view.dueNowAmount}',
               valueColor: BookingDetailUi.of(context).primary,
             )
-          else if (view.payAmountType == 'full' &&
+          else if (!BookingSettlementMath.isSettlementConfirmed(view.raw) &&
+              view.payAmountType == 'full' &&
               !view.isPaidInFull &&
               view.dueNowAmount > 0)
             _kv(
               '本次應付全額',
               'NT\$ ${view.dueNowAmount}',
               valueColor: BookingDetailUi.of(context).primary,
+            ),
+          if (view.isDaycare)
+            BookingMedicationChargeReconciliation(
+              booking: view.raw,
+              compact: true,
+            ),
+          if (widget.onOpenServices != null &&
+              (hasMedication ||
+                  SafeParse.parseMapList(view.raw['addons']).isNotEmpty))
+            TextButton.icon(
+              onPressed: widget.onOpenServices,
+              icon: const Icon(Icons.event_note_outlined),
+              label: const Text('查看服務與用藥紀錄'),
             ),
           const SizedBox(height: 8),
           Text(
@@ -177,42 +232,26 @@ class _BookingDetailFinanceSectionState
             ),
           ),
           const SizedBox(height: 8),
-          _kv('訂金', view.daycareDepositProgressLabel),
-          _kv('結算尾款', view.daycareBalanceProgressLabel),
-          const SizedBox(height: 4),
-          _kv('已付款', 'NT\$ ${view.paidAmount}'),
-          if (BookingSettlementMath.isSettlementConfirmed(view.raw) &&
-              !view.isDaycare) ...<Widget>[
-            if (SettlementAdjustDisplay.amountOf(view.raw) != 0) ...<Widget>[
-              _kv(
-                '費用調整',
-                SettlementAdjustDisplay.signedLabel(
-                  SettlementAdjustDisplay.amountOf(view.raw),
-                ),
-              ),
-              if (SettlementAdjustDisplay.reasonOf(view.raw).isNotEmpty)
-                _kv('店家調整說明', SettlementAdjustDisplay.reasonOf(view.raw)),
-            ],
+          if (!BookingSettlementMath.isSettlementConfirmed(view.raw)) ...[
+            _kv('訂金', view.daycareDepositProgressLabel),
+            _kv('結算尾款', view.daycareBalanceProgressLabel),
+          ],
+          _kv('已收款', 'NT\$ ${view.paidAmount}'),
+          if (BookingSettlementMath.refundedAmount(view.raw) > 0) ...[
             _kv(
               '已完成退款',
               'NT\$ ${BookingSettlementMath.refundedAmount(view.raw)}',
             ),
             _kv('實收淨額', 'NT\$ ${BookingSettlementMath.netCollected(view.raw)}'),
-            _kv(
-              '待補款',
-              'NT\$ ${BookingSettlementMath.remainingDue(data: view.raw)}',
-            ),
-            _kv(
-              '待退款',
-              'NT\$ ${BookingSettlementMath.refundDue(data: view.raw)}',
-            ),
           ],
           _kv(
-            '尚需支付',
-            'NT\$ ${view.dueNowAmount}',
-            valueColor: view.dueNowAmount > 0
-                ? BookingDetailUi.of(context).primary
-                : BookingDetailUi.of(context).success,
+            BookingSettlementMath.refundDue(data: view.raw) > 0
+                ? '待退款'
+                : view.dueNowAmount > 0
+                ? '還需支付'
+                : '款項已相符',
+            'NT\$ ${BookingSettlementMath.refundDue(data: view.raw) > 0 ? BookingSettlementMath.refundDue(data: view.raw) : view.dueNowAmount}',
+            valueColor: BookingDetailUi.of(context).primary,
           ),
           BookingPaymentDeadlineBanner(data: view.raw),
           _kv('付款方式', view.paymentMethodLabel),
@@ -313,7 +352,8 @@ class _BookingDetailFinanceSectionState
               ),
             ),
           ],
-          if (view.showBankTransferForm) ...<Widget>[
+          if (view.showBankTransferForm ||
+              (_revisingProof && view.canRevisePaymentProof)) ...<Widget>[
             const SizedBox(height: 12),
             _bankForm(view),
           ] else if (view.isBankTransfer &&
@@ -335,7 +375,20 @@ class _BookingDetailFinanceSectionState
               ),
             ),
           ],
-          if (view.isBankTransfer && !view.showBankTransferForm) ...<Widget>[
+          if (view.canRevisePaymentProof && !_revisingProof) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('revise-payment-proof'),
+              onPressed: widget.loading
+                  ? null
+                  : () => setState(() => _revisingProof = true),
+              icon: const Icon(Icons.upload_file_outlined),
+              label: const Text('傳錯了？重新回傳'),
+            ),
+          ],
+          if (view.isBankTransfer &&
+              !view.showBankTransferForm &&
+              !_revisingProof) ...<Widget>[
             if (BookingPaymentProof.shouldShow(view.raw)) ...<Widget>[
               const SizedBox(height: 10),
               Align(
@@ -354,9 +407,20 @@ class _BookingDetailFinanceSectionState
             },
           ),
           if (_paymentsOpen) _paymentHistory(view),
+          if (view.showCancellationEntry && widget.onCancel != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: widget.loading ? null : widget.onCancel,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                side: BorderSide(color: Theme.of(context).colorScheme.error),
+              ),
+              child: const Text('取消訂單'),
+            ),
+          ],
           if (view.hasExtraCharges) ...<Widget>[
             _toggle(
-              title: '退房追加費用',
+              title: '費用附件與備註',
               open: _extraOpen,
               onTap: () {
                 setState(() {
@@ -369,63 +433,7 @@ class _BookingDetailFinanceSectionState
         ],
       ),
     );
-    final receipt = BookingDetailCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const BookingDetailSectionTitle('費用明細'),
-          const SizedBox(height: 8),
-          _toggle(
-            title: _detailsOpen ? '收起明細' : '展開明細',
-            open: _detailsOpen,
-            onTap: () {
-              setState(() {
-                _detailsOpen = !_detailsOpen;
-              });
-            },
-          ),
-          if (_detailsOpen) ...[
-            _feeDetails(view),
-            if (hasMedication) ...[
-              const Divider(height: 22),
-              Text(
-                _medicationFeeNote(medication, activeMedication),
-                style: TextStyle(
-                  color: BookingDetailUi.of(context).text,
-                  height: 1.5,
-                ),
-              ),
-            ],
-            if (widget.onOpenServices != null &&
-                (hasMedication ||
-                    SafeParse.parseMapList(view.raw['addons']).isNotEmpty))
-              TextButton.icon(
-                onPressed: widget.onOpenServices,
-                icon: const Icon(Icons.event_note_outlined),
-                label: const Text('查看各寵物的服務、時段與用藥'),
-              ),
-          ],
-        ],
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 780) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [payment, receipt],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 6, child: receipt),
-            const SizedBox(width: 20),
-            Expanded(flex: 5, child: payment),
-          ],
-        );
-      },
-    );
+    return payment;
   }
 
   Widget _kv(
@@ -507,7 +515,7 @@ class _BookingDetailFinanceSectionState
     if (!active) return '用藥協助未成立。$adjustment';
     if (medication['finalized'] == true && medication['finalAmount'] is num) {
       final amount = SafeParse.parseMoney(medication['finalAmount']);
-      return '最終用藥費 NT\$ $amount，已帶入退房結算。$adjustment';
+      return '最終用藥費 NT\$ $amount 已取代原列用藥費，包含在訂單總額內，不是另外加收。$adjustment';
     }
     if (medication['agreedAmount'] is num) {
       final amount = SafeParse.parseMoney(medication['agreedAmount']);
@@ -521,8 +529,10 @@ class _BookingDetailFinanceSectionState
     return '用藥費待店家確認。$adjustment';
   }
 
-  Widget _feeDetails(BookingDetailViewData view) {
-    final List<BookingDetailFeeLine> lines = view.feeLines;
+  Widget _feeDetails(BookingDetailViewData view, {bool includeTotal = true}) {
+    final List<BookingDetailFeeLine> lines = view.feeLines
+        .where((line) => includeTotal || !line.isTotal)
+        .toList();
     return Column(
       children: <Widget>[
         for (int i = 0; i < lines.length; i++) ...<Widget>[
@@ -607,6 +617,28 @@ class _BookingDetailFinanceSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (view.depositStatus == 'needs_correction')
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: ShopFrontendTheme.warningSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '店家請你重新回傳：${SafeParse.parseString(view.raw['paymentProofCorrectionReason'])}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        if (_revisingProof || view.depositStatus == 'needs_correction')
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              '請選擇正確照片再送出。新照片會交由店家重新核對，舊紀錄會保留。',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
         Text(
           '銀行轉帳',
           key: widget.paymentActionKey,
@@ -667,7 +699,11 @@ class _BookingDetailFinanceSectionState
               BookingPaymentProofButton(data: view.raw),
               OutlinedButton(
                 onPressed: widget.loading ? null : widget.onUploadImage,
-                child: const Text('新增付款回傳照片'),
+                child: Text(
+                  _revisingProof || view.depositStatus == 'needs_correction'
+                      ? '重新選擇付款照片'
+                      : '新增付款回傳照片',
+                ),
               ),
             ],
           ),
@@ -927,7 +963,7 @@ class BankTransferProofPreview extends StatelessWidget {
             const Text('轉帳截圖'),
             if (accountName.isNotEmpty)
               Text(
-                '收款戶名：' + accountName,
+                '收款戶名：$accountName',
                 style: Theme.of(dialogContext).textTheme.bodyMedium,
               ),
           ],

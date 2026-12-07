@@ -1,3 +1,5 @@
+import 'daily_care_condition_text.dart';
+import '../models/daily_care_condition_tone.dart';
 // 檔案名稱：lib/core/widgets/daily_care_share_card.dart
 // 功能說明：單場每日回報的靜態分享海報。不含照片與任何操作按鈕。
 
@@ -876,13 +878,13 @@ class _ShareStatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: DailyCareInk.chipFill(ink, fill),
+        color:
+            DailyCareConditionTone.fillFor(value) ??
+            DailyCareInk.chipFill(ink, fill),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
+      child: DailyCareConditionText(
         text,
-        maxLines: 1,
-        softWrap: false,
         style: TextStyle(
           fontSize: 12,
           height: 1.2,
@@ -895,6 +897,8 @@ class _ShareStatusChip extends StatelessWidget {
 }
 
 Color _shareStatusColor(ColorScheme colors, String value) {
+  final semantic = DailyCareConditionTone.colorFor(value);
+  if (semantic != null) return semantic;
   switch (value.trim()) {
     case '有':
     case '正常':

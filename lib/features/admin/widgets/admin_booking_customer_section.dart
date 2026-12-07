@@ -91,7 +91,8 @@ class AdminBookingCustomerSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFFFFDFA),
+        border: Border.all(color: const Color(0xFFE9DFD1)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -210,12 +211,10 @@ class AdminBookingCustomerSection extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              _blockTitle('一般聯絡'),
-              ...contact,
+              _contactBlock('一般聯絡', contact, false),
               if (urgent.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
-                _blockTitle('緊急聯絡'),
-                ...urgent,
+                _contactBlock('緊急聯絡', urgent, true),
               ],
             ],
           );
@@ -226,14 +225,14 @@ class AdminBookingCustomerSection extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[_blockTitle('一般聯絡'), ...contact],
+                children: <Widget>[_contactBlock('一般聯絡', contact, false)],
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[_blockTitle('緊急聯絡'), ...urgent],
+                children: <Widget>[_contactBlock('緊急聯絡', urgent, true)],
               ),
             ),
           ],
@@ -241,6 +240,37 @@ class AdminBookingCustomerSection extends StatelessWidget {
       },
     );
   }
+
+  Widget _contactBlock(
+    String title,
+    List<Widget> rows,
+    bool urgent,
+  ) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: urgent ? const Color(0xFFFFF1E7) : const Color(0xFFF0F5ED),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              urgent ? Icons.health_and_safety_outlined : Icons.person_outline,
+              size: 18,
+              color: urgent ? const Color(0xFFA4563D) : const Color(0xFF567663),
+            ),
+            const SizedBox(width: 8),
+            _blockTitle(title),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ...rows,
+      ],
+    ),
+  );
 
   Widget _blockTitle(String text) {
     return Padding(
@@ -263,8 +293,9 @@ class AdminBookingCustomerSection extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 2),
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Expanded(
+              Flexible(
                 child: Text(
                   raw,
                   style: const TextStyle(fontWeight: FontWeight.bold),

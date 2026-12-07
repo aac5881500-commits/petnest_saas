@@ -278,6 +278,7 @@ class DailyCareCardBackgroundPreset {
 /// 🐾 每日照護紀錄設定
 class DailyCareSettingModel {
   const DailyCareSettingModel({
+    this.legacyJournalSnapshot = const {},
     this.enabled = false,
     this.sessionCount = 2,
     this.sessionLabels = const <String>[],
@@ -354,6 +355,7 @@ class DailyCareSettingModel {
   });
 
   /// 是否啟用每日照護紀錄
+  final Map<String, dynamic> legacyJournalSnapshot;
   final bool enabled;
 
   /// 每房每天需要填寫幾次（1 / 2 / 3）
@@ -527,6 +529,9 @@ class DailyCareSettingModel {
     );
 
     return DailyCareSettingModel(
+      legacyJournalSnapshot: map['legacyJournalSnapshot'] is Map
+          ? Map<String, dynamic>.from(map['legacyJournalSnapshot'] as Map)
+          : const {},
       enabled: map['enabled'] is bool ? map['enabled'] as bool : false,
 
       sessionCount: sessionCount,
@@ -649,6 +654,8 @@ class DailyCareSettingModel {
   /// 轉成 Firestore Map
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
+      if (legacyJournalSnapshot.isNotEmpty)
+        'legacyJournalSnapshot': legacyJournalSnapshot,
       'enabled': enabled,
       'sessionCount': sessionCount,
       'sessionLabels': List<String>.generate(3, sessionLabelAt),
@@ -772,6 +779,7 @@ class DailyCareSettingModel {
     DailyCareJournalHeaderStyle? journalHeader,
   }) {
     return DailyCareSettingModel(
+      legacyJournalSnapshot: legacyJournalSnapshot,
       enabled: enabled ?? this.enabled,
       sessionCount: sessionCount ?? this.sessionCount,
       sessionLabels: sessionLabels ?? this.sessionLabels,

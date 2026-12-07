@@ -18,17 +18,43 @@ class WorkbenchSettingsMenu extends StatelessWidget {
     required this.onChanged,
     required this.onHousekeeping,
     this.enabled = true,
+    this.compact = false,
   });
   final WorkbenchView selected;
   final ValueChanged<WorkbenchView> onChanged;
   final VoidCallback onHousekeeping;
   final bool enabled;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: '工作台排版與房務設定',
     enabled: enabled,
-    icon: const Icon(Icons.settings_outlined),
+    icon: compact ? null : const Icon(Icons.settings_outlined),
+    child: compact
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFE5EAF3)),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.settings_outlined,
+                  size: 16,
+                  color: Color(0xFF778198),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  '檢視設定',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF778198)),
+                ),
+              ],
+            ),
+          )
+        : null,
     onSelected: (value) {
       if (value == 'housekeeping') {
         onHousekeeping();
@@ -179,5 +205,52 @@ class WorkbenchTimeline extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// A fixed action row shared by every room view and viewport size.
+class RoomWorkbenchActions extends StatelessWidget {
+  const RoomWorkbenchActions({
+    super.key,
+    required this.settings,
+    this.onCamera,
+  });
+  final Widget settings;
+  final VoidCallback? onCamera;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('room-workbench-actions'),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFE5EAF3)),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        const Expanded(
+          child: Text(
+            '房況操作',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF17213E),
+            ),
+          ),
+        ),
+        if (onCamera != null) ...[
+          IconButton(
+            tooltip: '攝影機分享申請',
+            onPressed: onCamera,
+            icon: const Icon(Icons.videocam_outlined, size: 19),
+            color: const Color(0xFF778198),
+          ),
+          const SizedBox(width: 6),
+        ],
+        settings,
+      ],
+    ),
   );
 }

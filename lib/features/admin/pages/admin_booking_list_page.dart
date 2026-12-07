@@ -4,6 +4,9 @@ import 'package:petnest_saas/features/medication/medication_widgets.dart';
 
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:petnest_saas/features/admin/widgets/admin_manual_booking_notice.dart';
+
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/widgets/app_state_panel.dart';
 import 'package:petnest_saas/core/models/booking_kind.dart';
@@ -83,7 +86,8 @@ class _AdminBookingListPageState extends State<AdminBookingListPage>
   }
 
   void _syncTabs() {
-    final bool needTabs = _daycareOn && widget.canManageStay && widget.canManageDaycare;
+    final bool needTabs =
+        _daycareOn && widget.canManageStay && widget.canManageDaycare;
     final bool hadTabs = _tabController != null;
     if (needTabs == hadTabs) {
       return;
@@ -151,16 +155,17 @@ class _AdminBookingListPageState extends State<AdminBookingListPage>
               )
             : null,
         actions: <Widget>[
-          if (!widget.embedded) IconButton(
-            tooltip: '今日用藥待辦',
-            icon: const Icon(Icons.medication_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => MedicationTodayPage(shopId: widget.shopId),
+          if (!widget.embedded)
+            IconButton(
+              tooltip: '今日用藥待辦',
+              icon: const Icon(Icons.medication_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => MedicationTodayPage(shopId: widget.shopId),
+                ),
               ),
             ),
-          ),
           if (!widget.embedded) ShopTaskCenterButton(shopId: widget.shopId),
           _CreateOrderButton(
             shopId: widget.shopId,
@@ -178,14 +183,20 @@ class _AdminBookingListPageState extends State<AdminBookingListPage>
                 _orders(BookingKind.daycare),
               ],
             )
-          : _orders(widget.canManageStay ? BookingKind.accommodation : BookingKind.daycare),
+          : _orders(
+              widget.canManageStay
+                  ? BookingKind.accommodation
+                  : BookingKind.daycare,
+            ),
     );
   }
 
   Widget _orders(String kind) => AdminPagedBookingList(
     shopId: widget.shopId,
     kind: kind,
-    initialFilter: kind == BookingKind.accommodation ? widget.filterType ?? 'active' : 'active',
+    initialFilter: kind == BookingKind.accommodation
+        ? widget.filterType ?? 'active'
+        : 'active',
     onOpenOrder: widget.onOpenOrder,
     selectedOrderId: widget.selectedOrderId,
   );
@@ -218,6 +229,12 @@ class _CreateOrderButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: canCreateOrder
             ? () async {
+                final proceed = await AdminManualBookingNotice.confirm(
+                  context,
+                  shopId: shopId,
+                  userId: FirebaseAuth.instance.currentUser?.uid ?? 'anon',
+                );
+                if (!context.mounted || !proceed) return;
                 if (!allowStay || !allowDaycare || !daycareOn) {
                   await Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute<void>(
@@ -237,7 +254,7 @@ class _CreateOrderButton extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           const Text(
-                            '新增訂單',
+                            '手動訂單',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -283,7 +300,7 @@ class _CreateOrderButton extends StatelessWidget {
                 );
               },
         icon: Icon(canCreateOrder ? Icons.add : Icons.lock_outline),
-        label: const Text('新增訂單'),
+        label: const Text('手動訂單'),
       ),
     );
   }

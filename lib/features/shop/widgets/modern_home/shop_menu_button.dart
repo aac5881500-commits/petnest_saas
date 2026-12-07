@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:petnest_saas/features/shop/widgets/shop_dashboard_embedded_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
 import 'package:petnest_saas/features/shop/navigation/frontend_navigation_models.dart';
@@ -168,7 +170,8 @@ class _ShopMenuButtonState extends State<ShopMenuButton> {
   }
 
   Widget _face(FloatingActionBounds bounds, Offset pos, double button) {
-    final bool glassy = widget.surface != FrontendNavigationConfig.surfaceOpaque;
+    final bool glassy =
+        widget.surface != FrontendNavigationConfig.surfaceOpaque;
     final Widget disc = Ink(
       width: button,
       height: button,
@@ -299,6 +302,9 @@ class _ShopMenuButtonState extends State<ShopMenuButton> {
   }
 
   Future<void> _openSheet(BuildContext context) {
+    final scope = ShopDashboardEmbeddedScope.maybeOf(context);
+    final bool isEmbedded = scope?.embeddedInShopDashboard == true;
+    final VoidCallback? exitPreview = isEmbedded ? scope?.onExitEmbedded : null;
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -342,26 +348,25 @@ class _ShopMenuButtonState extends State<ShopMenuButton> {
                   ],
                 ),
               ),
-              if (widget.allowNavigation)
+              if (exitPreview != null ||
+                  (!isEmbedded && widget.allowNavigation))
                 ListTile(
                   leading: const Icon(Icons.dashboard_outlined),
                   title: const Text('回店家後台'),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    widget.onAdmin();
+                    (exitPreview ?? widget.onAdmin)();
                   },
                 ),
-              ListTile(
-                leading: const Icon(Icons.home_work_outlined),
-                title: const Text('返回平台'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (!widget.allowNavigation) {
-                    return;
-                  }
-                  widget.onPlatform();
-                },
-              ),
+              if (!isEmbedded && widget.allowNavigation)
+                ListTile(
+                  leading: const Icon(Icons.home_work_outlined),
+                  title: const Text('返回平台'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    widget.onPlatform();
+                  },
+                ),
               const SizedBox(height: 8),
             ],
           ),

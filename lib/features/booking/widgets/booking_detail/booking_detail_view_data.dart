@@ -413,6 +413,7 @@ class BookingDetailViewData {
       }
       return '店家已確認';
     }
+    if (depositStatus == 'needs_correction') return '請重新回傳付款資料';
     if (depositStatus == 'pending_review') {
       return '付款資料審核中';
     }
@@ -536,7 +537,24 @@ class BookingDetailViewData {
 
   int get depositAmount => BookingPaymentStatus.resolveDepositAmount(raw);
 
+  bool get hasEarlyCheckout =>
+      raw['earlyCheckoutPreparedAt'] != null ||
+      ((raw['medication'] as Map?)?['tasks'] as List? ?? [])
+          .whereType<Map>()
+          .any((task) => task['earlyCheckout'] == true);
+  DateTime? get actualCheckoutTime =>
+      checkOutAt ?? BookingDetailParse.parseDate(raw['checkedOutAt']);
+  String get earlyCheckoutLabel =>
+      actualCheckoutTime != null ||
+          ['checked_out', 'completed'].contains(status)
+      ? '已提早退房'
+      : '提早退房處理中';
+
   bool get showDepositDue {
+    if (BookingSettlementMath.isSettlementConfirmed(raw) ||
+        (depositAmount > 0 && paidAmount >= depositAmount)) {
+      return false;
+    }
     if (payAmountType == 'full') {
       return false;
     }
@@ -633,6 +651,7 @@ class BookingDetailViewData {
       }
       return '待支付結算尾款';
     }
+    if (depositStatus == 'needs_correction') return '請重新回傳付款資料';
     if (depositStatus == 'pending_review') {
       return '付款資料審核中';
     }
@@ -646,6 +665,10 @@ class BookingDetailViewData {
   }
 
   String get daycareDepositProgressLabel {
+    if (BookingSettlementMath.isSettlementConfirmed(raw)) return '已併入結算，不另收訂金';
+    if (depositAmount > 0 && paidAmount >= depositAmount) {
+      return '已收款（含原訂金 NT\$$depositAmount）';
+    }
     if (depositAmount <= 0 &&
         !BookingPaymentStatus.requiresUpfrontPayment(raw)) {
       return '不需訂金';
@@ -692,6 +715,7 @@ class BookingDetailViewData {
       }
       return '待支付結算尾款';
     }
+    if (depositStatus == 'needs_correction') return '請重新回傳付款資料';
     if (depositStatus == 'pending_review') {
       return '付款資料審核中';
     }
@@ -727,6 +751,22 @@ class BookingDetailViewData {
     }
     return null;
   }
+
+  bool get canRevisePaymentProof =>
+      isBankTransfer &&
+      depositStatus == 'pending_review' &&
+      !BookingSettlementMath.isSettlementLocked(raw) &&
+      !BookingSettlementMath.isSettlementConfirmed(raw) &&
+      raw['settledAt'] == null &&
+      ![
+        'cancelled',
+        'completed',
+        'checked_out',
+        'expired',
+        'rejected',
+        'no_show',
+      ].contains(status) &&
+      !BookingPaymentStatus.initialPaymentChoice(raw).settled;
 
   bool get showBankTransferForm {
     if (!isBankTransfer) {
@@ -811,10 +851,8 @@ class BookingDetailViewData {
   }
 
   bool get canCancel {
-    if (depositStatus == 'confirmed' || paidAmount > 0) {
-      return false;
-    }
-    return status == 'pending' || status == 'unpaid';
+    return !BookingPaymentStatus.cancellationNeedsShopContact(raw) &&
+        (status == 'pending' || status == 'unpaid');
   }
 
   /// 訂金或款項已確認、訂單尚未完成／取消時，改走申請退款溝通流程。
@@ -826,7 +864,16 @@ class BookingDetailViewData {
   }
 
   bool get contactShopInsteadOfCancel =>
-      canCancel && depositStatus == 'pending_review';
+      !const [
+        'cancelled',
+        'completed',
+        'no_show',
+        'checked_out',
+      ].contains(status) &&
+      (BookingPaymentStatus.cancellationNeedsShopContact(raw) ||
+          const ['confirmed', 'checked_in'].contains(status));
+
+  bool get showCancellationEntry => canCancel || contactShopInsteadOfCancel;
 
   bool get paidCancelNeedsRefundHint =>
       paidAmount > 0 || depositStatus == 'confirmed';
@@ -1148,6 +1195,45 @@ class BookingDetailViewData {
 
   List<BookingDetailFeeLine> get feeLines {
     final List<BookingDetailFeeLine> lines = <BookingDetailFeeLine>[];
+    if (!isDaycare && BookingSettlementMath.isSettlementConfirmed(raw)) {
+      final base = BookingSettlementMath.quotedTotal(raw);
+      final extra = BookingSettlementMath.extraChargeSum(raw);
+      final overtime = BookingDetailParse.parseMoney(raw['overtimeAmount']);
+      final manual = SettlementAdjustDisplay.amountOf(raw);
+      final extras = (raw['extraCharges'] as List? ?? [])
+          .whereType<Map>()
+          .toList();
+      final detailed = extras.fold<int>(
+        0,
+        (sum, entry) => sum + BookingDetailParse.parseMoney(entry['amount']),
+      );
+      return [
+        BookingDetailFeeLine(label: '原住宿費用', amount: base),
+        if (detailed == extra)
+          for (final entry in extras)
+            BookingDetailFeeLine(
+              label: '${entry['title'] ?? entry['name'] ?? '追加費用'}',
+              amount: BookingDetailParse.parseMoney(entry['amount']),
+              subtitle: '${entry['note'] ?? ''}',
+            )
+        else if (extra != 0)
+          BookingDetailFeeLine(label: '追加費用', amount: extra),
+        if (overtime != 0)
+          BookingDetailFeeLine(label: '超時費用', amount: overtime),
+        if (manual != 0)
+          BookingDetailFeeLine(
+            label: manual > 0 ? '店家加收' : '店家減收',
+            amount: manual.abs(),
+            isDiscount: manual < 0,
+            subtitle: SettlementAdjustDisplay.reasonOf(raw),
+          ),
+        BookingDetailFeeLine(
+          label: '最終應收',
+          amount: BookingSettlementMath.expectedTotal(data: raw),
+          isTotal: true,
+        ),
+      ];
+    }
 
     void addLine({
       required String label,

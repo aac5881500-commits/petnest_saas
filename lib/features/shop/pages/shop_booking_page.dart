@@ -1,3 +1,4 @@
+import '../../../core/models/customer_schedule_cutoff.dart';
 import '../widgets/booking/booking_cream_header.dart';
 import '../widgets/booking/booking_editorial_design.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_background_surface.dart';
@@ -519,7 +520,26 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
     return _startDate != null && _endDate != null;
   }
 
+  String? _expiredCustomerSchedule() {
+    if (CustomerScheduleCutoff.expiredServices(
+      _selectedDailyTimedServices,
+      _addonData,
+    ).isNotEmpty) {
+      return '已選的陪玩／服務時段已過，請返回加購服務移除後再繼續';
+    }
+    return CustomerScheduleCutoff.expiredMedication(
+      medList(_medicationRequest['preferences']),
+    );
+  }
+
   void _goToStep(int step) {
+    if (step == 3) {
+      final issue = _expiredCustomerSchedule();
+      if (issue != null) {
+        _showSnackBar(issue);
+        return;
+      }
+    }
     if (_currentStep == 2 &&
         step == 3 &&
         _medicationFormKey.currentState?.validate() == false) {
@@ -1157,6 +1177,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
             ),
           ],
           BookingAddonSection(
+            preventPastTimes: true,
             showAddons: _showAddons,
             addonLoading: _addonLoading,
             addonData: _addonData,
@@ -1180,6 +1201,7 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
                 ? Form(
                     key: _medicationFormKey,
                     child: BookingMedicationRequestSection(
+                      preventPastTimes: true,
                       theme: serviceTheme,
                       pets: _pets
                           .where(
@@ -1916,6 +1938,11 @@ class _ShopBookingPageState extends State<ShopBookingPage> {
     Map<String, dynamic> medicationRequest = const <String, dynamic>{},
   }) async {
     debugPrint('[BookingSubmit] 11 parent submit entered');
+    final expiredIssue = _expiredCustomerSchedule();
+    if (expiredIssue != null) {
+      _showSnackBar(expiredIssue);
+      return;
+    }
     if (_submitting) {
       debugPrint('[BookingSubmit] 03 local submitting locked');
       return;

@@ -112,18 +112,7 @@ class _HomeAppearancePresetStripState extends State<HomeAppearancePresetStrip> {
               children: <Widget>[
                 for (final HomeAppearancePreset preset in homeAppearancePresets)
                   SizedBox(
-                    width:
-                        preset.id == 'creamOrange' ||
-                            (preset.id == 'storybookCottage' ||
-                                preset.id == 'catDiary')
-                        ? constraints.maxWidth
-                        : width,
-                    height:
-                        preset.id == 'creamOrange' ||
-                            (preset.id == 'storybookCottage' ||
-                                preset.id == 'catDiary')
-                        ? (constraints.maxWidth >= 420 ? 560 : 920)
-                        : 300,
+                    width: width,
                     child: _PresetCard(
                       preset: preset,
                       devicePreviewBuilder: widget.devicePreviewBuilder,
@@ -280,7 +269,7 @@ class _PresetCard extends StatelessWidget {
                 ),
               ),
           child: Container(
-            height: 360,
+            height: onOpenSettings == null ? 360 : 260,
             clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               color: const Color(0xFFF5F5F5),
@@ -296,10 +285,11 @@ class _PresetCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          onOpenSettings == null ? '點擊放大查看' : '點擊進入此風格設定',
-          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-        ),
+        if (onOpenSettings == null)
+          const Text(
+            '點擊放大查看',
+            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+          ),
         const SizedBox(height: 8),
       ],
     );
@@ -334,12 +324,43 @@ class _PresetCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        preset.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF3A2A20),
+                        ),
+                      ),
+                    ),
+                    if (applied)
+                      Icon(Icons.check_circle, color: accent, size: 16),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  preset.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.3,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (devicePreviewBuilder != null)
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final desktop = _deviceExample(context, true);
                       final phone = _deviceExample(context, false);
-                      return constraints.maxWidth >= 400
+                      return constraints.maxWidth >=
+                              (onOpenSettings == null ? 400 : 290)
                           ? Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -368,43 +389,7 @@ class _PresetCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                Text(
-                  onOpenSettings == null
-                      ? '與店家目前的圖片、房型及草稿同步，點擊可放大查看。'
-                      : '沿用店家目前圖片與內容，點擊進入此風格的專屬設定。',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                ),
                 const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        preset.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF3A2A20),
-                        ),
-                      ),
-                    ),
-                    if (applied)
-                      Icon(Icons.check_circle, color: accent, size: 16),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  preset.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    height: 1.3,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-                const Spacer(),
                 Row(
                   children: <Widget>[
                     Container(
@@ -426,20 +411,21 @@ class _PresetCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    Text(
-                      previewing
-                          ? '正在預覽'
-                          : applied
-                          ? '目前已套用'
-                          : onOpenSettings == null
-                          ? '點擊預覽'
-                          : '進入設定',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: previewing ? accent : const Color(0xFF8A7568),
+                    if (onOpenSettings == null || previewing)
+                      Text(
+                        previewing
+                            ? '正在預覽'
+                            : applied
+                            ? '目前已套用'
+                            : onOpenSettings == null
+                            ? '點擊預覽'
+                            : '進入設定',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: previewing ? accent : const Color(0xFF8A7568),
+                        ),
                       ),
-                    ),
                     TextButton(
                       key: Key('home-preset-apply-${preset.id}'),
                       onPressed: onOpenSettings ?? onApply,

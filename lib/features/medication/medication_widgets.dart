@@ -1,3 +1,6 @@
+import 'medication_record_card.dart';
+import 'medication_arrangement_tabs.dart';
+import '../../core/models/customer_schedule_cutoff.dart';
 import 'care_task_photo_field.dart';
 import 'care_opening_notice.dart';
 import 'dart:async';
@@ -21,6 +24,21 @@ import 'package:intl/intl.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
 import 'package:petnest_saas/core/utils/safe_parse.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_detail/booking_detail_ui.dart';
+
+bool isCancelledMedicationBooking(Map<String, dynamic> booking) => const {
+  'cancelled',
+  'no_show',
+  'rejected',
+  'expired',
+  'refused',
+}.contains('${booking['status'] ?? ''}');
+
+String? bookingMedicationListSummary(Map<String, dynamic> booking) {
+  if (isCancelledMedicationBooking(booking)) return null;
+  final medication = medMap(booking['medication']);
+  if (medication.isEmpty) return null;
+  return '用藥協助・${medication['finalized'] == true ? '已結算' : medicationStates[medication['state']] ?? '待確認'}';
+}
 
 const medicationTypes = <String, String>{
   'oral': '口服藥',
@@ -2114,8 +2132,12 @@ class BookingMedicationRequestSection extends StatefulWidget {
     required this.setting,
     required this.initial,
     required this.onChanged,
+    this.preventPastTimes = false,
+    this.currentTime,
   });
 
+  final bool preventPastTimes;
+  final DateTime Function()? currentTime;
   final HomeThemeModel theme;
   final DateTime startDate, endDate;
   final List<Map<String, dynamic>> pets;
@@ -2172,6 +2194,14 @@ class _MedicationDraftItem {
 
 class _BookingMedicationRequestSectionState
     extends State<BookingMedicationRequestSection> {
+  DateTime get _now => widget.currentTime?.call() ?? DateTime.now();
+  List<String> _future(String date, Iterable<String> times) =>
+      widget.preventPastTimes
+      ? CustomerScheduleCutoff.futureTimes(date, times, now: _now)
+      : times.toList();
+  bool _daySelectable(String date, List<String> common) =>
+      !widget.preventPastTimes ||
+      _future(date, common.isEmpty ? _availableTimes() : common).isNotEmpty;
   String _dateKey(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 
   List<DateTime> get _stayDates {
@@ -2320,6 +2350,13 @@ class _BookingMedicationRequestSectionState
     )) {
       return '照護時段已變更，請重新選擇';
     }
+    if (widget.preventPastTimes) {
+      final expired = CustomerScheduleCutoff.expiredMedication(
+        item.toPreferences(),
+        now: _now,
+      );
+      if (expired != null) return expired;
+    }
     return null;
   }
 
@@ -2344,8 +2381,10 @@ class _BookingMedicationRequestSectionState
   void _setCommonTimes(_MedicationDraftItem item, List<String> times) {
     final dates = item.dates;
     for (final date in dates.keys.toList()) {
-      if (dates.length == 1 || listEquals(dates[date], item.commonTimes)) {
-        dates[date] = List.of(times);
+      if (dates.length == 1 ||
+          listEquals(dates[date], item.commonTimes) ||
+          listEquals(dates[date], _future(date, item.commonTimes))) {
+        dates[date] = _future(date, times);
       }
     }
     item.commonTimes = times;
@@ -2405,8 +2444,9 @@ class _BookingMedicationRequestSectionState
     List<String> available,
     OutlinedBorder shape,
     TextStyle style,
-    ValueChanged<List<String>> onChanged,
-  ) {
+    ValueChanged<List<String>> onChanged, {
+    String? date,
+  }) {
     final theme = widget.theme;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -2450,7 +2490,18 @@ class _BookingMedicationRequestSectionState
                     items: [
                       for (final time in available)
                         if (!times.contains(time))
-                          DropdownMenuItem(value: time, child: Text(time)),
+                          DropdownMenuItem(
+                            value: time,
+                            enabled: date == null
+                                ? !widget.preventPastTimes ||
+                                      _stayDates.any(
+                                        (d) => _future(_dateKey(d), [
+                                          time,
+                                        ]).isNotEmpty,
+                                      )
+                                : _future(date, [time]).isNotEmpty,
+                            child: Text(time),
+                          ),
                     ],
                     onChanged: (time) {
                       if (time == null) return;
@@ -2515,11 +2566,19 @@ class _BookingMedicationRequestSectionState
         .toList();
     String? section, editingDate, error;
 
+    StateSetter? refresh;
+    final ticker = widget.preventPastTimes
+        ? Timer.periodic(
+            const Duration(seconds: 1),
+            (_) => refresh?.call(() {}),
+          )
+        : null;
     final result = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, update) {
+          refresh = update;
           void change(VoidCallback edit) => update(() {
             edit();
             error = null;
@@ -2584,11 +2643,17 @@ class _BookingMedicationRequestSectionState
               ? editingDate
               : dayKeys.where((date) => dates[date]!.isEmpty).firstOrNull ??
                     dayKeys.firstOrNull;
-          final commonTimes = dates.length == 1
+          final commonTimes = widget.preventPastTimes
+              ? draft.commonTimes
+              : dates.length == 1
               ? dates.values.single
               : draft.commonTimes;
+          final eligibleStayDays = stayDays
+              .where((d) => _daySelectable(d, draft.commonTimes))
+              .toList();
           final allStayDays =
-              stayDays.isNotEmpty && stayDays.every(dates.containsKey);
+              eligibleStayDays.isNotEmpty &&
+              eligibleStayDays.every(dates.containsKey);
 
           return AlertDialog(
             backgroundColor: theme.cardColor,
@@ -2724,11 +2789,15 @@ class _BookingMedicationRequestSectionState
                                 shape: shape,
                                 selected: allStayDays,
                                 onSelected: (selected) => change(() {
-                                  for (final date in stayDays) {
+                                  for (final date in stayDays.where(
+                                    (d) =>
+                                        !selected ||
+                                        _daySelectable(d, draft.commonTimes),
+                                  )) {
                                     if (selected) {
                                       dates.putIfAbsent(
                                         date,
-                                        () => List.of(draft.commonTimes),
+                                        () => _future(date, draft.commonTimes),
                                       );
                                     } else {
                                       dates.remove(date);
@@ -2751,14 +2820,24 @@ class _BookingMedicationRequestSectionState
                                 selectedColor: theme.primaryColor.withValues(
                                   alpha: .15,
                                 ),
-                                onSelected: (selected) => change(() {
-                                  final date = _dateKey(day);
-                                  if (selected) {
-                                    dates[date] = List.of(draft.commonTimes);
-                                  } else {
-                                    dates.remove(date);
-                                  }
-                                }),
+                                onSelected:
+                                    !_daySelectable(
+                                          _dateKey(day),
+                                          draft.commonTimes,
+                                        ) &&
+                                        !dates.containsKey(_dateKey(day))
+                                    ? null
+                                    : (selected) => change(() {
+                                        final date = _dateKey(day);
+                                        if (selected) {
+                                          dates[date] = _future(
+                                            date,
+                                            draft.commonTimes,
+                                          );
+                                        } else {
+                                          dates.remove(date);
+                                        }
+                                      }),
                               ),
                           ],
                         ),
@@ -2777,6 +2856,14 @@ class _BookingMedicationRequestSectionState
                       ],
                     ),
                   ),
+                  if (widget.preventPastTimes)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        '已過時間不會套用到該日；其他未來日期仍可使用相同時段。',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
                   if (dates.containsKey(checkIn) || dates.containsKey(checkout))
                     Semantics(
                       liveRegion: true,
@@ -2807,10 +2894,14 @@ class _BookingMedicationRequestSectionState
                       shape,
                       style,
                       (times) => change(() => dates[editDay] = times),
+                      date: editDay,
                     ),
                     TextButton(
                       onPressed: () => change(
-                        () => dates[editDay] = List.of(draft.commonTimes),
+                        () => dates[editDay] = _future(
+                          editDay,
+                          draft.commonTimes,
+                        ),
                       ),
                       child: const Text('恢復共用時段'),
                     ),
@@ -2872,6 +2963,8 @@ class _BookingMedicationRequestSectionState
         },
       ),
     );
+    ticker?.cancel();
+    refresh = null;
     if (!mounted ||
         result == null ||
         !widget.pets.any((pet) => medPetId(pet) == petId)) {
@@ -3205,6 +3298,7 @@ class BookingMedicationPanel extends StatefulWidget {
     this.customerDetails = false,
     this.arrangementLayout = false,
     this.inlineTaskResult = false,
+    this.tabbedDetails = false,
     this.onTaskRecorded,
     this.onTaskRecordSaved,
     this.recordTask,
@@ -3219,6 +3313,7 @@ class BookingMedicationPanel extends StatefulWidget {
   final bool customerDetails;
   final bool arrangementLayout;
   final bool inlineTaskResult;
+  final bool tabbedDetails;
   final VoidCallback? onTaskRecorded;
   final ValueChanged<Map<String, dynamic>>? onTaskRecordSaved;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic>)? recordTask;
@@ -3313,45 +3408,46 @@ class _BookingMedicationPanelState extends State<BookingMedicationPanel> {
           }
         });
       }
-      return medCard('本次用藥', [
-        Text('貓咪：${entry.pet}', style: Theme.of(context).textTheme.titleLarge),
-        Text('房間：${widget.booking['roomName'] ?? '尚未分房'}'),
-        if ('${widget.booking['customerName'] ?? ''}'.trim().isNotEmpty)
-          Text("飼主：${widget.booking['customerName']}"),
-        Text('預定時間：${medDate(task['scheduledAt'])}'),
-        if (entry.actualAt != null)
-          Text('實際時間：${medDate(entry.actualAt!.toIso8601String())}'),
-        if ('${task['note'] ?? ''}'.trim().isNotEmpty)
-          Text("結果說明：${task['note']}"),
-        Text('${entry.day} · ${entry.types} · ${entry.resultLabel}'),
-        if (entry.pending && widget.booking['status'] == 'confirmed')
-          const Text('辦理入住後即可登記用藥結果。'),
-        for (final medicine in medicines)
-          if (ids is List && ids.contains(medicine['id']))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(_medicineTitle(_recordedMedicine(task, medicine))),
-              subtitle: Text(
-                [
-                  '${_recordedMedicine(task, medicine)['instruction'] ?? ''}',
-                  if (medicationResults[medMap(
-                        task['medicineResults'],
-                      )[medicine['id']]]
-                      case final String result)
-                    result,
-                ].where((text) => text.isNotEmpty).join(' · '),
+      return MedicationRecordCard(
+        entry: entry,
+        room: '${widget.booking['roomName'] ?? '尚未分房'}',
+        owner: '${widget.booking['customerName'] ?? ''}',
+        scheduled: medDate(task['scheduledAt']),
+        actual: entry.actualAt == null
+            ? ''
+            : medDate(entry.actualAt!.toIso8601String()),
+        note: '${task['note'] ?? ''}',
+        medicines: [
+          for (final medicine in medicines)
+            if (ids is List && ids.contains(medicine['id']))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_medicineTitle(_recordedMedicine(task, medicine))),
+                subtitle: Text(
+                  [
+                    '${_recordedMedicine(task, medicine)['instruction'] ?? ''}',
+                    if (medicationResults[medMap(
+                          task['medicineResults'],
+                        )[medicine['id']]]
+                        case final String result)
+                      result,
+                  ].where((text) => text.isNotEmpty).join(' · '),
+                ),
               ),
-            ),
-        if (canRecord)
-          FilledButton(
-            onPressed: busy ? null : () => record(task, entry: entry),
-            child: const Text('記錄執行結果'),
-          ),
-      ]);
+        ],
+        action: canRecord
+            ? FilledButton(
+                onPressed: busy ? null : () => record(task, entry: entry),
+                child: const Text('記錄執行結果'),
+              )
+            : null,
+      );
     }
     final estimate = medMap(m['estimate']);
     final customerLayout = widget.customerDetails && !widget.staff;
-    final status = m['finalized'] == true
+    final status = isCancelledMedicationBooking(widget.booking)
+        ? '訂單已取消・用藥安排已停止'
+        : m['finalized'] == true
         ? '用藥費已結算'
         : medicationStates[m['state']] ?? '待店家確認';
     final theme = BookingDetailUi.of(context);
@@ -3615,6 +3711,59 @@ class _BookingMedicationPanelState extends State<BookingMedicationPanel> {
         m['finalized'] == true;
     final confirmed = m['state'] == 'confirmed';
     if (widget.staff && (confirmed || m['finalized'] == true)) {
+      if (widget.tabbedDetails && locked) {
+        return MedicationArrangementTabs(
+          medication: m,
+          earlyCheckout:
+              widget.booking['earlyCheckoutPreparedAt'] != null ||
+              tasks.any((task) => task['earlyCheckout'] == true),
+          records: MedicationExecutionOverview(
+            tasks: tasks,
+            petName: petName,
+            initialFilter: widget.initialFilter,
+            medicineLabel: (task) => medicines
+                .where((x) => (task['medicineIds'] as List).contains(x['id']))
+                .map(
+                  (x) =>
+                      '${_medicineTitle(_recordedMedicine(task, x))}${medMap(task['medicineResults'])[x['id']] == null ? '' : '（${medicationResults[medMap(task['medicineResults'])[x['id']]] ?? '待確認'}）'}',
+                )
+                .join('、'),
+          ),
+          arrangement: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(medRule(setting)),
+              if (m['proposalNote'] != null) Text('店家說明：${m['proposalNote']}'),
+              for (final entry in [...preferences, ...medicines])
+                requestEntry(entry),
+              ExpansionTile(
+                title: const Text('用藥操作紀錄'),
+                children: medList(m['history']).reversed
+                    .map(
+                      (h) => ListTile(
+                        dense: true,
+                        title: Text(
+                          '${medDate(h['at'])}・${h['byName'] ?? '店家人員'}',
+                        ),
+                        subtitle: Text('${h['note'] ?? h['action'] ?? ''}'),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+          fees: MedicationFeeSummary(
+            medication: m,
+            booking: widget.booking,
+            loadPreview: () => medCall('manageBookingMedication', {
+              'bookingId': widget.bookingId,
+              'revision': m['revision'],
+              'action': 'previewFinal',
+            }),
+          ),
+        );
+      }
+
       final execution = Card.outlined(
         margin: EdgeInsets.zero,
         child: Padding(

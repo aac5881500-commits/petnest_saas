@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 import 'package:petnest_saas/features/shop/pages/platform_billing_page.dart';
 import 'package:petnest_saas/core/services/inspection_owner_context.dart';
 import '../widgets/shop_frontend_preview_policy.dart';
@@ -32,8 +33,6 @@ import 'package:petnest_saas/core/services/shop_chat_service.dart';
 import 'package:petnest_saas/core/models/daycare_settings_model.dart';
 import 'package:petnest_saas/core/services/daycare_settings_service.dart';
 import 'package:petnest_saas/core/widgets/shop_task_center_button.dart';
-import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_app_bar_button.dart';
-import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_desktop_workspace.dart';
 import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_entry.dart';
 import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_layout.dart';
 import 'package:petnest_saas/features/shop/pages/shop_frontend_preview_page.dart';
@@ -319,7 +318,7 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
           _roleLoaded = false;
           _currentMemberData = null;
           _currentUserRole = null;
-          _workspace.canUseChat = false;
+          _workspace.revokeChat();
         });
         _loadRole();
       }
@@ -375,7 +374,7 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
     _roleLoaded = false;
     _currentMemberData = null;
     _currentUserRole = null;
-    _workspace.canUseChat = false;
+    _workspace.revokeChat();
     _loadRole();
   }
 
@@ -386,8 +385,11 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
     if (FirebaseAuth.instance.currentUser?.uid != _featureTour.uid) {
       _featureTour.pause();
     }
-    _workspace.chat.useSingleWorkspace = ShopChatLayout.useDesktopDock(
-      MediaQuery.sizeOf(context).width,
+    _workspace.chat.useSingleWorkspace = false;
+    ShopChatGlobalSession.register(
+      workspace: _workspace,
+      shopId: widget.shopId,
+      route: ModalRoute.of(context),
     );
     final current = ModalRoute.of(context)?.isCurrent ?? false;
     // The reminder's own dialog is part of this visit, not a navigation away.
@@ -412,6 +414,7 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
     _featureTour.dispose();
     _basicNavigation.dispose();
     _catNavigation.dispose();
+    ShopChatGlobalSession.unregister(_workspace);
     _workspace.dispose();
     super.dispose();
   }
@@ -1347,8 +1350,6 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
                                   );
                                 },
                               ),
-                              if (_can(ShopPermissionKeys.manageChat))
-                                ShopChatAppBarButton(shopId: widget.shopId),
                               ShopTaskCenterButton(shopId: widget.shopId),
                             ],
                             bottom: sideNavigation
@@ -1667,9 +1668,6 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
                                                     .toList(),
                                               );
 
-                                              final bool chatAllowed = _can(
-                                                ShopPermissionKeys.manageChat,
-                                              );
                                               final Widget liveFrontend =
                                                   ShopFrontendPreviewFrame(
                                                     key: _frontendPreviewKey,
@@ -1697,60 +1695,8 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
                                                       BuildContext context,
                                                       Widget? child,
                                                     ) {
-                                                      final desktopChatOpen =
-                                                          chatAllowed &&
-                                                          ShopChatLayout.shouldShowDesktopDock(
-                                                            pageWidth:
-                                                                pageWidth,
-                                                            inboxOpen:
-                                                                _workspace
-                                                                    .chat
-                                                                    .inboxOpen,
-                                                          );
-                                                      final narrowChat =
-                                                          constraints.maxWidth <
-                                                          940;
-                                                      final focusChat =
-                                                          desktopChatOpen &&
-                                                          (_workspace
-                                                                  .chat
-                                                                  .workspaceExpanded ||
-                                                              narrowChat);
-                                                      final dockWidth =
-                                                          desktopChatOpen
-                                                          ? ShopChatLayout.dockWidthFor(
-                                                              constraints
-                                                                  .maxWidth,
-                                                            )
-                                                          : 0.0;
-                                                      final normalMain =
-                                                          (constraints.maxWidth -
-                                                                  dockWidth)
-                                                              .clamp(
-                                                                0.0,
-                                                                constraints
-                                                                    .maxWidth,
-                                                              )
-                                                              .toDouble();
-                                                      // 集中聊天時保留後台原有實例與合理寬度，不以零寬重新排版表單。
                                                       final layoutMain =
-                                                          focusChat
-                                                          ? (constraints.maxWidth >
-                                                                    560
-                                                                ? normalMain
-                                                                      .clamp(
-                                                                        560.0,
-                                                                        constraints
-                                                                            .maxWidth,
-                                                                      )
-                                                                      .toDouble()
-                                                                : constraints
-                                                                      .maxWidth)
-                                                          : normalMain;
-                                                      final chatWidth =
-                                                          focusChat
-                                                          ? constraints.maxWidth
-                                                          : dockWidth;
+                                                          constraints.maxWidth;
                                                       final frontendWanted =
                                                           _frontendPrefsLoaded &&
                                                           !_editorHasLivePreview &&
@@ -1804,8 +1750,7 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
                                                                   child: _DashboardWorkspaceScope(
                                                                     enabled:
                                                                         !showInline &&
-                                                                        !showExpanded &&
-                                                                        !desktopChatOpen,
+                                                                        !showExpanded,
                                                                     child:
                                                                         tabViews,
                                                                   ),
@@ -1846,52 +1791,7 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
                                                           ],
                                                         ),
                                                       );
-                                                      return Row(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .stretch,
-                                                        children: [
-                                                          SizedBox(
-                                                            width: focusChat
-                                                                ? 0
-                                                                : normalMain,
-                                                            child: Offstage(
-                                                              offstage:
-                                                                  focusChat,
-                                                              child: TickerMode(
-                                                                enabled:
-                                                                    !focusChat,
-                                                                child: OverflowBox(
-                                                                  alignment:
-                                                                      Alignment
-                                                                          .topLeft,
-                                                                  minWidth:
-                                                                      layoutMain,
-                                                                  maxWidth:
-                                                                      layoutMain,
-                                                                  child:
-                                                                      management,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          if (desktopChatOpen)
-                                                            SizedBox(
-                                                              width: chatWidth,
-                                                              child: ShopChatDesktopWorkspace(
-                                                                shopId: widget
-                                                                    .shopId,
-                                                                controller:
-                                                                    _workspace
-                                                                        .chat,
-                                                                expanded:
-                                                                    focusChat,
-                                                                forcedExpanded:
-                                                                    narrowChat,
-                                                              ),
-                                                            ),
-                                                        ],
-                                                      );
+                                                      return management;
                                                     },
                                               );
                                             },
@@ -2683,11 +2583,7 @@ class _BasicInfoTab extends StatelessWidget {
 /// ===== 貓咪旅店分頁 =====
 const _orderManagementId = 'AdminBookingListPage';
 const _orderSubpages = {
-  'order-today-care': (
-    OrderManagementView.today,
-    '今日與照護',
-    Icons.today_outlined,
-  ),
+  'order-today-care': (OrderManagementView.today, '今日照護', Icons.today_outlined),
   'order-rooms': (OrderManagementView.rooms, '房況', Icons.meeting_room_outlined),
   'order-reports': (
     OrderManagementView.reports,
@@ -2753,8 +2649,11 @@ class _CatHotelTab extends StatelessWidget {
                 onTap: open,
               ),
             ),
-          if (_can(ShopPermissionKeys.manageRoomDashboard))
-            for (final child in _orderSubpages.entries)
+          for (final child in _orderSubpages.entries)
+            if (_can(ShopPermissionKeys.manageRoomDashboard) ||
+                (child.value.$1 == OrderManagementView.today &&
+                    (_can(ShopPermissionKeys.manageBookings) ||
+                        _can(ShopPermissionKeys.manageDevices))))
               page(
                 child.value.$1.destinationId,
                 child.value.$2,
@@ -2765,7 +2664,9 @@ class _CatHotelTab extends StatelessWidget {
                   initialView: child.value.$1,
                 ),
               ),
-          if (_can(ShopPermissionKeys.manageChat))
+          if (_can(ShopPermissionKeys.manageChat) &&
+              ShopChatService.isEnabled(shop) &&
+              ShopAdminWorkspaceScope.maybeOf(context)?.canUseChat == true)
             _MenuTile(
               title: '店家聊天',
               subtitle: '與會員即時聯絡',
@@ -2906,7 +2807,7 @@ class _CatHotelTab extends StatelessWidget {
           page(
             'ShopPolicyPage',
             '入住規則與貓咪條件',
-            isProfileComplete ? '設定入住條款、貓咪入住條件與查看同意紀錄' : '請先完成基本資料',
+            isProfileComplete ? '設定入住條款、取消退款公告、貓咪條件與同意紀錄' : '請先完成基本資料',
             Icons.rule,
             (_) => ShopPolicyPage(
               shopId: shopId,

@@ -7,14 +7,18 @@ class MemberShopScopeLabel extends StatelessWidget {
     required this.shopId,
     this.shopName = '',
     this.note = '權益僅限此店使用',
+    this.compact = false,
   });
   final String shopId, shopName, note;
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     Widget label(String name) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
-        '所屬店家：$name\n$note',
+        compact ? '店家 · $name' : '所屬店家：$name\n$note',
+        maxLines: compact ? 2 : null,
+        overflow: compact ? TextOverflow.ellipsis : null,
         style: const TextStyle(fontSize: 12, height: 1.5),
       ),
     );

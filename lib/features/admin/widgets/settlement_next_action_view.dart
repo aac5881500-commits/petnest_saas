@@ -102,13 +102,62 @@ class _SettlementNextActionViewState extends State<SettlementNextActionView> {
     final Widget body = _body(action);
     if (widget.bar) {
       return Material(
-        elevation: 8,
-        color: Theme.of(context).colorScheme.surface,
+        elevation: 2,
+        color: const Color(0xFFFFFAF2),
         child: SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: body,
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1920),
+                child: LayoutBuilder(
+                  builder: (context, bounds) {
+                    if (bounds.maxWidth < 900) return body;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (action.title.isNotEmpty)
+                                Text(
+                                  action.title,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              if (action.description.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    action.description,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        SizedBox(
+                          width: 500,
+                          child: _body(action, showHeading: false),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -128,7 +177,7 @@ class _SettlementNextActionViewState extends State<SettlementNextActionView> {
     );
   }
 
-  Widget _body(SettlementNextAction action) {
+  Widget _body(SettlementNextAction action, {bool showHeading = true}) {
     final List<SettlementSecondaryAction> extras = action.secondaries;
     final List<SettlementSecondaryAction> inline = extras
         .take(2)
@@ -140,12 +189,12 @@ class _SettlementNextActionViewState extends State<SettlementNextActionView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (action.title.isNotEmpty)
+        if (showHeading && action.title.isNotEmpty)
           Text(
             action.title,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
-        if (action.description.isNotEmpty)
+        if (showHeading && action.description.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
@@ -161,7 +210,10 @@ class _SettlementNextActionViewState extends State<SettlementNextActionView> {
                     backgroundColor: Colors.green,
                     foregroundColor: Colors.white,
                   )
-                : null,
+                : FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFA4563D),
+                    foregroundColor: Colors.white,
+                  ),
             onPressed: !action.enabled || _busy ? null : () => _run(_primary),
             child: _busy
                 ? const SizedBox(
@@ -180,6 +232,10 @@ class _SettlementNextActionViewState extends State<SettlementNextActionView> {
                 if (item != inline.first) const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF83513C),
+                      side: const BorderSide(color: Color(0xFFDCC3AE)),
+                    ),
                     onPressed: _busy
                         ? null
                         : () => _run(() => _secondary(item)),

@@ -41,6 +41,7 @@ class DailyCareRecordModel {
     this.reportStatus = '',
     this.completedAt,
     this.petReports = const {},
+    this.journalSnapshot = const {},
   });
 
   /// 紀錄 ID
@@ -110,6 +111,7 @@ class DailyCareRecordModel {
   /// value = 該寵物的文字概況
   final Map<String, String> petNotes;
   final Map<String, dynamic> petReports;
+  final Map<String, dynamic> journalSnapshot;
 
   /// 此場目前照片數量
   ///
@@ -191,6 +193,9 @@ class DailyCareRecordModel {
       petReports: map['petReports'] is Map
           ? Map<String, dynamic>.from(map['petReports'] as Map)
           : const {},
+      journalSnapshot: map['journalSnapshot'] is Map
+          ? Map<String, dynamic>.from(map['journalSnapshot'] as Map)
+          : const {},
       photoCount: _readInt(map['photoCount']),
       createdByUid: _readNullableString(map['createdByUid']),
       createdByName: _readNullableString(map['createdByName']),
@@ -210,6 +215,7 @@ class DailyCareRecordModel {
 
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
+      if (journalSnapshot.isNotEmpty) 'journalSnapshot': journalSnapshot,
       'shopId': shopId,
       'bookingId': bookingId,
       'roomId': roomId,
