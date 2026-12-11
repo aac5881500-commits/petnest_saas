@@ -253,6 +253,7 @@ class _OrderCustomFormFillState extends State<OrderCustomFormFill> {
         DropdownButtonFormField<String>(
           key: ValueKey<String>('pet-fill-$selectedId-${pets.length}'),
           initialValue: selectedId,
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: '寵物',
             border: OutlineInputBorder(),
@@ -264,6 +265,8 @@ class _OrderCustomFormFillState extends State<OrderCustomFormFill> {
               value: petId,
               child: Text(
                 _optionLabel(pet),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,

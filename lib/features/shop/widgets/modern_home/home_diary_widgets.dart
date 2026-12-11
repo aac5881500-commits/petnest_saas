@@ -41,7 +41,7 @@ class HomeDiaryCover extends StatelessWidget {
               image: setting.showPaper
                   ? DecorationImage(
                       opacity: setting.decorationOpacity,
-                      image: const AssetImage(HomeDiarySetting.paperAsset),
+                      image: const ExactAssetImage(HomeDiarySetting.paperAsset),
                       fit: BoxFit.fill,
                     )
                   : null,
@@ -178,7 +178,7 @@ class HomeDiaryChapter extends StatelessWidget {
       borderRadius: BorderRadius.circular(theme.storybook.radius),
       image: surface == 'paper' && setting.showPaper
           ? DecorationImage(
-              image: const AssetImage(HomeDiarySetting.paperAsset),
+              image: const ExactAssetImage(HomeDiarySetting.paperAsset),
               fit: BoxFit.fill,
               opacity: setting.decorationOpacity,
             )
@@ -193,7 +193,7 @@ class HomeDiaryChapter extends StatelessWidget {
             decoration: BoxDecoration(
               image: setting.showPaper
                   ? DecorationImage(
-                      image: const AssetImage(HomeDiarySetting.paperAsset),
+                      image: const ExactAssetImage(HomeDiarySetting.paperAsset),
                       fit: BoxFit.fill,
                       opacity: setting.decorationOpacity,
                     )
@@ -224,6 +224,8 @@ class HomeDiaryChapter extends StatelessWidget {
                   opacity: setting.decorationOpacity,
                   child: Image.asset(
                     HomeDiarySetting.tapeAsset,
+                    scale: 1,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     width: 45,
                     height: 17,
                     fit: BoxFit.contain,
@@ -496,6 +498,9 @@ class HomeDiaryEnvironmentRows extends StatelessWidget {
                                 angle: index.isEven ? -.23 : .23,
                                 child: Image.asset(
                                   HomeDiarySetting.tapeAsset,
+                                  scale: 1,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.shrink(),
                                   width: 49,
                                   height: 18,
                                   fit: BoxFit.fill,

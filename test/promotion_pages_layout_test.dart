@@ -296,6 +296,17 @@ void main() {
         });
       }
       if (width < 980) {
+        final activeCampaign = find.widgetWithText(ListTile, '長住 5 晚享 9 折');
+        expect(activeCampaign.hitTestable(), findsOneWidget);
+        await t.tap(activeCampaign);
+        await t.pumpAndSettle();
+        final editor = find.byType(ShopDiscountCampaignFormPage);
+        expect(
+          t.widget<ShopDiscountCampaignFormPage>(editor).campaign?.id,
+          'sample',
+        );
+        Navigator.of(t.element(editor)).pop();
+        await t.pumpAndSettle();
         await t.ensureVisible(find.text('自動優惠活動'));
         await t.tap(find.text('自動優惠活動'));
         await t.pumpAndSettle();

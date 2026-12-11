@@ -22,73 +22,87 @@ class MemberLifestyleTile extends StatelessWidget {
   final String title, subtitle;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: width,
-    height:
-        216 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 3) * 180,
-    child: Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: theme.cardBorderColor),
+  Widget build(BuildContext context) {
+    final narrow = width < 240;
+    final badge = DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(12),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: tint,
-                      borderRadius: BorderRadius.circular(13),
+      child: Padding(
+        padding: const EdgeInsets.all(9),
+        child: Icon(icon, size: 22, color: theme.textColor),
+      ),
+    );
+    final arrow = Icon(
+      Icons.chevron_right_rounded,
+      size: 20,
+      color: theme.textColor.withValues(alpha: 0.55),
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: theme.textColor,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (subtitle.isNotEmpty)
+          Text(
+            subtitle,
+            style: TextStyle(
+              color: theme.textColor.withValues(alpha: 0.78),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+        ?attribution,
+      ],
+    );
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: theme.cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: theme.cardBorderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: narrow
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight:
+                          180 * MediaQuery.textScalerOf(context).scale(1),
                     ),
-                    child: Icon(icon, size: 23, color: theme.textColor),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [badge, const Spacer(), arrow]),
+                        const SizedBox(height: 10),
+                        details,
+                      ],
+                    ),
+                  )
+                : Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: 12),
+                      Expanded(child: details),
+                      const SizedBox(width: 4),
+                      arrow,
+                    ],
                   ),
-                  const Spacer(),
-                  Icon(
-                    Icons.north_east_rounded,
-                    size: 18,
-                    color: theme.textColor.withValues(alpha: 0.6),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.textColor,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              attribution ??
-                  SizedBox(
-                    height: 45 * MediaQuery.textScalerOf(context).scale(1),
-                  ),
-              const Spacer(),
-              const SizedBox(height: 5),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.textColor.withValues(alpha: 0.65),
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

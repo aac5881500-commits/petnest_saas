@@ -28,7 +28,12 @@ class AppStatePanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ExcludeSemantics(
-                child: Icon(icon, size: 40, color: theme.colorScheme.primary),
+                child: CircleAvatar(
+                  radius: 29,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
+                  child: Icon(icon, size: 28),
+                ),
               ),
               const SizedBox(height: 16),
               Text(
@@ -42,7 +47,10 @@ class AppStatePanel extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.5,
+                ),
               ),
               if (onRetry != null) ...[
                 const SizedBox(height: 20),

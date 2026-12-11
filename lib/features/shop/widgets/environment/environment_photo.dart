@@ -70,6 +70,7 @@ class EnvironmentPhoto extends StatelessWidget {
                       height: 1024,
                       child: Image.asset(
                         EnvironmentBuiltinPhotos.assetFor(id),
+                        scale: 1,
                         fit: BoxFit.fill,
                         errorBuilder: (_, error, stack) => placeholder,
                       ),

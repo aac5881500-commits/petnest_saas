@@ -31,7 +31,7 @@ InputDecoration petProfileInputDecoration({
     ),
     hintStyle: TextStyle(
       fontSize: 13,
-      color: theme.textColor.withValues(alpha: 0.4),
+      color: theme.textColor.withValues(alpha: 0.64),
     ),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
     border: OutlineInputBorder(
@@ -242,68 +242,73 @@ class PetFormStickyBar extends StatelessWidget {
     final bool canSubmit = primaryEnabled && !loading && onPrimary != null;
     return Material(
       color: theme.cardColor,
-      elevation: 8,
+      elevation: 2,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: Row(
-            children: <Widget>[
-              if (secondaryLabel != null) ...<Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: loading ? null : onSecondary,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
-                      foregroundColor: theme.textColor,
-                      side: BorderSide(color: theme.cardBorderColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      secondaryLabel!,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                flex: secondaryLabel == null ? 1 : 1,
-                child: FilledButton(
-                  onPressed: canSubmit ? onPrimary : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    backgroundColor: theme.primaryColor,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: theme.cardBorderColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+              child: Row(
+                children: <Widget>[
+                  if (secondaryLabel != null) ...<Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: loading ? null : onSecondary,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          foregroundColor: theme.textColor,
+                          side: BorderSide(color: theme.cardBorderColor),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                        )
-                      : Text(
-                          primaryLabel,
+                        ),
+                        child: Text(
+                          secondaryLabel!,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: canSubmit ? onPrimary : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        backgroundColor: theme.buttonBackgroundColor,
+                        foregroundColor: theme.buttonForegroundColor,
+                        disabledBackgroundColor: theme.cardBorderColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              primaryLabel,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -408,6 +413,16 @@ class PetProfileForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: _fields(),
+      ),
+    );
+  }
+
+  Widget _fields() {
     final TextStyle fieldStyle = TextStyle(
       fontSize: 14,
       color: theme.textColor,

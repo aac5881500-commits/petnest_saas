@@ -20,6 +20,17 @@ class EcpayPaymentInformation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: _information(context),
+      ),
+    );
+  }
+
+  Widget _information(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final data = payment;
     final hasInfo = data?.hasOfflinePaymentInfo ?? false;
     return ListView(
@@ -37,7 +48,20 @@ class EcpayPaymentInformation extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
-          Text('應付金額：NT\$ ${data.amount}'),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              '應付金額：NT\$ ${data.amount}',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: colors.onPrimaryContainer,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           if (hasInfo && data.paymentMethod == PaymentMethodType.atm) ...[
             _copyable(context, '銀行代碼', data.atmBankCode),
@@ -73,7 +97,7 @@ class EcpayPaymentInformation extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label),
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 4),
         SelectableText(value, style: Theme.of(context).textTheme.titleMedium),
         TextButton.icon(

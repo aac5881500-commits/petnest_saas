@@ -318,6 +318,10 @@ class AdminBookingDetailPage extends StatelessWidget {
                         (data['medication'] is Map &&
                             (data['medication'] as Map)['state'] ==
                                 'confirmed');
+                    final showCancelShortcut =
+                        showStayOps &&
+                        stayFlags.cancel &&
+                        !stayFlags.confirmDeposit;
                     final hasPaymentProof =
                         BookingPaymentProof.hasPendingReview(data);
 
@@ -354,7 +358,7 @@ class AdminBookingDetailPage extends StatelessWidget {
                           ),
                           if (hasMedicationShortcut ||
                               hasPaymentProof ||
-                              (showStayOps && stayFlags.cancel))
+                              showCancelShortcut)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Wrap(
@@ -370,7 +374,7 @@ class AdminBookingDetailPage extends StatelessWidget {
                                       summary: true,
                                       onConfirmDeposit: onConfirmInitialPayment,
                                     ),
-                                  if (showStayOps && stayFlags.cancel)
+                                  if (showCancelShortcut)
                                     Builder(
                                       builder: (shortcutContext) =>
                                           OutlinedButton(
@@ -401,15 +405,23 @@ class AdminBookingDetailPage extends StatelessWidget {
                               child: staySection(AdminBookingActionChrome.full),
                             )
                           : null,
-                      phoneInlineActions: showStayOps && stayFlags.hasInline
-                          ? staySection(AdminBookingActionChrome.phoneInline)
+                      phoneInlineActions:
+                          showStayOps &&
+                              (stayFlags.confirmDeposit || stayFlags.hasInline)
+                          ? staySection(
+                              stayFlags.confirmDeposit
+                                  ? AdminBookingActionChrome.full
+                                  : AdminBookingActionChrome.phoneInline,
+                            )
                           : null,
                       desktopStickyActions: showStayOps && stayNext.visible
                           ? stayNextView(bar: true)
                           : null,
                       phoneStickyActions: staySettlementSticky
                           ? stayNextView(bar: true)
-                          : (showStayOps && stayFlags.hasSticky
+                          : (showStayOps &&
+                                    stayFlags.hasSticky &&
+                                    !stayFlags.confirmDeposit
                                 ? staySection(
                                     AdminBookingActionChrome.phoneSticky,
                                   )

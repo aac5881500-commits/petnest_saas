@@ -87,6 +87,20 @@ class MemberPage extends StatelessWidget {
   }
 }
 
+class _MemberContentFrame extends StatelessWidget {
+  const _MemberContentFrame({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1080),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    ),
+  );
+}
+
 class _MemberPageBody extends StatefulWidget {
   const _MemberPageBody({required this.shopId, required this.shopName});
 
@@ -986,7 +1000,6 @@ class _MemberPageState extends State<_MemberPageBody> {
       icon: Icons.stars_outlined,
       iconColor: const Color(0xFFD08A3A),
       title: '我的點數',
-      subtitle: '查看目前點數與點數紀錄',
       onTap: () async {
         String currentShopId = widget.shopId.trim();
         String currentShopName = widget.shopName.trim();
@@ -1049,7 +1062,7 @@ class _MemberPageState extends State<_MemberPageBody> {
       icon: Icons.inventory_2_outlined,
       iconColor: const Color(0xFF5B6E7A),
       title: '我的實體商品',
-      subtitle: '查看待領取商品、領取碼與兌換狀態',
+      subtitle: '領取碼與兌換狀態',
       onTap: () {
         final String currentShopId = widget.shopId.trim();
 
@@ -1200,8 +1213,7 @@ class _MemberPageState extends State<_MemberPageBody> {
               child: DecoratedBox(decoration: MemberPlatformStyle.background),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
+          _MemberContentFrame(
             child: Form(
               key: _formKey,
               child: user == null
@@ -1350,9 +1362,8 @@ class _MemberPageState extends State<_MemberPageBody> {
                                 ),
 
                               _buildSummaryCard(user, data),
-                              MemberSupportLinks(shopId: widget.shopId),
-                              const MemberPlatformHeading(),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 18),
+                              _buildBlockTitle('訂單與照護'),
                               PreArrivalShortcutCards(
                                 shopId: widget.shopId,
                                 memberId: user.uid,
@@ -1370,10 +1381,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                   theme: ShopFrontendTheme.of(context).home,
                                 ),
                               const SizedBox(height: 18),
-                              _buildBlockTitle(
-                                '你的專屬服務',
-                                subtitle: '優惠、訊息與店家會員權益',
-                              ),
+                              _buildBlockTitle('會員服務'),
                               ShopPointRulesLink(
                                 shopId: widget.shopId,
                                 shopName: widget.shopName,
@@ -1387,7 +1395,6 @@ class _MemberPageState extends State<_MemberPageBody> {
                                     icon: Icons.confirmation_number_outlined,
                                     iconColor: const Color(0xFF8A6BBF),
                                     title: '我的優惠券',
-                                    subtitle: '查看此店可用與歷史優惠券',
                                     onTap: () {
                                       final currentShopId = widget.shopId
                                           .trim();
@@ -1470,7 +1477,6 @@ class _MemberPageState extends State<_MemberPageBody> {
                                     icon: Icons.rate_review_outlined,
                                     iconColor: const Color(0xFFC49A3A),
                                     title: '我的評價',
-                                    subtitle: '查看各店評價、回覆與修改',
                                     onTap: () {
                                       Navigator.push(
                                         context,
@@ -1535,7 +1541,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                                         ),
                                                         title: '店家訊息',
                                                         subtitle: badge.isEmpty
-                                                            ? '直接與目前店家聊天'
+                                                            ? ''
                                                             : '$badge 則未讀訊息',
                                                         onTap: () {
                                                           Navigator.push(
@@ -1564,7 +1570,6 @@ class _MemberPageState extends State<_MemberPageBody> {
                                     icon: Icons.notifications_active_outlined,
                                     iconColor: const Color(0xFF4A9B6E),
                                     title: '通知設定',
-                                    subtitle: '設定此店公告、優惠與手機提醒',
                                     onTap: () {
                                       Navigator.push(
                                         context,
@@ -1581,10 +1586,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                 ],
                               ),
 
-                              _buildBlockTitle(
-                                '我的毛孩',
-                                subtitle: '每個小日常，都值得被好好照顧',
-                              ),
+                              _buildBlockTitle('我的毛孩'),
                               StreamBuilder<List<Map<String, dynamic>>>(
                                 stream: PetService.instance.streamMyPets(),
                                 builder: (context, snapshot) {
@@ -1677,7 +1679,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 18),
+                              MemberSupportLinks(shopId: widget.shopId),
                               StreamBuilder<QuerySnapshot>(
                                 stream: FirebaseFirestore.instance
                                     .collection('account_delete_requests')
@@ -1792,47 +1794,17 @@ class _MemberPageState extends State<_MemberPageBody> {
     super.dispose();
   }
 
-  Widget _buildBlockTitle(String title, {String? subtitle, Widget? trailing}) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: ShopFrontendTheme.of(context).home.textColor,
-                  ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ShopFrontendTheme.of(
-                        context,
-                      ).home.textColor.withValues(alpha: 0.55),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          ?trailing,
-        ],
+  Widget _buildBlockTitle(String title) => Padding(
+    padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: ShopFrontendTheme.of(context).home.textColor,
       ),
-    );
-  }
+    ),
+  );
 
   Widget _buildSummaryCard(User user, Map<String, dynamic>? data) {
     final String name = _nameController.text.trim();
@@ -1940,7 +1912,7 @@ class _MemberPageState extends State<_MemberPageBody> {
     required IconData icon,
     required Color iconColor,
     required String title,
-    required String subtitle,
+    String subtitle = '',
     VoidCallback? onTap,
     bool enabled = true,
     bool warning = false,
@@ -1948,8 +1920,6 @@ class _MemberPageState extends State<_MemberPageBody> {
   }) {
     final HomeThemeModel theme = ShopFrontendTheme.of(context).home;
     if (!warning && !muted) {
-      final available = MediaQuery.sizeOf(context).width - 32;
-      final columns = available >= 800 ? 4 : 2;
       final tint = title.contains('點數')
           ? const Color(0xFFE9DEFF)
           : title.contains('優惠')
@@ -1961,34 +1931,45 @@ class _MemberPageState extends State<_MemberPageBody> {
           : title.contains('商品')
           ? const Color(0xFFDDECE7)
           : const Color(0xFFF1EADD);
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 12, 12),
-        child: MemberLifestyleTile(
-          width: available / columns - 12,
-          theme: theme,
-          tint: tint,
-          icon: icon,
-          title: title,
-          subtitle: subtitle,
-          attribution:
-              title == '我的點數' ||
-                  title == '我的優惠券' ||
-                  title == '我的實體商品' ||
-                  title == '店家訊息' ||
-                  title == '通知設定'
-              ? MemberShopScopeLabel(
-                  shopId: widget.shopId,
-                  shopName: widget.shopName,
-                  compact: true,
-                  note: title == '店家訊息'
-                      ? '與此店聯絡'
-                      : title == '通知設定'
-                      ? '管理此店通知'
-                      : '權益與紀錄依店家分開',
-                )
-              : null,
-          onTap: enabled ? onTap : null,
-        ),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final available = constraints.maxWidth;
+          final columns = available >= 960
+              ? 3
+              : available >= 620
+              ? 2
+              : 1;
+          final gap = columns == 1 ? 0.0 : 8.0;
+          return Padding(
+            padding: EdgeInsets.only(right: gap, bottom: 8),
+            child: MemberLifestyleTile(
+              width: available / columns - gap,
+              theme: theme,
+              tint: tint,
+              icon: icon,
+              title: title,
+              subtitle: subtitle,
+              attribution:
+                  title == '我的點數' ||
+                      title == '我的優惠券' ||
+                      title == '我的實體商品' ||
+                      title == '店家訊息' ||
+                      title == '通知設定'
+                  ? MemberShopScopeLabel(
+                      shopId: widget.shopId,
+                      shopName: widget.shopName,
+                      compact: true,
+                      note: title == '店家訊息'
+                          ? '與此店聯絡'
+                          : title == '通知設定'
+                          ? '管理此店通知'
+                          : '權益與紀錄依店家分開',
+                    )
+                  : null,
+              onTap: enabled ? onTap : null,
+            ),
+          );
+        },
       );
     }
     final Color border = warning ? Colors.red.shade200 : theme.cardBorderColor;

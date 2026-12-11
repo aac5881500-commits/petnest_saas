@@ -66,7 +66,9 @@ class ModernAppDrawer extends StatelessWidget {
     final user = isRegisteredMember(candidate) ? candidate : null;
 
     return Drawer(
-      width: MediaQuery.of(context).size.width * 0.72,
+      width: (MediaQuery.sizeOf(context).width - 40)
+          .clamp(0.0, 360.0)
+          .toDouble(),
       elevation: 0,
       backgroundColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
@@ -83,12 +85,12 @@ class ModernAppDrawer extends StatelessWidget {
         child: ColoredBox(
           color: _backgroundColor,
           child: SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(context, user),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: _buildHeader(context, user)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  sliver: SliverList.list(
                     children: [
                       const SizedBox(height: 16),
 
@@ -147,7 +149,8 @@ class ModernAppDrawer extends StatelessWidget {
                   ),
                 ),
 
-                if (theme.drawerSetting.showFooter) _buildFooter(),
+                if (theme.drawerSetting.showFooter)
+                  SliverToBoxAdapter(child: _buildFooter()),
               ],
             ),
           ),
@@ -305,8 +308,8 @@ class ModernAppDrawer extends StatelessWidget {
                     height: 44,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: _orange,
-                        foregroundColor: Colors.white,
+                        backgroundColor: theme.buttonBackgroundColor,
+                        foregroundColor: theme.buttonForegroundColor,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

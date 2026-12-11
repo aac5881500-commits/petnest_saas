@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/theme/petnest_app_theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,20 +38,22 @@ void main() {
         )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load(),
       ]);
     });
-    final base = ThemeData(fontFamily: 'NotoSansTC');
+    final base = PetNestAppTheme.build();
     TextStyle font(TextStyle? style, double weight) =>
         (style ?? const TextStyle()).copyWith(
           fontFamily: 'NotoSansTC',
           fontVariations: [ui.FontVariation('wght', weight)],
         );
     final theme = base.copyWith(
-      textTheme: base.textTheme.copyWith(
-        bodyLarge: font(base.textTheme.bodyLarge, 400),
-        bodyMedium: font(base.textTheme.bodyMedium, 400),
-        titleLarge: font(base.textTheme.titleLarge, 700),
-        titleMedium: font(base.textTheme.titleMedium, 500),
-        labelLarge: font(base.textTheme.labelLarge, 500),
-      ),
+      textTheme: base.textTheme
+          .apply(fontFamily: 'NotoSansTC')
+          .copyWith(
+            bodyLarge: font(base.textTheme.bodyLarge, 400),
+            bodyMedium: font(base.textTheme.bodyMedium, 400),
+            titleLarge: font(base.textTheme.titleLarge, 700),
+            titleMedium: font(base.textTheme.titleMedium, 500),
+            labelLarge: font(base.textTheme.labelLarge, 500),
+          ),
     );
     await tester.binding.setSurfaceSize(const Size(320, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));

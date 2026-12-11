@@ -155,7 +155,6 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
                 .length;
             final bool wide = MediaQuery.sizeOf(context).width >= 720;
             return Scaffold(
-              backgroundColor: const Color(0xFFF6F7FB),
               appBar: AppBar(
                 centerTitle: false,
                 title: const Text('通知中心'),
@@ -512,18 +511,13 @@ class _InboxHeader extends StatelessWidget {
     return FilterChip(
       label: Text(label),
       selected: selected,
-      showCheckmark: false,
+      showCheckmark: true,
       visualDensity: VisualDensity.compact,
       labelStyle: TextStyle(
         fontSize: 13,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? _kPlatformBlue : const Color(0xFF374151),
       ),
-      selectedColor: const Color(0xFFEAF3FF),
-      backgroundColor: Colors.white,
-      side: BorderSide(
-        color: selected ? const Color(0xFF93C5FD) : const Color(0xFFE5E7EB),
-      ),
+
       onSelected: (_) => onSelected(),
     );
   }
@@ -570,7 +564,9 @@ class _NotificationCard extends StatelessWidget {
     final bool canOpen = notificationCanOpen(notification);
     final _NotificationVisual visual = _notificationVisual(notification);
     return Material(
-      color: unread ? const Color(0xFFF4F7FB) : Colors.white,
+      color: unread
+          ? Theme.of(context).colorScheme.surfaceContainerLow
+          : Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -586,7 +582,9 @@ class _NotificationCard extends StatelessWidget {
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(
-                    color: unread ? _kPlatformBlue : const Color(0xFFE5E7EB),
+                    color: unread
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.transparent,
                     width: 3,
                   ),
                 ),
@@ -620,11 +618,11 @@ class _NotificationCard extends StatelessWidget {
                             notification.title.isEmpty
                                 ? '通知'
                                 : notification.title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14,
-                              height: 1.2,
+                              fontSize: 16,
+                              height: 1.35,
                               fontWeight: unread
                                   ? FontWeight.w600
                                   : FontWeight.w400,
@@ -637,8 +635,8 @@ class _NotificationCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 13,
-                                height: 1.3,
+                                fontSize: 14,
+                                height: 1.4,
                                 color: Color(0xFF6B7280),
                               ),
                             ),
@@ -648,7 +646,7 @@ class _NotificationCard extends StatelessWidget {
                             notificationClockLabel(notification.createdAt),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF9CA3AF),
+                              color: Color(0xFF616E69),
                             ),
                           ),
                         ],
@@ -660,8 +658,8 @@ class _NotificationCard extends StatelessWidget {
                         width: 7,
                         height: 7,
                         margin: const EdgeInsets.only(right: 4),
-                        decoration: const BoxDecoration(
-                          color: _kPlatformBlue,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -669,7 +667,7 @@ class _NotificationCard extends StatelessWidget {
                       const Icon(
                         Icons.chevron_right,
                         size: 18,
-                        color: Color(0xFF9CA3AF),
+                        color: Color(0xFF616E69),
                       ),
                   ],
                 ),
@@ -711,7 +709,7 @@ class _FallbackNotificationCard extends StatelessWidget {
             SizedBox(height: 2),
             Text(
               '時間未記錄',
-              style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+              style: TextStyle(fontSize: 12, color: Color(0xFF616E69)),
             ),
           ],
         ),
@@ -753,7 +751,7 @@ class _EmptyNotificationView extends StatelessWidget {
             Icon(
               Icons.notifications_none_rounded,
               size: 56,
-              color: Color(0xFF9CA3AF),
+              color: Color(0xFF616E69),
             ),
             SizedBox(height: 12),
             Text(

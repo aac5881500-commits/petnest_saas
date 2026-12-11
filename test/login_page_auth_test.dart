@@ -44,6 +44,30 @@ void main() {
     expect(find.text('歡迎回來'), findsOneWidget);
   });
 
+  testWidgets('320px 放大文字仍可登入與切換密碼重設', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.8)),
+          child: child!,
+        ),
+        home: const LoginPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('忘記密碼？'));
+    await tester.tap(find.text('忘記密碼？'));
+    await tester.pumpAndSettle();
+    expect(find.text('重設密碼'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('登入前空白檢查不顯示 Firebase 原文', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await tester.binding.setSurfaceSize(const Size(900, 1400));

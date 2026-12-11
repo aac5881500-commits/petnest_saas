@@ -476,6 +476,8 @@ class _DaycareDetailBodyState extends State<_DaycareDetailBody> {
             daycareNext.visible &&
             !(daycareNext.kind == SettlementNextActionKind.checkoutOrSettle &&
                 status == 'checked_in');
+        final bool collectInitialPayment =
+            !locked && BookingPaymentStatus.needsInitialPaymentConfirm(data);
         final bool hasDaycareSticky =
             daycarePrimary != null || daycareCompanion != null;
         return AdminBookingDetailScaffold(
@@ -531,6 +533,10 @@ class _DaycareDetailBodyState extends State<_DaycareDetailBody> {
                           width: double.infinity,
                           child: ManualPaymentConfirmSummary(data: data),
                         ),
+                      if (collectInitialPayment) ...[
+                        ?daycarePrimary,
+                        ?daycareCompanion,
+                      ],
                       ?daycareDanger,
                     ],
                   ),
@@ -538,7 +544,9 @@ class _DaycareDetailBodyState extends State<_DaycareDetailBody> {
               : null,
           phoneStickyActions: daycareSettlementSticky
               ? daycareNextView(bar: true)
-              : (widget.canEdit && hasDaycareSticky ? daycareSticky : null),
+              : (widget.canEdit && hasDaycareSticky && !collectInitialPayment
+                    ? daycareSticky
+                    : null),
           left: const <Widget>[],
           workspace: AdminBookingWorkspaceContent(
             initialSection: widget.initialSection,

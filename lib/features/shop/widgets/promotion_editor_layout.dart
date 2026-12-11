@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-const promotionCanvas = Color(0xFFF6F7FB);
-const promotionInk = Color(0xFF202C46);
-const promotionAccent = Color(0xFF5965AA);
+import 'hotel_admin_scaffold.dart';
+
+const promotionCanvas = HotelAdminStyle.canvas;
+const promotionInk = HotelAdminStyle.ink;
+const promotionAccent = HotelAdminStyle.accent;
 
 /// Uses the editor's available width, including when embedded beside a list.
 class PromotionEditorLayout extends StatelessWidget {
@@ -118,7 +120,7 @@ class PromotionSaveBar extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE3E6EF))),
+        border: Border(top: BorderSide(color: HotelAdminStyle.line)),
       ),
       child: SafeArea(
         top: false,
@@ -135,7 +137,7 @@ class PromotionSaveBar extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Color(0xFF596579),
+                      color: Color(0xFF52625A),
                       fontSize: 12,
                       height: 1.45,
                     ),
@@ -240,7 +242,7 @@ class PromotionSectionHeading extends StatelessWidget {
               Text(
                 subtitle,
                 style: const TextStyle(
-                  color: Color(0xFF6B7588),
+                  color: Color(0xFF52625A),
                   fontSize: 12,
                   height: 1.5,
                 ),
@@ -321,7 +323,7 @@ class PromotionManagementRow extends StatelessWidget {
                           description,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF6B7588),
+                            color: Color(0xFF52625A),
                             height: 1.5,
                           ),
                         ),
@@ -341,7 +343,7 @@ class PromotionManagementRow extends StatelessWidget {
                   const Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
-                    color: Color(0xFF929BAB),
+                    color: Color(0xFF67786E),
                   ),
                 ],
               ),

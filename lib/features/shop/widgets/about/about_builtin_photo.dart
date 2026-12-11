@@ -37,6 +37,7 @@ class AboutBuiltinPhoto extends StatelessWidget {
                     height: 1024,
                     child: Image.asset(
                       AboutBuiltinPhotos.atlas,
+                      scale: 1,
                       fit: BoxFit.fill,
                       errorBuilder: (_, error, stack) =>
                           const ColoredBox(color: Color(0xFFF4F0EA)),

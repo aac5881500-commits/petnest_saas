@@ -29,7 +29,7 @@ class HomeStorybookSurface extends StatelessWidget {
         border: Border.all(color: Color(setting.borderColor)),
         image: setting.decoration == 'flowers'
             ? DecorationImage(
-                image: const AssetImage(HomeStorybookSetting.trimAsset),
+                image: const ExactAssetImage(HomeStorybookSetting.trimAsset),
                 fit: BoxFit.fitWidth,
                 alignment: Alignment.bottomCenter,
                 opacity: setting.decorationOpacity,
@@ -161,6 +161,8 @@ class HomeStorybookHero extends StatelessWidget {
                 aspectRatio: setting.heroAspect,
                 child: Image.asset(
                   HomeStorybookSetting.heroAsset,
+                  scale: 1,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                 ),

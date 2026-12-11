@@ -20,7 +20,8 @@ extension _RoomDashboardPageWorkspace on _RoomDashboardPageState {
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final mobile = MediaQuery.sizeOf(context).width < 700;
+        final mobile =
+            constraints.maxWidth < _RoomDashboardPageState._desktopMin;
         final mobileViews = <OrderManagementView>[
           if (_canOpenOrders) OrderManagementView.orders,
           OrderManagementView.today,

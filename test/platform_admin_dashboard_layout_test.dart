@@ -21,12 +21,11 @@ void main() {
     await pumpDashboard(tester, const Size(1440, 2400));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('前往'), findsNWidgets(16));
-    expect(find.text('管理店家、收費、平台帳號與營運案件'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(17));
     expect(find.text('店家狀態、申請與客服案件'), findsOneWidget);
     expect(find.text('業者資料庫'), findsOneWidget);
     expect(find.text('業務管理'), findsOneWidget);
-    expect(find.text('訂閱收款'), findsOneWidget);
+    expect(find.text('登記訂閱收款'), findsOneWidget);
     expect(find.text('業務業績與分潤'), findsOneWidget);
     expect(find.text('外觀圖庫'), findsOneWidget);
     expect(find.text('評價管理'), findsOneWidget);
@@ -37,7 +36,7 @@ void main() {
     expect((directory.dy - request.dy).abs(), lessThan(2));
     expect(request.dx, greaterThan(directory.dx + 80));
 
-    final header = tester.getTopLeft(find.text('管理店家、收費、平台帳號與營運案件'));
+    final header = tester.getTopLeft(find.byIcon(Icons.storefront).first);
     expect(header.dx, greaterThan(28));
     expect(header.dx, lessThan(48));
   });
@@ -48,7 +47,7 @@ void main() {
     await pumpDashboard(tester, const Size(1600, 2400));
 
     expect(tester.takeException(), isNull);
-    final header = tester.getTopLeft(find.text('管理店家、收費、平台帳號與營運案件'));
+    final header = tester.getTopLeft(find.byIcon(Icons.storefront).first);
     expect(header.dx, greaterThan(70));
   });
 
@@ -58,11 +57,11 @@ void main() {
     for (final width in [900.0, 1024.0, 1199.0]) {
       await pumpDashboard(tester, Size(width, 2400));
       expect(tester.takeException(), isNull);
-      expect(find.text('前往'), findsNWidgets(16));
+      expect(find.byIcon(Icons.chevron_right), findsNWidgets(17));
 
       final directory = tester.getTopLeft(find.text('業者資料庫'));
       final request = tester.getTopLeft(find.text('店家申請中心'));
-      expect(request.dy, greaterThan(directory.dy + 80));
+      expect(request.dy, greaterThan(directory.dy + 40));
     }
   });
 
@@ -84,7 +83,7 @@ void main() {
       expect(find.text('前往'), findsNothing);
       expect(find.text('管理店家、收費、平台帳號與營運案件'), findsNothing);
       expect(find.text('店家狀態、申請與客服案件'), findsNothing);
-      expect(find.byIcon(Icons.chevron_right), findsNWidgets(16));
+      expect(find.byIcon(Icons.chevron_right), findsNWidgets(17));
 
       final request = tester.getTopLeft(find.text('店家申請中心'));
       final contact = tester.getTopLeft(find.text('聯絡平台案件'));
@@ -112,7 +111,7 @@ void main() {
       ),
     );
     expect(activationOnly, hasLength(1));
-    expect(activationOnly.single.title, '方案與收費');
+    expect(activationOnly.single.title, '業務與開店');
     expect(activationOnly.single.entries, ['激活碼管理']);
 
     final subscriptionOnly = debugPlatformAdminCatalog(
@@ -125,7 +124,7 @@ void main() {
     );
     expect(subscriptionOnly.map((section) => section.title), ['店家管理', '方案與收費']);
     expect(subscriptionOnly[0].entries, ['店家管理']);
-    expect(subscriptionOnly[1].entries, ['方案 / 付款管理']);
+    expect(subscriptionOnly[1].entries, ['調整店家方案']);
 
     final adminsOnly = debugPlatformAdminCatalog(
       hasPermission: (permission) =>
@@ -145,6 +144,8 @@ void main() {
     expect(all.map((section) => section.title), [
       '店家管理',
       '方案與收費',
+      '店家金流審核',
+      '業務與開店',
       '會員管理',
       '平台設定',
     ]);
@@ -153,11 +154,12 @@ void main() {
       '業者資料庫',
       '店家申請中心',
       '聯絡平台案件',
-      '綠界金流審核中心',
-      '方案 / 付款管理',
+      '調整店家方案',
+      '登記訂閱收款',
+      '綠界金流審核',
+      'LINE Pay 金流審核',
       '激活碼管理',
       '業務管理',
-      '訂閱收款',
       '業務業績與分潤',
       '平台會員管理',
       '帳號刪除申請',

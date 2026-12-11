@@ -93,6 +93,68 @@ void main() {
     expect(missing.dimensions, isEmpty);
     expect(missing.extra, '未提供');
   });
+  testWidgets('房型卡依可讀寬度換欄，未上傳照片的房型直接呈現內容', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const compactRoom = {
+      'id': 'small',
+      'name': '標準房',
+      'price': 900,
+      'capacity': 1,
+    };
+    const secondRoom = {
+      'id': 'medium',
+      'name': '景觀房',
+      'price': 1100,
+      'capacity': 2,
+    };
+    for (final (width, scale, sideBySide) in [
+      (360.0, 1.0, false),
+      (600.0, 1.0, true),
+      (600.0, 1.8, false),
+    ]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      String? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(
+                size: Size(width, 900),
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: SingleChildScrollView(
+                child: RoomIntroList(
+                  rooms: const [compactRoom, secondRoom],
+                  setting: const RoomListAppearance(
+                    layout: 'columns',
+                    showDescription: false,
+                  ),
+                  theme: theme,
+                  onOpen: (room) => opened = room['id'] as String,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final first = tester.getRect(
+        find.byKey(const ValueKey('room-intro-card-small')),
+      );
+      final second = tester.getRect(
+        find.byKey(const ValueKey('room-intro-card-medium')),
+      );
+      final name = tester.getRect(find.text('標準房'));
+      expect(name.top - first.top, lessThan(32));
+      expect(
+        second.top,
+        sideBySide ? equals(first.top) : greaterThan(first.bottom),
+      );
+      await tester.tap(find.text('景觀房'));
+      expect(opened, 'medium');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('七種列表在360、390、430及桌機、放大文字無溢出', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final width in [360.0, 390.0, 430.0, 1200.0]) {

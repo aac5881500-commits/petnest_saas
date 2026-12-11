@@ -45,11 +45,10 @@ class RoomIntroList extends StatelessWidget {
             : 760.0,
       );
       final grid = ['columns', 'lodging'].contains(layout);
-      final count =
-          grid &&
-              width >= 320 &&
-              MediaQuery.textScalerOf(context).scale(1) <= 1.2
-          ? (width / 260).floor().clamp(2, 4)
+      final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final minCardWidth = 200.0 * textScale.clamp(1.0, double.infinity);
+      final count = grid
+          ? ((width + gap) / (minCardWidth + gap)).floor().clamp(1, 4)
           : 1;
       final columns = count > 1;
       final cardWidth = (width - gap * (count - 1)) / count;
@@ -137,10 +136,7 @@ class RoomIntroList extends StatelessWidget {
     final facts = RoomIntroFacts(room);
     final photos = facts.photos;
     final photo = photos.isEmpty
-        ? SizedBox(
-            height: horizontal || narrow ? 110 : 180,
-            child: _placeholder(),
-          )
+        ? null
         : AspectRatio(
             aspectRatio: roomImageRatio(setting.imageAspect),
             child: setting.layout == 'lodging'
@@ -253,21 +249,26 @@ class RoomIntroList extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: LayoutBuilder(
-            builder: (context, c) => horizontal && c.maxWidth >= 310
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: c.maxWidth * .34, child: photo),
-                      Expanded(child: copy),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [photo, copy],
-                  ),
-          ),
+          child: photo == null
+              ? copy
+              : LayoutBuilder(
+                  builder: (context, c) =>
+                      horizontal &&
+                          c.maxWidth * .66 - setting.look.padding * 2 >=
+                              MediaQuery.textScalerOf(context).scale(176)
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(width: c.maxWidth * .34, child: photo),
+                            Expanded(child: copy),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [photo, copy],
+                        ),
+                ),
         ),
       ),
     );

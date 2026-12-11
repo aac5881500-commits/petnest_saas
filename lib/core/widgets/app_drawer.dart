@@ -60,15 +60,17 @@ class AppDrawer extends StatelessWidget {
     final user = isRegisteredMember(candidate) ? candidate : null;
 
     return Drawer(
-      width: MediaQuery.of(context).size.width * 0.78,
+      width: (MediaQuery.sizeOf(context).width - 40)
+          .clamp(0.0, 360.0)
+          .toDouble(),
       backgroundColor: _background,
       child: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(context, user),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: _buildHeader(context, user)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverList.list(
                 children: [
                   const SizedBox(height: 16),
 
@@ -509,7 +511,7 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
 
-            _buildFooter(),
+            SliverToBoxAdapter(child: _buildFooter()),
           ],
         ),
       ),
@@ -555,8 +557,8 @@ class AppDrawer extends StatelessWidget {
                   height: 38,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _orange,
-                      foregroundColor: Colors.white,
+                      backgroundColor: theme.buttonBackgroundColor,
+                      foregroundColor: theme.buttonForegroundColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                       ),

@@ -600,6 +600,7 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
             },
             onSelectPrice: () => _selectTab(_LeftTab.price),
             onSelectCampaigns: () => _selectTab(_LeftTab.campaigns),
+            onEditCampaign: (item) => _openCampaign(campaign: item),
             onSelectCoupons: () => _selectTab(_LeftTab.coupons),
             onCreateSurcharge: () => _openSurcharge(),
             onCreateCampaign: () => _openCampaign(),
@@ -675,30 +676,7 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-            children: <Widget>[
-              const Text(
-                '優惠設定',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: promotionInk,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                '管理價格、活動與會員優惠',
-                style: TextStyle(color: Color(0xFF6B7588)),
-              ),
-              const SizedBox(height: 20),
-              _MobileStats(
-                snapshot: _snapshot,
-                onSurcharge: () => _showMobilePreview(_LeftTab.price),
-                onCampaign: () => _showMobilePreview(_LeftTab.campaigns),
-                onCoupon: () => _showMobilePreview(_LeftTab.coupons),
-              ),
-              const SizedBox(height: 16),
-              tools,
-            ],
+            children: <Widget>[tools],
           );
         },
       ),
@@ -761,105 +739,6 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
           ),
         );
       },
-    );
-  }
-}
-
-class _MobileStats extends StatelessWidget {
-  const _MobileStats({
-    required this.snapshot,
-    required this.onSurcharge,
-    required this.onCampaign,
-    required this.onCoupon,
-  });
-
-  final _HubSnapshot snapshot;
-  final VoidCallback onSurcharge;
-  final VoidCallback onCampaign;
-  final VoidCallback onCoupon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: _MiniStat(
-            color: Colors.deepOrange,
-            label: '特殊日期加價',
-            value: '${snapshot.enabledSurcharges.length}',
-            onTap: onSurcharge,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _MiniStat(
-            color: Colors.green,
-            label: '啟用活動',
-            value: '${snapshot.enabledCampaigns.length}',
-            onTap: onCampaign,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _MiniStat(
-            color: Colors.deepPurple,
-            label: '可用券模板',
-            value: '${snapshot.enabledTemplateCount}',
-            onTap: onCoupon,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.color,
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final MaterialColor color;
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.22)),
-          ),
-          child: Column(
-            children: <Widget>[
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: color.shade800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: color.shade700),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -965,9 +844,9 @@ class _OverviewColumn extends StatelessWidget {
                       snapshot.campaigns.length +
                       snapshot.templates.length,
                 ),
-                _tabChip('價格規則', _LeftTab.price, snapshot.surcharges.length),
                 _tabChip('自動優惠', _LeftTab.campaigns, snapshot.campaigns.length),
                 _tabChip('優惠券', _LeftTab.coupons, snapshot.templates.length),
+                _tabChip('價格規則', _LeftTab.price, snapshot.surcharges.length),
                 _tabChip('點數與兌換', _LeftTab.points, snapshot.enabledRewards),
               ],
             ),
@@ -977,9 +856,9 @@ class _OverviewColumn extends StatelessWidget {
         Expanded(
           child: ListView(
             children: <Widget>[
-              if (showPrice) ..._surchargeBlock(surcharges),
               if (showCampaign) ..._campaignBlock(campaigns),
               if (showCoupon) ..._couponBlock(templates),
+              if (showPrice) ..._surchargeBlock(surcharges),
               if (showPoints) _pointsBlock(),
             ],
           ),
@@ -1422,6 +1301,7 @@ class _ToolsColumn extends StatelessWidget {
     required this.onToggleGroup,
     required this.onSelectPrice,
     required this.onSelectCampaigns,
+    required this.onEditCampaign,
     required this.onSelectCoupons,
     required this.onCreateSurcharge,
     required this.onCreateCampaign,
@@ -1437,6 +1317,7 @@ class _ToolsColumn extends StatelessWidget {
   final ValueChanged<String> onToggleGroup;
   final VoidCallback onSelectPrice;
   final VoidCallback onSelectCampaigns;
+  final ValueChanged<DiscountCampaignModel> onEditCampaign;
   final VoidCallback onSelectCoupons;
   final VoidCallback onCreateSurcharge;
   final VoidCallback onCreateCampaign;
@@ -1456,75 +1337,17 @@ class _ToolsColumn extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
           ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.blue.shade50.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Text(
-            '自動優惠會在訂單符合條件時直接折抵；優惠券可發放給會員後使用。',
-            style: TextStyle(height: 1.45),
-          ),
-        ),
-        const SizedBox(height: 14),
-        ShopTourAnchor(
-          ids: const ['ShopPaymentSettingPage.2'],
-          child: _GroupCard(
-            id: 'price',
-            title: '價格規則',
-            description: daycareOn
-                ? '設定連假、節日或指定日期的住宿／安親加價規則。'
-                : '設定連假、節日或指定日期的住宿加價規則。',
-            color: Colors.deepOrange,
-            expanded: true,
-            desktop: desktop,
-            onHeaderTap: () => onToggleGroup('price'),
-            children: <Widget>[
-              PromotionManagementRow(
-                icon: Icons.add_circle_outline,
-                color: Colors.deepOrange,
-                title: '特殊日期加價',
-                description: daycareOn
-                    ? '設定連假、節日或指定日期的住宿／安親加價規則。'
-                    : '設定連假、節日或指定日期的住宿加價規則。',
-                badge: snapshot.enabledSurcharges.isEmpty
-                    ? '尚無設定'
-                    : '${snapshot.enabledSurcharges.length} 個規則啟用中',
-                onTap: onSelectPrice,
-                actionLabel: '新增加價規則',
-                onAction: onCreateSurcharge,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
         ShopTourAnchor(
           ids: const ['ShopPaymentSettingPage.3'],
           child: _GroupCard(
             id: 'promo',
-            title: '優惠與優惠券',
+            title: '優惠活動與優惠券',
             description: '自動優惠在訂單符合條件時套用；優惠券須先發放給會員後使用。',
             color: Colors.green,
             expanded: true,
             desktop: desktop,
             onHeaderTap: () => onToggleGroup('promo'),
             children: <Widget>[
-              PromotionManagementRow(
-                icon: Icons.local_offer_outlined,
-                color: Colors.green,
-                title: '自動優惠活動',
-                description: daycareOn
-                    ? '訂單符合條件時自動折抵，可指定住宿、安親或兩者。'
-                    : '訂單符合條件時自動折抵，套用在住宿訂單。',
-                badge: snapshot.enabledCampaigns.isEmpty
-                    ? '尚無設定'
-                    : '${snapshot.enabledCampaigns.length} 個活動啟用中',
-                onTap: onSelectCampaigns,
-                actionLabel: '新增優惠活動',
-                onAction: onCreateCampaign,
-              ),
               if (!desktop && snapshot.enabledCampaigns.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
@@ -1551,14 +1374,31 @@ class _ToolsColumn extends StatelessWidget {
                               subtitle: Text(
                                 DiscountCampaignCustomerCopy.benefitLine(item),
                               ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: onSelectCampaigns,
+                              trailing: const Icon(
+                                Icons.edit_outlined,
+                                semanticLabel: '編輯活動',
+                              ),
+                              onTap: () => onEditCampaign(item),
                             ),
                           ),
                         ),
                     ],
                   ),
                 ),
+              PromotionManagementRow(
+                icon: Icons.local_offer_outlined,
+                color: Colors.green,
+                title: '自動優惠活動',
+                description: daycareOn
+                    ? '訂單符合條件時自動折抵，可指定住宿、安親或兩者。'
+                    : '訂單符合條件時自動折抵，套用在住宿訂單。',
+                badge: snapshot.enabledCampaigns.isEmpty
+                    ? '尚無設定'
+                    : '${snapshot.enabledCampaigns.length} 個活動啟用中',
+                onTap: onSelectCampaigns,
+                actionLabel: '新增優惠活動',
+                onAction: onCreateCampaign,
+              ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14),
                 child: Divider(height: 16),
@@ -1576,6 +1416,37 @@ class _ToolsColumn extends StatelessWidget {
                 onAction: onOpenCouponCenter,
                 secondaryActionLabel: '製作優惠券',
                 onSecondaryAction: onCreateCoupon,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ShopTourAnchor(
+          ids: const ['ShopPaymentSettingPage.2'],
+          child: _GroupCard(
+            id: 'price',
+            title: '價格規則',
+            description: daycareOn
+                ? '設定連假、節日或指定日期的住宿／安親加價規則。'
+                : '設定連假、節日或指定日期的住宿加價規則。',
+            color: Colors.deepOrange,
+            expanded: true,
+            desktop: desktop,
+            onHeaderTap: () => onToggleGroup('price'),
+            children: <Widget>[
+              PromotionManagementRow(
+                icon: Icons.add_circle_outline,
+                color: Colors.deepOrange,
+                title: '特殊日期加價',
+                description: daycareOn
+                    ? '設定連假、節日或指定日期的住宿／安親加價規則。'
+                    : '設定連假、節日或指定日期的住宿加價規則。',
+                badge: snapshot.enabledSurcharges.isEmpty
+                    ? '尚無設定'
+                    : '${snapshot.enabledSurcharges.length} 個規則啟用中',
+                onTap: onSelectPrice,
+                actionLabel: '新增加價規則',
+                onAction: onCreateSurcharge,
               ),
             ],
           ),

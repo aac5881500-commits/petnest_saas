@@ -3,7 +3,7 @@ import 'package:petnest_saas/core/models/pet_service_module.dart';
 import 'package:petnest_saas/features/shop/pages/services/shop_pet_service_booking_page.dart';
 import 'package:petnest_saas/core/services/stay_booking_readiness.dart';
 // 檔案名稱：lib/features/shop/pages/shop_booking_entry_page.dart
-// 功能說明：前台預約入口：住宿與安親同時開啟時，先選兩張大型服務卡片
+// 功能說明：前台預約入口：住宿與安親同時開啟時，先選要預約的服務
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +17,7 @@ import 'package:petnest_saas/features/auth/pages/login_page.dart';
 import 'package:petnest_saas/features/shop/pages/shop_booking_page.dart';
 import 'package:petnest_saas/features/shop/pages/shop_daycare_booking_page.dart';
 import 'package:petnest_saas/features/shop/pages/shop_policy_view_page.dart';
-import 'package:petnest_saas/features/shop/widgets/booking/booking_entry_service_card.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_service_options.dart';
 
 enum BookingEntryInitialService { automatic, accommodation, daycare }
 
@@ -219,83 +219,65 @@ class ShopBookingEntryPage extends StatelessWidget {
                         extraModules.isNotEmpty) {
                       return Scaffold(
                         appBar: AppBar(title: const Text('我要預約')),
-                        body: LayoutBuilder(
-                          builder: (context, box) {
-                            final columns = box.maxWidth >= 1080
-                                ? 3
-                                : box.maxWidth >= 700
-                                ? 2
-                                : 1;
-                            final cards = <Widget>[
-                              if (ShopService.instance.isModuleEnabled(
-                                shop,
-                                'cat_hotel',
-                              ))
-                                BookingEntryServiceCard(
-                                  title: '貓咪住宿',
-                                  subtitle: '安排入住與退房日期',
-                                  imageUrl: '',
-                                  fallbackIcon: Icons.nights_stay,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ShopBookingEntryPage(
-                                        shopId: shopId,
-                                        theme: theme,
-                                        useModernDrawer: useModernDrawer,
-                                        initialService:
-                                            BookingEntryInitialService
-                                                .accommodation,
-                                      ),
+                        body: BookingServiceOptions(
+                          theme: theme,
+                          options: [
+                            if (ShopService.instance.isModuleEnabled(
+                              shop,
+                              'cat_hotel',
+                            ))
+                              BookingServiceOption(
+                                title: '貓咪住宿',
+                                subtitle: '安排入住與退房日期',
+                                imageUrl: '',
+                                fallbackIcon: Icons.nights_stay,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ShopBookingEntryPage(
+                                      shopId: shopId,
+                                      theme: theme,
+                                      useModernDrawer: useModernDrawer,
+                                      initialService: BookingEntryInitialService
+                                          .accommodation,
                                     ),
                                   ),
                                 ),
-                              if (daycareOn)
-                                BookingEntryServiceCard(
-                                  title: '貓咪安親',
-                                  subtitle: '選擇當日送達與接回時間',
-                                  imageUrl: '',
-                                  fallbackIcon: Icons.wb_sunny_outlined,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ShopDaycareBookingPage(
-                                        shopId: shopId,
-                                        settings: settings,
-                                        shop: shop,
-                                      ),
+                              ),
+                            if (daycareOn)
+                              BookingServiceOption(
+                                title: '貓咪安親',
+                                subtitle: '選擇當日送達與接回時間',
+                                imageUrl: '',
+                                fallbackIcon: Icons.wb_sunny_outlined,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ShopDaycareBookingPage(
+                                      shopId: shopId,
+                                      settings: settings,
+                                      shop: shop,
                                     ),
                                   ),
                                 ),
-                              for (final module in extraModules)
-                                BookingEntryServiceCard(
-                                  title: module.title,
-                                  subtitle: module.subtitle,
-                                  imageUrl: '',
-                                  fallbackIcon: module.icon,
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ShopPetServiceBookingPage(
-                                        shopId: shopId,
-                                        module: module,
-                                      ),
+                              ),
+                            for (final module in extraModules)
+                              BookingServiceOption(
+                                title: module.title,
+                                subtitle: module.subtitle,
+                                imageUrl: '',
+                                fallbackIcon: module.icon,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ShopPetServiceBookingPage(
+                                      shopId: shopId,
+                                      module: module,
                                     ),
                                   ),
                                 ),
-                            ];
-                            return GridView(
-                              padding: const EdgeInsets.all(20),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: columns,
-                                    mainAxisSpacing: 16,
-                                    crossAxisSpacing: 16,
-                                    mainAxisExtent: 188,
-                                  ),
-                              children: cards,
-                            );
-                          },
+                              ),
+                          ],
                         ),
                       );
                     }
@@ -338,86 +320,60 @@ class ShopBookingEntryPage extends StatelessWidget {
                     }
                     return Scaffold(
                       appBar: AppBar(title: const Text('我要預約')),
-                      body: LayoutBuilder(
-                        builder:
-                            (BuildContext context, BoxConstraints constraints) {
-                              final bool sideBySide =
-                                  constraints.maxWidth >= 760;
-                              final Widget stayCard = BookingEntryServiceCard(
-                                title: '住宿預約',
-                                subtitle: '安排貓咪入住與退房日期',
-                                imageUrl:
-                                    (shop[BookingEntryCardService.instance
-                                                .urlField(
-                                                  BookingEntryCardKind
-                                                      .accommodation,
-                                                )] ??
-                                            shop['coverUrl'] ??
-                                            shop['bannerUrl'] ??
-                                            '')
-                                        .toString(),
-                                fallbackIcon: Icons.nights_stay,
-                                onTap: () {
-                                  ShopBookingEntryPage.openStayBooking(
-                                    context: context,
-                                    shopId: shopId,
-                                    preSelectedRoomType: preSelectedRoomType,
-                                    theme: theme,
-                                    useModernDrawer: useModernDrawer,
-                                  );
-                                },
-                              );
-                              final Widget
-                              daycareCard = BookingEntryServiceCard(
-                                title:
-                                    settings.serviceName.isEmpty ||
-                                        settings.serviceName == '寵物臨托' ||
-                                        settings.serviceName == '臨托'
-                                    ? '寵物安親'
-                                    : settings.serviceName,
-                                subtitle: '選擇單日送達與接回時間',
-                                imageUrl:
-                                    (shop[BookingEntryCardService.instance
-                                                .urlField(
-                                                  BookingEntryCardKind.daycare,
-                                                )] ??
-                                            '')
-                                        .toString(),
-                                fallbackIcon: Icons.wb_sunny_outlined,
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => ShopDaycareBookingPage(
-                                        shopId: shopId,
-                                        settings: settings,
-                                        shop: shop,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                              if (sideBySide) {
-                                return Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Row(
-                                    children: <Widget>[
-                                      Expanded(child: stayCard),
-                                      const SizedBox(width: 16),
-                                      Expanded(child: daycareCard),
-                                    ],
-                                  ),
-                                );
-                              }
-                              return ListView(
-                                padding: const EdgeInsets.all(16),
-                                children: <Widget>[
-                                  stayCard,
-                                  const SizedBox(height: 16),
-                                  daycareCard,
-                                ],
+                      body: BookingServiceOptions(
+                        theme: theme,
+                        options: [
+                          BookingServiceOption(
+                            title: '住宿預約',
+                            subtitle: '安排貓咪入住與退房日期',
+                            imageUrl:
+                                (shop[BookingEntryCardService.instance.urlField(
+                                          BookingEntryCardKind.accommodation,
+                                        )] ??
+                                        shop['coverUrl'] ??
+                                        shop['bannerUrl'] ??
+                                        '')
+                                    .toString(),
+                            fallbackIcon: Icons.nights_stay,
+                            onTap: () {
+                              ShopBookingEntryPage.openStayBooking(
+                                context: context,
+                                shopId: shopId,
+                                preSelectedRoomType: preSelectedRoomType,
+                                theme: theme,
+                                useModernDrawer: useModernDrawer,
                               );
                             },
+                          ),
+                          BookingServiceOption(
+                            title:
+                                settings.serviceName.isEmpty ||
+                                    settings.serviceName == '寵物臨托' ||
+                                    settings.serviceName == '臨托'
+                                ? '寵物安親'
+                                : settings.serviceName,
+                            subtitle: '選擇單日送達與接回時間',
+                            imageUrl:
+                                (shop[BookingEntryCardService.instance.urlField(
+                                          BookingEntryCardKind.daycare,
+                                        )] ??
+                                        '')
+                                    .toString(),
+                            fallbackIcon: Icons.wb_sunny_outlined,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ShopDaycareBookingPage(
+                                    shopId: shopId,
+                                    settings: settings,
+                                    shop: shop,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     );
                   },

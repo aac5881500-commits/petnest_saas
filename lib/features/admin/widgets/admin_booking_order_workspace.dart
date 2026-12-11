@@ -409,6 +409,15 @@ class AdminBookingOrderWorkspaceState
     Widget? featured,
     Widget? progress,
   }) {
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _spaced([
+        if (widget.nextAction != null) widget.nextAction!,
+        if (widget.actions != null) widget.actions!,
+        if (widget.nextAction == null && widget.actions == null)
+          const Text('目前沒有待執行操作'),
+      ]),
+    );
     final blocks = <String, Widget>{
       if (widget.content.schedule == null)
         'overview': Column(
@@ -423,20 +432,14 @@ class AdminBookingOrderWorkspaceState
         ),
       'actions': KeyedSubtree(
         key: _orderActionsKey,
-        child: _surface(
-          theme,
-          title: '入住與訂單操作',
-          icon: Icons.task_alt,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _spaced([
-              if (widget.nextAction != null) widget.nextAction!,
-              if (widget.actions != null) widget.actions!,
-              if (widget.nextAction == null && widget.actions == null)
-                const Text('目前沒有待執行操作'),
-            ]),
-          ),
-        ),
+        child: widget.content.schedule != null
+            ? actions
+            : _surface(
+                theme,
+                title: '入住與訂單操作',
+                icon: Icons.task_alt,
+                child: actions,
+              ),
       ),
       if (widget.content.balance != null) 'balance': _balanceLink(theme),
       if (widget.content.pets != null)

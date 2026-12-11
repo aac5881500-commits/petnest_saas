@@ -6,38 +6,60 @@ class PetNestAppTheme {
   PetNestAppTheme._();
 
   static ThemeData build() {
-    final colors = ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB));
+    final colors = ColorScheme.fromSeed(seedColor: const Color(0xFF38675D))
+        .copyWith(
+          primary: const Color(0xFF305F54),
+          onPrimary: Colors.white,
+          primaryContainer: const Color(0xFFDBEBE3),
+          onPrimaryContainer: const Color(0xFF173D33),
+          surface: const Color(0xFFFFFEFB),
+          onSurface: const Color(0xFF25332E),
+          onSurfaceVariant: const Color(0xFF53625B),
+          outline: const Color(0xFF798780),
+          outlineVariant: const Color(0xFFD9DED7),
+        );
     final base = ThemeData(useMaterial3: true, colorScheme: colors);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
     );
     return base.copyWith(
-      scaffoldBackgroundColor: const Color(0xFFF6F7FB),
+      scaffoldBackgroundColor: const Color(0xFFF6F5F0),
       textTheme: base.textTheme.apply(
-        bodyColor: const Color(0xFF243047),
-        displayColor: const Color(0xFF172238),
+        bodyColor: const Color(0xFF304039),
+        displayColor: const Color(0xFF24362F),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF172238),
+        foregroundColor: Color(0xFF24362F),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: Color(0xFFDEE2DA))),
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontSize: 18,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF172238),
+          color: Color(0xFF24362F),
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: colors.surface,
+        indicatorColor: colors.primaryContainer,
+        elevation: 0,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: colors.onSurfaceVariant,
+        horizontalTitleGap: 12,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: const EdgeInsets.symmetric(vertical: 6),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: Color(0xFFDEE2DA)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -50,7 +72,7 @@ class PetNestAppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+          borderSide: const BorderSide(color: Color(0xFFA8B3AA)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -59,14 +81,14 @@ class PetNestAppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
           shape: shape,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
           elevation: 0,
           shape: shape,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -74,14 +96,14 @@ class PetNestAppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
           shape: shape,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
           shape: shape,
         ),
       ),
@@ -97,8 +119,13 @@ class PetNestAppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       dividerTheme: const DividerThemeData(
-        color: Color(0xFFE2E8F0),
+        color: Color(0xFFDEE2DA),
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(

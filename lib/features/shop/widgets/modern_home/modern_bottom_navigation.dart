@@ -39,7 +39,15 @@ class ModernBottomNavigation extends StatelessWidget {
         appearance == FrontendNavigationConfig.appearanceHomeFocus;
   }
 
-  static double barHeightFor(String appearance) {
+  static double barHeightFor(
+    String appearance, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final extra = (textScaler.scale(13) - 13).clamp(0.0, double.infinity) * 1.6;
+    return _baseHeight(appearance) + extra;
+  }
+
+  static double _baseHeight(String appearance) {
     switch (appearance) {
       case FrontendNavigationConfig.appearanceFloatingMinimal:
         return minimalHeight;
@@ -55,19 +63,33 @@ class ModernBottomNavigation extends StatelessWidget {
   }
 
   /// 底欄佔用的高度，含 SafeArea 與懸浮間距。
-  static double slotHeight(String appearance, double safeBottom) {
+  static double slotHeight(
+    String appearance,
+    double safeBottom, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
     final double gap = isFloating(appearance) ? floatBottomGap : 0;
-    return barHeightFor(appearance) + gap + safeBottom;
+    return barHeightFor(appearance, textScaler: textScaler) + gap + safeBottom;
   }
 
   /// 店家選單按鈕距離螢幕底端的位置。
-  static double menuBottom(String appearance, double safeBottom) {
-    return slotHeight(appearance, safeBottom) + menuGap;
+  static double menuBottom(
+    String appearance,
+    double safeBottom, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    return slotHeight(appearance, safeBottom, textScaler: textScaler) + menuGap;
   }
 
   /// 內容要避開底欄與店家選單的底部留白。
-  static double contentClearance(String appearance, double safeBottom) {
-    return menuBottom(appearance, safeBottom) + menuButtonSize + 12;
+  static double contentClearance(
+    String appearance,
+    double safeBottom, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    return menuBottom(appearance, safeBottom, textScaler: textScaler) +
+        menuButtonSize +
+        12;
   }
 
   @override
@@ -78,7 +100,10 @@ class ModernBottomNavigation extends StatelessWidget {
         child: Material(
           color: theme.cardColor,
           child: SizedBox(
-            height: 62,
+            height: barHeightFor(
+              appearance,
+              textScaler: MediaQuery.textScalerOf(context),
+            ),
             child: Row(
               children: [
                 for (int i = 0; i < 5; i++)
@@ -92,7 +117,7 @@ class ModernBottomNavigation extends StatelessWidget {
                         final color = selected
                             ? theme.primaryColor
                             : theme.secondaryTextColor;
-                        if (i == 2)
+                        if (i == 2) {
                           return Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: Semantics(
@@ -100,7 +125,7 @@ class ModernBottomNavigation extends StatelessWidget {
                               selected: selected,
                               label: item.label,
                               child: Material(
-                                color: theme.primaryColor,
+                                color: theme.buttonBackgroundColor,
                                 borderRadius: BorderRadius.circular(24),
                                 child: InkWell(
                                   onTap: () => onSelect(item),
@@ -117,14 +142,15 @@ class ModernBottomNavigation extends StatelessWidget {
                                         children: [
                                           Icon(
                                             item.icon,
-                                            color: Colors.white,
+                                            color: theme.buttonForegroundColor,
                                             size: 21,
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
                                             item.shortLabel,
-                                            style: const TextStyle(
-                                              color: Colors.white,
+                                            style: TextStyle(
+                                              color:
+                                                  theme.buttonForegroundColor,
                                               fontSize: 13,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -137,6 +163,7 @@ class ModernBottomNavigation extends StatelessWidget {
                               ),
                             ),
                           );
+                        }
                         return Semantics(
                           button: true,
                           selected: selected,
@@ -155,7 +182,7 @@ class ModernBottomNavigation extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         color: color,
                                       ),
                                     ),
@@ -206,7 +233,10 @@ class ModernBottomNavigation extends StatelessWidget {
       child: _BarSurface(
         theme: theme,
         surface: surface,
-        height: barHeightFor(appearance),
+        height: barHeightFor(
+          appearance,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         radius: radius,
         minimal:
             appearance == FrontendNavigationConfig.appearanceFloatingMinimal,
@@ -342,6 +372,8 @@ class _Slot extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       item!.shortLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         color: color,
@@ -387,7 +419,7 @@ class _Slot extends StatelessWidget {
       child: Container(
         margin: EdgeInsets.symmetric(
           horizontal: segmented ? 3 : 0,
-          vertical: segmented ? 6 : 0,
+          vertical: segmented ? 4 : 0,
         ),
         decoration: BoxDecoration(
           color: segmented && selected
@@ -413,7 +445,7 @@ class _Slot extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: focus
-                        ? theme.primaryColor
+                        ? theme.buttonBackgroundColor
                         : selected
                         ? theme.primaryColor.withValues(
                             alpha: transparent ? 0.16 : 0.12,
@@ -431,11 +463,7 @@ class _Slot extends StatelessWidget {
                     child: Icon(
                       item!.icon,
                       size: iconSize,
-                      color: focus
-                          ? (theme.primaryColor.computeLuminance() > 0.45
-                                ? Colors.black87
-                                : Colors.white)
-                          : color,
+                      color: focus ? theme.buttonForegroundColor : color,
                     ),
                   ),
                 ),
@@ -456,7 +484,7 @@ class _Slot extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: color,
                   ),
@@ -471,7 +499,7 @@ class _Slot extends StatelessWidget {
 
   static Color _inkColor(HomeThemeModel theme, {required bool transparent}) {
     if (!transparent) {
-      return theme.textColor.withValues(alpha: 0.62);
+      return theme.textColor.withValues(alpha: 0.78);
     }
     final bool lightBackground =
         theme.backgroundColor.computeLuminance() > 0.55;

@@ -33,7 +33,6 @@ import '../widgets/platform_owner_change_notices.dart';
 const double _kDesktopBreakpoint = 900;
 const double _kDesktopThreeColumnBreakpoint = 1200;
 const double _kDesktopMaxWidth = 1480;
-const double _kDesktopCardHeight = 132;
 
 class PlatformAdminPage extends StatelessWidget {
   const PlatformAdminPage({super.key});
@@ -45,14 +44,12 @@ class PlatformAdminPage extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            backgroundColor: Color(0xFFF6F7FB),
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
         if (snapshot.hasError) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF6F7FB),
             appBar: AppBar(title: const Text('平台後台')),
             body: Center(
               child: Padding(
@@ -89,7 +86,6 @@ class PlatformAdminPage extends StatelessWidget {
 
         if (!canAccess) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF6F7FB),
             appBar: AppBar(title: const Text('平台後台')),
             body: const Center(
               child: Padding(
@@ -116,7 +112,6 @@ class PlatformAdminPage extends StatelessWidget {
         }
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF6F7FB),
           appBar: AppBar(title: const Text('平台後台')),
           body: _PlatformAdminBody(
             hasPermission: hasPermission,
@@ -289,14 +284,14 @@ List<_PlatformSection> _platformAdminSections({
       ),
   ];
 
-  final billingEntries = <_PlatformEntry>[
+  final paymentReviewEntries = <_PlatformEntry>[
     if (hasAnyPermission([
       PlatformPermissionKeys.viewPaymentStatus,
       PlatformPermissionKeys.reviewPaymentApplications,
     ]))
       _PlatformEntry(
         icon: Icons.account_balance_wallet_outlined,
-        title: '綠界金流審核中心',
+        title: '綠界金流審核',
         subtitle: '審核店家綠界申請、付款方式與金流啟用狀態',
         badgeStream: badges().paymentReviews,
         onTap: () => openPage(const PlatformPaymentReviewPage()),
@@ -308,13 +303,26 @@ List<_PlatformSection> _platformAdminSections({
         subtitle: '審核店家 LINE Pay 申請與停用狀態',
         onTap: () => openPage(const PlatformLinePayReviewPage()),
       ),
+  ];
+
+  final billingEntries = <_PlatformEntry>[
     if (hasPermission(PlatformPermissionKeys.manageShopSubscriptions))
       _PlatformEntry(
         icon: Icons.payments,
-        title: '方案 / 付款管理',
+        title: '調整店家方案',
         subtitle: '選擇店家，管理方案、付款期限與功能開關',
         onTap: () => openPage(const PlatformShopManagePage()),
       ),
+    if (hasPermission(PlatformPermissionKeys.manageSubscriptionFinance))
+      _PlatformEntry(
+        icon: Icons.receipt_long_outlined,
+        title: '登記訂閱收款',
+        subtitle: '登記與核對店家的訂閱款項',
+        onTap: () => openPage(const PlatformSubscriptionPaymentPage()),
+      ),
+  ];
+
+  final salesEntries = <_PlatformEntry>[
     if (hasAnyPermission([
       PlatformPermissionKeys.manageActivationCodes,
       PlatformPermissionKeys.viewOwnActivationCodes,
@@ -335,13 +343,6 @@ List<_PlatformSection> _platformAdminSections({
         title: '業務管理',
         subtitle: '從平台會員指派業務，並查看負責店家與激活碼',
         onTap: () => openPage(const PlatformSalesRepManagePage()),
-      ),
-    if (hasPermission(PlatformPermissionKeys.manageSubscriptionFinance))
-      _PlatformEntry(
-        icon: Icons.receipt_long_outlined,
-        title: '訂閱收款',
-        subtitle: '人工登記並確認店家方案收款，與顧客付款分開',
-        onTap: () => openPage(const PlatformSubscriptionPaymentPage()),
       ),
     if (hasAnyPermission([
       PlatformPermissionKeys.manageSales,
@@ -423,8 +424,22 @@ List<_PlatformSection> _platformAdminSections({
       _PlatformSection(
         icon: Icons.payments,
         title: '方案與收費',
-        helper: '金流審核、方案付款與激活碼',
+        helper: '方案內容、繳費期限與平台收款',
         entries: billingEntries,
+      ),
+    if (paymentReviewEntries.isNotEmpty)
+      _PlatformSection(
+        icon: Icons.account_balance_outlined,
+        title: '店家金流審核',
+        helper: '審核店家向顧客收款的服務',
+        entries: paymentReviewEntries,
+      ),
+    if (salesEntries.isNotEmpty)
+      _PlatformSection(
+        icon: Icons.badge_outlined,
+        title: '業務與開店',
+        helper: '激活碼、業務指派與分潤',
+        entries: salesEntries,
       ),
     if (memberEntries.isNotEmpty)
       _PlatformSection(
@@ -464,7 +479,6 @@ Widget _buildDesktopPlatformDashboard(
           32 + inset.bottom,
         ),
         children: [
-          const _DesktopDashboardHeader(),
           if (showSecurity) const PlatformOwnerChangeNotices(),
           if (showSecurity) const PlatformSecurityMonitorCard(),
           if (sections.isEmpty)
@@ -512,42 +526,28 @@ Widget _buildMobilePlatformDashboard(
             title: sections[i].title,
           ),
           const SizedBox(height: 8),
-          for (var j = 0; j < sections[i].entries.length; j++) ...[
-            _MobileEntryTile(entry: sections[i].entries[j]),
-            if (j != sections[i].entries.length - 1) const SizedBox(height: 8),
-          ],
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var j = 0; j < sections[i].entries.length; j++) ...[
+                  if (j > 0) const Divider(height: 1, indent: 68),
+                  _EntryTile(entry: sections[i].entries[j]),
+                ],
+              ],
+            ),
+          ),
           if (i != sections.length - 1) const SizedBox(height: 20),
         ],
     ],
   );
-}
-
-class _DesktopDashboardHeader extends StatelessWidget {
-  const _DesktopDashboardHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(top: 2, bottom: 14),
-      child: SizedBox(
-        height: 44,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            '管理店家、收費、平台帳號與營運案件',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1F2937),
-              height: 1.2,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _PlatformEmptyEntries extends StatelessWidget {
@@ -580,45 +580,31 @@ class _PlatformSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = helper == null;
-    final titleStyle = TextStyle(
-      fontSize: compact ? 14.5 : 15,
-      fontWeight: FontWeight.w700,
-      color: const Color(0xFF111827),
-      height: 1.2,
-    );
-
-    final titleText = Text(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: titleStyle,
-    );
-
-    return SizedBox(
-      height: compact ? 28 : 36,
-      child: Row(
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      header: true,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Icon(icon, size: compact ? 16 : 18, color: const Color(0xFF1565C0)),
-          const SizedBox(width: 8),
-          if (compact)
-            Flexible(child: titleText)
-          else ...[
-            titleText,
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                helper!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF6B7280),
-                  height: 1.2,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 19, color: colors.primary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+          if (helper != null)
+            Text(helper!, style: TextStyle(color: colors.onSurfaceVariant)),
         ],
       ),
     );
@@ -643,8 +629,7 @@ class _DesktopEntryGrid extends StatelessWidget {
         rows.add(const SizedBox(height: gap));
       }
       rows.add(
-        SizedBox(
-          height: _kDesktopCardHeight,
+        IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -652,7 +637,21 @@ class _DesktopEntryGrid extends StatelessWidget {
                 if (c > 0) const SizedBox(width: gap),
                 Expanded(
                   child: c < slice.length
-                      ? _DesktopEntryCard(entry: slice[c])
+                      ? Card(
+                          margin: EdgeInsets.zero,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outlineVariant,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          color: Theme.of(context).colorScheme.surface,
+                          child: _EntryTile(entry: slice[c]),
+                        )
                       : const SizedBox(),
                 ),
               ],
@@ -663,65 +662,6 @@ class _DesktopEntryGrid extends StatelessWidget {
     }
 
     return Column(children: rows);
-  }
-}
-
-class _EntryTone {
-  const _EntryTone({
-    required this.iconColor,
-    required this.iconBackground,
-    required this.accent,
-  });
-
-  final Color iconColor;
-  final Color iconBackground;
-  final Color accent;
-
-  static const standard = _EntryTone(
-    iconColor: Color(0xFF1565C0),
-    iconBackground: Color(0xFFEAF3FF),
-    accent: Color(0xFF1D4ED8),
-  );
-
-  static const sensitive = _EntryTone(
-    iconColor: Color(0xFF3730A3),
-    iconBackground: Color(0xFFEEF2FF),
-    accent: Color(0xFF4338CA),
-  );
-
-  factory _EntryTone.of(bool sensitive) {
-    return sensitive ? _EntryTone.sensitive : standard;
-  }
-}
-
-class _EntryIcon extends StatelessWidget {
-  const _EntryIcon({
-    required this.icon,
-    required this.tone,
-    required this.boxSize,
-    required this.iconSize,
-    this.radius,
-  });
-
-  final IconData icon;
-  final _EntryTone tone;
-  final double boxSize;
-  final double iconSize;
-  final double? radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: boxSize,
-      height: boxSize,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tone.iconBackground,
-        shape: radius == null ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: radius == null ? null : BorderRadius.circular(radius!),
-      ),
-      child: Icon(icon, size: iconSize, color: tone.iconColor),
-    );
   }
 }
 
@@ -764,220 +704,68 @@ class _PendingCountBadge extends StatelessWidget {
   }
 }
 
-class _DesktopEntryCard extends StatefulWidget {
-  const _DesktopEntryCard({required this.entry});
-
-  final _PlatformEntry entry;
-
-  @override
-  State<_DesktopEntryCard> createState() => _DesktopEntryCardState();
-}
-
-class _DesktopEntryCardState extends State<_DesktopEntryCard> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final entry = widget.entry;
-    final tone = _EntryTone.of(entry.sensitive);
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      curve: Curves.easeOut,
-      transform: Matrix4.translationValues(0, _hover ? -2 : 0, 0),
-      transformAlignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _hover ? const Color(0xFFF7FAFF) : Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: _hover ? const Color(0xFF60A5FA) : const Color(0xFFD7E0EA),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(
-              0xFF0F172A,
-            ).withValues(alpha: _hover ? 0.07 : 0.04),
-            blurRadius: _hover ? 10 : 6,
-            offset: Offset(0, _hover ? 3 : 1),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(17),
-        child: InkWell(
-          onTap: entry.onTap,
-          onHover: (hovering) {
-            if (_hover == hovering) {
-              return;
-            }
-            setState(() => _hover = hovering);
-          },
-          borderRadius: BorderRadius.circular(17),
-          hoverColor: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 36,
-                  child: Row(
-                    children: [
-                      _EntryIcon(
-                        icon: entry.icon,
-                        tone: tone,
-                        boxSize: 36,
-                        iconSize: 22,
-                      ),
-                      const Spacer(),
-                      if (entry.badgeStream != null)
-                        _PendingCountBadge(stream: entry.badgeStream!),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  height: 20,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      entry.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF111827),
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Text(
-                      entry.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF6B7280),
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 16,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '前往',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: tone.accent,
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 14,
-                          color: tone.accent,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MobileEntryTile extends StatelessWidget {
-  const _MobileEntryTile({required this.entry});
+class _EntryTile extends StatelessWidget {
+  const _EntryTile({required this.entry});
 
   final _PlatformEntry entry;
 
   @override
   Widget build(BuildContext context) {
-    final tone = _EntryTone.of(entry.sensitive);
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(15),
-      child: InkWell(
-        onTap: entry.onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFFD7E0EA)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            child: Row(
-              children: [
-                _EntryIcon(
-                  icon: entry.icon,
-                  tone: tone,
-                  boxSize: 42,
-                  iconSize: 22,
-                  radius: 12,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF111827),
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        entry.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF6B7280),
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (entry.badgeStream != null)
-                  _PendingCountBadge(stream: entry.badgeStream!),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.chevron_right,
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: entry.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: entry.sensitive
+                    ? colors.tertiaryContainer
+                    : colors.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(9),
+                child: Icon(
+                  entry.icon,
                   size: 20,
-                  color: Color(0xFF9CA3AF),
+                  color: entry.sensitive
+                      ? colors.onTertiaryContainer
+                      : colors.onPrimaryContainer,
                 ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    entry.title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    entry.subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      height: 1.45,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (entry.badgeStream != null)
+              _PendingCountBadge(stream: entry.badgeStream!),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right, color: colors.onSurfaceVariant, size: 18),
+          ],
         ),
       ),
     );

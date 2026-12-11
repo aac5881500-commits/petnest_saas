@@ -24,6 +24,8 @@ class HomeDiaryFlowers extends StatelessWidget {
               maxHeight: width * 1.37,
               child: Image.asset(
                 HomeStorybookSetting.trimAsset,
+                scale: 1,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 fit: BoxFit.fill,
               ),
             ),

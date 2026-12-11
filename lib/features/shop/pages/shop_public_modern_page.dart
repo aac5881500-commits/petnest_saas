@@ -597,6 +597,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
       bottomBarHeight: ModernBottomNavigation.slotHeight(
         navigation.bottomAppearance,
         safeBottom,
+        textScaler: MediaQuery.textScalerOf(context),
       ),
       visible: _canOpenAdmin || embeddedPreview,
       persistPosition: allowNavigation && userId.isNotEmpty,
@@ -1337,6 +1338,9 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                                       ? ModernBottomNavigation.contentClearance(
                                           navigation.bottomAppearance,
                                           MediaQuery.paddingOf(context).bottom,
+                                          textScaler: MediaQuery.textScalerOf(
+                                            context,
+                                          ),
                                         )
                                       : 12,
                                 ),
@@ -1379,6 +1383,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                         ? ModernBottomNavigation.slotHeight(
                             navigation.bottomAppearance,
                             MediaQuery.paddingOf(context).bottom,
+                            textScaler: MediaQuery.textScalerOf(context),
                           )
                         : 0,
                     peerRect: _menuRect,
@@ -2198,6 +2203,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                 ? ModernBottomNavigation.contentClearance(
                     navigation.bottomAppearance,
                     MediaQuery.paddingOf(context).bottom,
+                    textScaler: MediaQuery.textScalerOf(context),
                   )
                 : 12,
             selectedSectionId: widget.selectedSectionId,
@@ -2216,6 +2222,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                 ? ModernBottomNavigation.slotHeight(
                     navigation.bottomAppearance,
                     MediaQuery.paddingOf(context).bottom,
+                    textScaler: MediaQuery.textScalerOf(context),
                   )
                 : 0,
             peerRect: _menuRect,

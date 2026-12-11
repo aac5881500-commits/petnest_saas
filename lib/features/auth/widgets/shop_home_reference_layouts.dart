@@ -117,7 +117,19 @@ extension _ReferenceLayouts on ShopHomeTemplateView {
           : CrossAxisAlignment.center,
       children: [
         _brandStatus(context, wide, center: !wide, titleSize: wide ? 40 : 27),
-        const SizedBox(height: 28),
+        if (!wide) ...[
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: _summary(context, false, withHours: false),
+          ),
+        ],
+        SizedBox(height: wide ? 28 : 16),
         _actions(
           context,
           stacked: true,
@@ -151,14 +163,17 @@ extension _ReferenceLayouts on ShopHomeTemplateView {
               ],
             )
           else ...[
-            _photo(context, height: 195, radius: 8),
-            const SizedBox(height: 20),
             identity,
+            const SizedBox(height: 12),
+            _photo(context, height: 168, radius: 10),
           ],
           const SizedBox(height: 18),
           _rule(),
-          const SizedBox(height: 22),
-          _summary(context, wide, phone: 'list', icons: true, blockHours: true),
+          const SizedBox(height: 16),
+          if (wide)
+            _summary(context, true, icons: true, blockHours: true)
+          else
+            _hours(),
         ],
       ),
     );

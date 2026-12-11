@@ -589,6 +589,8 @@ class _HouseInterior extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              story,
+              SizedBox(height: plain ? 18 : 12),
               Stack(
                 children: [
                   Center(child: window),
@@ -606,8 +608,6 @@ class _HouseInterior extends StatelessWidget {
                     ),
                 ],
               ),
-              SizedBox(height: plain ? 18 : 4),
-              story,
             ],
           );
         }

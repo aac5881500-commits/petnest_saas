@@ -447,45 +447,61 @@ class AdminBookingDetailExperienceState
         );
       }
 
+      final overview = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.alerts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final alert in widget.alerts)
+                    ActionChip(
+                      avatar: const Icon(Icons.info_outline, size: 16),
+                      label: Text(alert),
+                      onPressed: () => select(alert.contains('交接') ? 4 : 1),
+                    ),
+                ],
+              ),
+            ),
+          widget.worksheetHeader!,
+        ],
+      );
+      final work = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          section(widget.worksheetPrimarySection),
+          if (widget.worksheetDetails != null) widget.worksheetDetails!,
+          for (var i = 0; i < labels.length; i++)
+            if (i != widget.worksheetPrimarySection) section(i),
+        ],
+      );
+      final twoColumns =
+          bounds.maxWidth >= 1200 &&
+          MediaQuery.textScalerOf(context).scale(16) <= 22;
       return Scrollbar(
         controller: _scroll,
         child: SingleChildScrollView(
           controller: _scroll,
-          padding: EdgeInsets.symmetric(
-            horizontal: wide ? 24 : 12,
-            vertical: wide ? 24 : 12,
-          ),
+          padding: EdgeInsets.all(wide ? 24 : 12),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1920),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  widget.worksheetHeader!,
-                  if (widget.alerts.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final alert in widget.alerts)
-                            ActionChip(
-                              avatar: const Icon(Icons.info_outline, size: 16),
-                              label: Text(alert),
-                              onPressed: () =>
-                                  select(alert.contains('交接') ? 4 : 1),
-                            ),
-                        ],
-                      ),
+              constraints: BoxConstraints(maxWidth: twoColumns ? 1640 : 1040),
+              child: twoColumns
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 4, child: overview),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 7, child: work),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [overview, const SizedBox(height: 14), work],
                     ),
-                  const SizedBox(height: 14),
-                  section(widget.worksheetPrimarySection),
-                  if (widget.worksheetDetails != null) widget.worksheetDetails!,
-                  for (var i = 0; i < labels.length; i++)
-                    if (i != widget.worksheetPrimarySection) section(i),
-                ],
-              ),
             ),
           ),
         ),

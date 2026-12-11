@@ -69,6 +69,53 @@ void main() {
     );
   });
 
+  testWidgets('店面底欄跟隨系統字級增高且可以點選', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const scale = TextScaler.linear(2);
+    for (final appearance in [
+      FrontendNavigationConfig.appearanceDiaryBooking,
+      FrontendNavigationConfig.appearanceFloatingMinimal,
+      FrontendNavigationConfig.appearanceHomeFocus,
+      FrontendNavigationConfig.appearanceSegmented,
+      FrontendNavigationConfig.appearanceUnderline,
+    ]) {
+      String? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: scale),
+            child: child!,
+          ),
+          home: Scaffold(
+            bottomNavigationBar: ModernBottomNavigation(
+              slots: FrontendNavigationConfig.defaults().resolvedBottomSlots(
+                openShop,
+              ),
+              theme: HomeThemeModel.modernDefault,
+              selectedId: 'home',
+              appearance: appearance,
+              surface: FrontendNavigationConfig.surfaceOpaque,
+              onSelect: (item) => tapped = item.id,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(ModernBottomNavigation)).height,
+        closeTo(
+          ModernBottomNavigation.slotHeight(appearance, 0, textScaler: scale),
+          1,
+        ),
+      );
+      await tester.tap(find.text('首頁'));
+      expect(tapped, 'home');
+    }
+  });
+
   test('舊資料沒有 navigationStyle 時使用側邊選單', () {
     final FrontendNavigationConfig config = FrontendNavigationConfig.fromMap(
       <String, dynamic>{'headerSubtitle': 'hi'},

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:petnest_saas/core/models/environment_layout_settings.dart';
+import 'package:petnest_saas/core/models/home_storybook_setting.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -455,6 +457,19 @@ void main() {
   });
   testWidgets('export actual C component reference preview', (tester) async {
     await loadFonts();
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    final assetContext = tester.element(find.byType(SizedBox).last);
+    await tester.runAsync(() async {
+      for (final asset in [
+        EnvironmentBuiltinPhotos.asset,
+        EnvironmentBuiltinPhotos.warmAsset,
+        HomeDiarySetting.tapeAsset,
+        HomeDiarySetting.paperAsset,
+        HomeStorybookSetting.trimAsset,
+      ]) {
+        await precacheImage(ExactAssetImage(asset), assetContext);
+      }
+    });
     await tester.binding.setSurfaceSize(const Size(390, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();

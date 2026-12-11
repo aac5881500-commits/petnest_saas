@@ -66,7 +66,7 @@ class _ShopContactPlatformPageState extends State<ShopContactPlatformPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF8FC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('聯絡平台'),
         actions: <Widget>[
@@ -459,9 +459,9 @@ class _ShopContactRequestCreatePageState
     final layout = _category == '排版建議';
     return dashboardGuard(
       Scaffold(
-        backgroundColor: const Color(0xFFFAF8FC),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFFAF8FC),
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           leading: BackButton(onPressed: _submitting ? null : _stepBack),
           title: Text(
             _category.isEmpty
@@ -667,7 +667,6 @@ class _ShopContactRequestCreatePageState
                               width: double.infinity,
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF7153AB),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 16,
                                   ),

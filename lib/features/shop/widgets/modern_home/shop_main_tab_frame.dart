@@ -46,10 +46,12 @@ class ShopMainTabFrame extends StatelessWidget {
         ? ModernBottomNavigation.contentClearance(
             navigation.bottomAppearance,
             safeBottom,
+            textScaler: MediaQuery.textScalerOf(context),
           )
         : ModernBottomNavigation.slotHeight(
             navigation.bottomAppearance,
             safeBottom,
+            textScaler: MediaQuery.textScalerOf(context),
           );
     final String shopName = (shop['name'] ?? '店家').toString();
     final user = FirebaseAuth.instance.currentUser;
@@ -82,6 +84,7 @@ class ShopMainTabFrame extends StatelessWidget {
               bottomBarHeight: ModernBottomNavigation.slotHeight(
                 navigation.bottomAppearance,
                 safeBottom,
+                textScaler: MediaQuery.textScalerOf(context),
               ),
               visible: true,
               persistPosition: allowNavigation && userId.isNotEmpty,

@@ -437,32 +437,22 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _brandHeader(ColorScheme colors, TextTheme text) {
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        Text(
-          'PetNest',
-          textAlign: TextAlign.center,
-          style: text.headlineMedium?.copyWith(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            color: colors.primary,
-            height: 1.1,
+        Icon(Icons.pets_rounded, color: colors.primary, size: 30),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            'PetNest',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              color: colors.primary,
+              height: 1.1,
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '毛孩旅宿，從這裡開始',
-          textAlign: TextAlign.center,
-          style: text.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '登入後即可管理預約與毛孩資料',
-          textAlign: TextAlign.center,
-          style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
@@ -530,47 +520,36 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             const SizedBox(height: 4),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      Checkbox(
-                        value: _rememberEmail,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (bool? value) {
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Checkbox(
+                      value: _rememberEmail,
+                      onChanged: (bool? value) {
+                        setState(() {
+                          _rememberEmail = value ?? false;
+                        });
+                      },
+                    ),
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: () {
                           setState(() {
-                            _rememberEmail = value ?? false;
+                            _rememberEmail = !_rememberEmail;
                           });
                         },
+                        child: Text('記住帳號', style: text.bodyMedium),
                       ),
-                      Flexible(
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _rememberEmail = !_rememberEmail;
-                            });
-                          },
-                          child: Text('記住帳號', style: text.bodyMedium),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
                 TextButton(
                   onPressed: _loading ? null : _openReset,
                   child: const Text('忘記密碼？'),
-                ),
-                TextButton(
-                  onPressed: _loading
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AccountRecoveryPage(),
-                          ),
-                        ),
-                  child: const Text('帳號已鎖定？使用註冊信箱復原'),
                 ),
               ],
             ),
@@ -579,8 +558,8 @@ class _LoginPageState extends State<LoginPage> {
               _errorNotice(colors, text),
             ],
             const SizedBox(height: 12),
-            SizedBox(
-              height: 54,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
               child: FilledButton(
                 onPressed: _loading ? null : _login,
                 style: FilledButton.styleFrom(
@@ -606,7 +585,20 @@ class _LoginPageState extends State<LoginPage> {
                       ),
               ),
             ),
-            const SizedBox(height: 18),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: _loading
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AccountRecoveryPage(),
+                        ),
+                      ),
+                child: const Text('帳號已鎖定？使用註冊信箱復原'),
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: <Widget>[
                 Expanded(child: Divider(color: colors.outlineVariant)),
@@ -824,8 +816,8 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ],
             const SizedBox(height: 14),
-            SizedBox(
-              height: 50,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 50),
               child: FilledButton(
                 onPressed: _resetSending || cooling ? null : _sendReset,
                 child: Text(
@@ -878,8 +870,8 @@ class _LoginPageState extends State<LoginPage> {
           style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 50,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 50),
           child: OutlinedButton(
             onPressed: _loading
                 ? null
@@ -905,7 +897,7 @@ class _LoginPageState extends State<LoginPage> {
                 Flexible(
                   child: Text(
                     '掃描 QR Code 前往店家',
-                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: text.labelLarge?.copyWith(color: colors.primary),
                   ),
                 ),

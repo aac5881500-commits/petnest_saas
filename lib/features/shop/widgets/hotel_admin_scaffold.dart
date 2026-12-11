@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 
 /// Shared hotel-management presentation. No navigation, permissions or writes.
 class HotelAdminStyle {
-  static const canvas = Color(0xFFF5F6FA);
-  static const ink = Color(0xFF29364C);
-  static const accent = Color(0xFF5666A4);
-  static const line = Color(0xFFE2E7F0);
+  static const canvas = Color(0xFFF5F4EE);
+  static const ink = Color(0xFF293B34);
+  static const accent = Color(0xFF365F53);
+  static const line = Color(0xFFDFE3DB);
   static ThemeData theme(ThemeData base) {
     final colors = base.colorScheme.copyWith(
       primary: accent,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFEAEFFC),
+      primaryContainer: const Color(0xFFE0EBE4),
       onPrimaryContainer: ink,
       surface: Colors.white,
       onSurface: ink,
-      onSurfaceVariant: const Color(0xFF748095),
-      outline: const Color(0xFFB5BFD0),
+      onSurfaceVariant: const Color(0xFF52625A),
+      outline: const Color(0xFF97A79E),
       outlineVariant: line,
     );
     final shape = RoundedRectangleBorder(
@@ -77,7 +77,7 @@ class HotelAdminStyle {
       ),
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
         filled: true,
-        fillColor: const Color(0xFFF8F9FC),
+        fillColor: const Color(0xFFFCFCF8),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 13,
@@ -91,7 +91,7 @@ class HotelAdminStyle {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           shape: shape,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           textStyle: base.textTheme.labelLarge?.copyWith(
             fontSize: 14,
@@ -105,14 +105,14 @@ class HotelAdminStyle {
           backgroundColor: accent,
           foregroundColor: Colors.white,
           shape: shape,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           shape: shape,
           side: const BorderSide(color: line),
-          minimumSize: const Size(0, 42),
+          minimumSize: const Size(0, 48),
           foregroundColor: accent,
         ),
       ),
@@ -268,24 +268,14 @@ class HotelAdminScaffold extends StatelessWidget {
               ),
         body: body == null
             ? null
-            : DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFFF0F3FC),
-                      Color(0xFFF8F8FA),
-                      Color(0xFFF7F6F2),
-                    ],
-                  ),
-                ),
+            : ColoredBox(
+                color: HotelAdminStyle.canvas,
                 child: LayoutBuilder(
                   builder: (context, box) => Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: wide ? double.infinity : 1320,
+                        maxWidth: wide ? double.infinity : 1120,
                       ),
                       child: SizedBox(
                         width: double.infinity,

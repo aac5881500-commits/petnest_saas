@@ -57,168 +57,102 @@ class ContactFeedbackOverview extends StatelessWidget {
   final ValueChanged<String> onCreate;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFF0E7FB), Color(0xFFFAF2EB)],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '選擇回報類型',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
-          borderRadius: BorderRadius.circular(24),
         ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'PETNEST · 店主共創',
-                    style: TextStyle(
-                      color: Color(0xFF806B96),
-                      fontSize: 11,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    '一起讓平台更好用',
-                    style: TextStyle(
-                      color: Color(0xFF392850),
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      height: 1.35,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    '你的每個想法，都是改善的起點。',
-                    style: TextStyle(color: Color(0xFF796886), height: 1.6),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Transform.rotate(
-              angle: -0.15,
-              child: const Icon(
-                Icons.pets_rounded,
-                color: Color(0xFFA38AB9),
-                size: 45,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 24),
-      const Text(
-        '今天想告訴我們什麼？',
-        style: TextStyle(
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF2E3044),
-        ),
-      ),
-      const SizedBox(height: 12),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          // Large text remains readable by switching to a single column.
-          final columns =
-              constraints.maxWidth < 280 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 21
-              ? 1
-              : constraints.maxWidth >= 780
-              ? 4
-              : 2;
-          final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final category in contactFeedbackGroups)
-                SizedBox(
-                  width: width,
-                  child: Material(
-                    color: contactTint(category),
-                    borderRadius: BorderRadius.circular(20),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: ValueKey('feedback-group-$category'),
-                      onTap: () => onCreate(category),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(13),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final twoColumns =
+                constraints.maxWidth >= 660 &&
+                MediaQuery.textScalerOf(context).scale(16) < 26;
+            final width = twoColumns
+                ? (constraints.maxWidth - 12) / 2
+                : constraints.maxWidth;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                for (final category in contactFeedbackGroups)
+                  SizedBox(
+                    width: width,
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('feedback-group-$category'),
+                        onTap: () => onCreate(category),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: contactTint(category),
+                                foregroundColor: contactAccent(category),
+                                child: Icon(contactIcon(category), size: 22),
                               ),
-                              child: Icon(
-                                contactIcon(category),
-                                color: contactAccent(category),
-                                size: 27,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              contactGroupTitle(category),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF303044),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              switch (category) {
-                                '功能建議' => '分享想新增的功能',
-                                '排版建議' => '讓畫面與操作更順手',
-                                'BUG 回報' => '回報錯誤與異常',
-                                _ => '帳號、訂單與付款諮詢',
-                              },
-                              style: TextStyle(
-                                color: contactAccent(category),
-                                fontSize: 12,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Row(
-                              children: [
-                                Text(
-                                  '選擇主題',
-                                  style: TextStyle(
-                                    color: contactAccent(category),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      contactGroupTitle(category),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      switch (category) {
+                                        '功能建議' => '分享想新增的功能',
+                                        '排版建議' => '讓畫面與操作更順手',
+                                        'BUG 回報' => '回報錯誤與異常',
+                                        _ => '帳號、訂單與付款諮詢',
+                                      },
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                                const Spacer(),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 17,
-                                  color: contactAccent(category),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.chevron_right,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
 
 class ContactFeedbackSteps extends StatelessWidget {
