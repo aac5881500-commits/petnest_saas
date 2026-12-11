@@ -13,6 +13,21 @@ class ShopMainTabRoute {
     return name.startsWith(prefix);
   }
 
+  /// A platform page opened from a shop tab goes directly back to that shop's home.
+  static Future<void> openMember(
+    BuildContext context,
+    WidgetBuilder builder,
+  ) async {
+    final navigator = Navigator.of(context);
+    final source = ModalRoute.of(context);
+    final route = MaterialPageRoute<void>(builder: builder);
+    if (source != null && isTab(source)) {
+      await navigator.pushReplacement<void, void>(route);
+    } else {
+      await navigator.push<void>(route);
+    }
+  }
+
   static void popToShopHome(NavigatorState navigator) {
     navigator.popUntil((Route<dynamic> route) => !isTab(route));
   }

@@ -53,6 +53,7 @@ class MemberPage extends StatelessWidget {
     super.key,
     required this.shopId,
     this.shopName = '',
+    this.fromStorefront = false,
     this.authChanges,
     this.initialUser,
     this.theme = HomeThemeModel.modernDefault,
@@ -62,12 +63,16 @@ class MemberPage extends StatelessWidget {
   final User? initialUser;
   final String shopId;
   final String shopName;
+  final bool fromStorefront;
 
   /// 保留建構子相容；會員中心採用固定平台視覺。
   final HomeThemeModel theme;
 
   @override
   Widget build(BuildContext context) {
+    final returnShopName = fromStorefront
+        ? (shopName.trim().isEmpty ? shopId : shopName.trim())
+        : null;
     return StreamBuilder<User?>(
       stream: authChanges ?? FirebaseAuth.instance.authStateChanges(),
       initialData: authChanges == null
@@ -75,11 +80,18 @@ class MemberPage extends StatelessWidget {
           : initialUser,
       builder: (context, snapshot) {
         if (!isRegisteredMember(snapshot.data)) {
-          return MemberSignInPrompt(shopId: shopId);
+          return MemberSignInPrompt(
+            shopId: shopId,
+            returnShopName: returnShopName,
+          );
         }
         return PlatformPolicyGate(
           child: MemberPlatformScope(
-            child: _MemberPageBody(shopId: shopId, shopName: shopName),
+            child: _MemberPageBody(
+              shopId: shopId,
+              shopName: shopName,
+              returnShopName: returnShopName,
+            ),
           ),
         );
       },
@@ -102,7 +114,13 @@ class _MemberContentFrame extends StatelessWidget {
 }
 
 class _MemberPageBody extends StatefulWidget {
-  const _MemberPageBody({required this.shopId, required this.shopName});
+  const _MemberPageBody({
+    required this.shopId,
+    required this.shopName,
+    this.returnShopName,
+  });
+
+  final String? returnShopName;
 
   final String shopId;
   final String shopName;
@@ -1137,9 +1155,13 @@ class _MemberPageState extends State<_MemberPageBody> {
         backgroundColor: appearance.cardColor,
         foregroundColor: appearance.titleColor,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
-          '會員中心',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        automaticallyImplyLeading: widget.returnShopName == null,
+        bottom: widget.returnShopName == null
+            ? null
+            : MemberStorefrontReturnLink(shopName: widget.returnShopName!),
+        title: Text(
+          widget.returnShopName == null ? '會員中心' : 'PetNest 會員中心',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
           TextButton.icon(

@@ -386,7 +386,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                                                 product.id,
                                                             quantity: quantity,
                                                           );
-                                                      if (!mounted) {
+                                                      if (!context.mounted) {
                                                         return;
                                                       }
                                                       ScaffoldMessenger.of(
@@ -405,7 +405,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                                         ),
                                                       );
                                                     } catch (error) {
-                                                      if (!mounted) {
+                                                      if (!context.mounted) {
                                                         return;
                                                       }
                                                       ScaffoldMessenger.of(
@@ -458,7 +458,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                                                 product.id,
                                                             quantity: quantity,
                                                           );
-                                                      if (!mounted) {
+                                                      if (!context.mounted) {
                                                         return;
                                                       }
                                                       await Navigator.push(
@@ -482,7 +482,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                                         ),
                                                       );
                                                     } catch (error) {
-                                                      if (!mounted) {
+                                                      if (!context.mounted) {
                                                         return;
                                                       }
                                                       ScaffoldMessenger.of(

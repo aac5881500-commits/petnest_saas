@@ -153,20 +153,23 @@ class FrontendNavigationLaunch {
           );
           return;
         }
+        if (item.action == FrontendNavAction.member) {
+          await ShopMainTabRoute.openMember(context, (_) => _pageFor(item));
+          onReturnedToHome?.call();
+          return;
+        }
         if (shellTabs && navigation != null && shopState != null) {
           await _openMainTab(context, item);
           return;
         }
         await Navigator.push(
           context,
-          item.action == FrontendNavAction.member
-              ? MaterialPageRoute<void>(builder: (_) => _pageFor(item))
-              : storefrontPageRoute<void>(
-                  context,
-                  shopId: shopId,
-                  home: theme,
-                  builder: (_) => _pageFor(item),
-                ),
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
+            builder: (_) => _pageFor(item),
+          ),
         );
     }
   }
@@ -209,15 +212,13 @@ class FrontendNavigationLaunch {
     }
 
     final settings = RouteSettings(name: name);
-    final route = item.action == FrontendNavAction.member
-        ? MaterialPageRoute<void>(settings: settings, builder: tab)
-        : storefrontPageRoute<void>(
-            context,
-            shopId: shopId,
-            home: theme,
-            settings: settings,
-            builder: tab,
-          );
+    final route = storefrontPageRoute<void>(
+      context,
+      shopId: shopId,
+      home: theme,
+      settings: settings,
+      builder: tab,
+    );
     if (current != null && current.startsWith(ShopMainTabRoute.prefix)) {
       await navigator.pushReplacement(route);
       return;
@@ -276,6 +277,7 @@ class FrontendNavigationLaunch {
         return MyBookingsPage(returnShopId: shopId);
       case FrontendNavAction.member:
         return MemberPage(
+          fromStorefront: true,
           shopId: shopId,
           shopName: (shop['name'] ?? '').toString(),
           theme: theme,

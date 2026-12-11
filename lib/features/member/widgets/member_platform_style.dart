@@ -50,6 +50,31 @@ class MemberPlatformScope extends StatelessWidget {
   );
 }
 
+class MemberStorefrontReturnLink extends StatelessWidget
+    implements PreferredSizeWidget {
+  const MemberStorefrontReturnLink({super.key, required this.shopName});
+  final String shopName;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  @override
+  Widget build(BuildContext context) {
+    final label = '回到 $shopName';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
+}
+
 class MemberPlatformHeading extends StatelessWidget {
   const MemberPlatformHeading({
     super.key,

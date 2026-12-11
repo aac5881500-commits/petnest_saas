@@ -352,6 +352,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
 
           drawer: AppDrawer(
             shopId: widget.shopId,
+            shopName: (shop['name'] ?? '').toString(),
             theme: classicTheme,
             platformPreview: widget.platformPreview,
           ),

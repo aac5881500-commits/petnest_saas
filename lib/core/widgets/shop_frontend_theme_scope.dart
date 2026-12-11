@@ -113,8 +113,9 @@ MaterialPageRoute<T> storefrontPageRoute<T>(
           child: Builder(builder: builder),
         );
       }
-      if (id.isNotEmpty)
+      if (id.isNotEmpty) {
         return ShopFrontendThemeScope(shopId: id, builder: builder);
+      }
       return builder(routeContext);
     },
   );

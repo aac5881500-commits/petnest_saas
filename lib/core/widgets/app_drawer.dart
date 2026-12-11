@@ -42,11 +42,13 @@ class AppDrawer extends StatelessWidget {
   const AppDrawer({
     super.key,
     required this.shopId,
+    this.shopName = '',
     this.theme = HomeThemeModel.classicDefault,
     this.platformPreview = false,
   });
 
   final String shopId;
+  final String shopName;
   final HomeThemeModel theme;
   final bool platformPreview;
 
@@ -149,7 +151,11 @@ class AppDrawer extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => MemberPage(shopId: shopId),
+                            builder: (context) => MemberPage(
+                              shopId: shopId,
+                              shopName: shopName,
+                              fromStorefront: true,
+                            ),
                           ),
                         );
                       }

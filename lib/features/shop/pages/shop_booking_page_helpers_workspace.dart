@@ -128,7 +128,11 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                   );
                 },
               )
-            : AppDrawer(shopId: widget.shopId, theme: widget.theme),
+            : AppDrawer(
+                shopId: widget.shopId,
+                shopName: (_currentShopData?['name'] ?? '').toString(),
+                theme: widget.theme,
+              ),
 
         body: StreamBuilder<Map<String, dynamic>?>(
           stream: _shopStream,

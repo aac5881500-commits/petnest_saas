@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
+import 'member_platform_style.dart';
 import 'package:petnest_saas/features/auth/pages/login_page.dart';
 
 class MemberSignInPrompt extends StatelessWidget {
-  const MemberSignInPrompt({super.key, required this.shopId, this.onLogin});
+  const MemberSignInPrompt({
+    super.key,
+    required this.shopId,
+    this.onLogin,
+    this.returnShopName,
+  });
   final String shopId;
+  final String? returnShopName;
   final VoidCallback? onLogin;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('會員中心')),
+    appBar: AppBar(
+      automaticallyImplyLeading: returnShopName == null,
+      title: Text(returnShopName == null ? '會員中心' : 'PetNest 會員中心'),
+      bottom: returnShopName == null
+          ? null
+          : MemberStorefrontReturnLink(shopName: returnShopName!),
+    ),
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
