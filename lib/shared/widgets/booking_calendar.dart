@@ -14,13 +14,16 @@
 // - 再下一步會接到前台預約頁
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 
 class BookingCalendar extends StatefulWidget {
   final bool allowBlockedTap;
+  final ColorScheme? storefrontColors;
   final String visualStyle;
   final Color? accentColor, backgroundColor;
   const BookingCalendar({
     this.allowBlockedTap = false,
+    this.storefrontColors,
     this.visualStyle = 'classic',
     this.accentColor,
     this.backgroundColor,
@@ -440,16 +443,27 @@ class _BookingCalendarState extends State<BookingCalendar> {
 
   Color get _paper =>
       widget.backgroundColor ??
+      widget.storefrontColors?.surface ??
       switch (widget.visualStyle) {
         'stay' || 'ribbon' => const Color(0xFFF5EFE6),
         'journal' => const Color(0xFFF5F2FA),
         _ => const Color(0xFFECF4F3),
       };
-  Color get _ink =>
-      _paper.computeLuminance() < .3 ? Colors.white : const Color(0xFF293F42);
-  Color get _accent => widget.accentColor ?? const Color(0xFF34786B);
-  Color get _accentInk =>
-      _accent.computeLuminance() < .4 ? Colors.white : Colors.black87;
+  Color get _ink => widget.storefrontColors == null
+      ? (_paper.computeLuminance() < .3
+            ? Colors.white
+            : const Color(0xFF293F42))
+      : widget.backgroundColor == null ||
+            widget.backgroundColor == widget.storefrontColors!.surface
+      ? widget.storefrontColors!.onSurface
+      : ShopFrontendTheme.contrastOn(_paper);
+  Color get _accent =>
+      widget.accentColor ??
+      widget.storefrontColors?.primary ??
+      const Color(0xFF34786B);
+  Color get _accentInk => widget.storefrontColors == null
+      ? (_accent.computeLuminance() < .4 ? Colors.white : Colors.black87)
+      : ShopFrontendTheme.contrastOn(_accent);
 
   Widget _boardLayout(BuildContext context, int totalDays) => Container(
     key: const ValueKey('calendar-layout-board'),
@@ -818,7 +832,9 @@ class _BookingCalendarState extends State<BookingCalendar> {
                 'YOUR LITTLE GETAWAY',
                 style: TextStyle(
                   letterSpacing: 2,
-                  color: Colors.white70,
+                  color: widget.storefrontColors == null
+                      ? Colors.white70
+                      : _accentInk.withValues(alpha: .86),
                   fontSize: 10,
                 ),
               ),
@@ -955,9 +971,9 @@ class _BookingCalendarState extends State<BookingCalendar> {
           child: Center(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.grey,
+                color: widget.storefrontColors?.onSurfaceVariant ?? Colors.grey,
               ),
             ),
           ),
@@ -990,26 +1006,51 @@ class _BookingCalendarState extends State<BookingCalendar> {
         !date.isAfter(_dateOnly(widget.rangeEnd!));
 
     Color borderColor = _ink.withValues(alpha: .16);
-    Color backgroundColor = widget.backgroundColor ?? Colors.white;
+    Color backgroundColor =
+        widget.backgroundColor ??
+        widget.storefrontColors?.surface ??
+        Colors.white;
     Color dayTextColor = _ink;
 
     if (isOutOfRange) {
-      backgroundColor = Colors.grey.shade100;
-      dayTextColor = Colors.grey.shade400;
+      backgroundColor =
+          widget.storefrontColors?.surfaceContainerLow ?? Colors.grey.shade100;
+      dayTextColor =
+          widget.storefrontColors?.onSurfaceVariant.withValues(alpha: .55) ??
+          Colors.grey.shade400;
     } else if (isBlocked) {
-      backgroundColor = Colors.grey.shade200;
-      borderColor = Colors.red.shade200;
-      dayTextColor = Colors.red.shade700;
+      backgroundColor = widget.storefrontColors == null
+          ? Colors.grey.shade200
+          : ShopFrontendTheme.errorSoft;
+      borderColor = widget.storefrontColors == null
+          ? Colors.red.shade200
+          : ShopFrontendTheme.errorColor;
+      dayTextColor = widget.storefrontColors == null
+          ? Colors.red.shade700
+          : ShopFrontendTheme.errorColor;
     } else if (isUnbookable) {
-      backgroundColor = Colors.orange.shade50;
-      borderColor = Colors.orange.shade300;
-      dayTextColor = Colors.orange.shade800;
+      backgroundColor = widget.storefrontColors == null
+          ? Colors.orange.shade50
+          : ShopFrontendTheme.warningSoft;
+      borderColor = widget.storefrontColors == null
+          ? Colors.orange.shade300
+          : ShopFrontendTheme.warningColor;
+      dayTextColor = widget.storefrontColors == null
+          ? Colors.orange.shade800
+          : ShopFrontendTheme.warningColor;
     } else if (widget.specialOpenDateKeys.contains(dateKey)) {
-      backgroundColor = Colors.green.shade50;
-      borderColor = Colors.green.shade300;
-      dayTextColor = Colors.green.shade800;
+      backgroundColor = widget.storefrontColors == null
+          ? Colors.green.shade50
+          : ShopFrontendTheme.successSoft;
+      borderColor = widget.storefrontColors == null
+          ? Colors.green.shade300
+          : ShopFrontendTheme.successColor;
+      dayTextColor = widget.storefrontColors == null
+          ? Colors.green.shade800
+          : ShopFrontendTheme.successColor;
     }
-    final accent = widget.accentColor ?? Colors.blue;
+    final accent =
+        widget.accentColor ?? widget.storefrontColors?.primary ?? Colors.blue;
     if (!isOutOfRange &&
         !isBlocked &&
         !isUnbookable &&
@@ -1025,13 +1066,18 @@ class _BookingCalendarState extends State<BookingCalendar> {
     }
     if (isRangeStart || isRangeEnd) {
       backgroundColor = accent;
-      borderColor = widget.accentColor ?? Colors.blue.shade900;
-      dayTextColor = accent.computeLuminance() < .4
-          ? Colors.white
-          : Colors.black87;
+      borderColor =
+          widget.accentColor ??
+          widget.storefrontColors?.primary ??
+          Colors.blue.shade900;
+      dayTextColor = widget.storefrontColors == null
+          ? (accent.computeLuminance() < .4 ? Colors.white : Colors.black87)
+          : ShopFrontendTheme.contrastOn(accent);
     } else if (isInRange) {
       backgroundColor = accent.withValues(alpha: .16);
-      borderColor = Colors.blue.shade300;
+      borderColor = widget.storefrontColors == null
+          ? Colors.blue.shade300
+          : accent.withValues(alpha: .55);
       dayTextColor = _ink;
     }
 
@@ -1112,7 +1158,9 @@ class _BookingCalendarState extends State<BookingCalendar> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Colors.orange.shade800,
+                        color: widget.storefrontColors == null
+                            ? Colors.orange.shade800
+                            : ShopFrontendTheme.warningColor,
                       ),
                     ),
                   if (isBlocked && reason != null && reason.isNotEmpty)
@@ -1123,14 +1171,18 @@ class _BookingCalendarState extends State<BookingCalendar> {
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade100,
+                        color: widget.storefrontColors == null
+                            ? Colors.red.shade100
+                            : ShopFrontendTheme.errorSoft,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         reason,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 9,
-                          color: Colors.red,
+                          color: widget.storefrontColors == null
+                              ? Colors.red
+                              : ShopFrontendTheme.errorColor,
                           fontWeight: FontWeight.bold,
                         ),
                         maxLines: 1,
@@ -1176,8 +1228,10 @@ class _BookingCalendarState extends State<BookingCalendar> {
       return Container(
         width: 5,
         height: 5,
-        decoration: const BoxDecoration(
-          color: Color(0xFFE67A35),
+        decoration: BoxDecoration(
+          color: widget.storefrontColors == null
+              ? const Color(0xFFE67A35)
+              : ShopFrontendTheme.warningColor,
           shape: BoxShape.circle,
         ),
       );
@@ -1186,8 +1240,10 @@ class _BookingCalendarState extends State<BookingCalendar> {
       return Container(
         width: 5,
         height: 5,
-        decoration: const BoxDecoration(
-          color: Color(0xFFE53935),
+        decoration: BoxDecoration(
+          color: widget.storefrontColors == null
+              ? const Color(0xFFE53935)
+              : ShopFrontendTheme.errorColor,
           shape: BoxShape.circle,
         ),
       );

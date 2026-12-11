@@ -167,7 +167,7 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
                     child: Card(
-                      color: Colors.red.shade50,
+                      color: ShopFrontendTheme.errorSoft,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
                       ),
@@ -179,7 +179,7 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                             Icon(
                               Icons.block,
                               size: 48,
-                              color: Colors.red.shade700,
+                              color: ShopFrontendTheme.errorColor,
                             ),
                             const SizedBox(height: 12),
                             Text(
@@ -187,7 +187,7 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                               style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.red.shade800,
+                                color: ShopFrontendTheme.errorColor,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -197,7 +197,7 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                               style: TextStyle(
                                 fontSize: 15,
                                 height: 1.5,
-                                color: Colors.red.shade700,
+                                color: ShopFrontendTheme.errorColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

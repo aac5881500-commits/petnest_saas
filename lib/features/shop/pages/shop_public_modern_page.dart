@@ -174,8 +174,6 @@ class ShopPublicModernPage extends StatefulWidget {
 }
 
 class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
-  static const Color _backgroundColor = Color(0xFFFFFCF7);
-
   late Stream<Map<String, dynamic>?> _shopStream;
   StreamSubscription<List<Map<String, dynamic>>>? _roomTypesSub;
   List<Map<String, dynamic>>? _roomTypes;
@@ -713,7 +711,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            backgroundColor: _backgroundColor,
             body: Center(child: CircularProgressIndicator()),
           );
         }
@@ -732,12 +729,8 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
 
         if (loadedShop == null) {
           return const Scaffold(
-            backgroundColor: _backgroundColor,
             body: Center(
-              child: Text(
-                '找不到店家資料',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
+              child: Text('找不到店家資料', style: TextStyle(fontSize: 13)),
             ),
           );
         }

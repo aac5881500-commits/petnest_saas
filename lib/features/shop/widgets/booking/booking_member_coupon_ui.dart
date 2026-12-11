@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_appearance_scope.dart';
 import 'booking_editorial_design.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_member_coupon_ui.dart
@@ -110,7 +111,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                           text,
                           style: BookingEditorial.body(13, context).copyWith(
                             color: blocked
-                                ? const Color(0xFFA24C23)
+                                ? ShopFrontendTheme.warningColor
                                 : t.textColor,
                           ),
                         ),
@@ -162,16 +163,16 @@ class BookingMemberCouponSection extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: ShopFrontendTheme.warningSoft,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.shade300),
+                  border: Border.all(color: ShopFrontendTheme.warningColor),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Icon(
                       Icons.info_outline,
-                      color: Colors.orange.shade800,
+                      color: ShopFrontendTheme.warningColor,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -179,7 +180,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                       child: Text(
                         '目前住宿日期包含特殊日期加價，本次不可使用優惠券。',
                         style: TextStyle(
-                          color: Colors.orange.shade900,
+                          color: ShopFrontendTheme.warningColor,
                           fontSize: 13.5,
                           height: 1.5,
                           fontWeight: FontWeight.w600,
@@ -229,12 +230,14 @@ class BookingMemberCouponSection extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   '目前沒有可使用的優惠券',
-                  style: TextStyle(color: Colors.grey.shade700),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               )
             else
@@ -291,9 +294,9 @@ class BookingMemberCouponSection extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: ShopFrontendTheme.warningSoft,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.orange.shade300),
+                    border: Border.all(color: ShopFrontendTheme.warningColor),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,7 +304,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                       Icon(
                         Icons.info_outline,
                         size: 19,
-                        color: Colors.orange.shade800,
+                        color: ShopFrontendTheme.warningColor,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -310,7 +313,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             height: 1.5,
-                            color: Colors.orange.shade900,
+                            color: ShopFrontendTheme.warningColor,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -324,7 +327,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: ShopFrontendTheme.warningSoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -332,7 +335,7 @@ class BookingMemberCouponSection extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.5,
-                      color: Colors.orange.shade800,
+                      color: ShopFrontendTheme.warningColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -343,14 +346,14 @@ class BookingMemberCouponSection extends StatelessWidget {
                     Icon(
                       Icons.check_circle_outline,
                       size: 19,
-                      color: Colors.green.shade700,
+                      color: ShopFrontendTheme.successColor,
                     ),
                     const SizedBox(width: 7),
                     Text(
                       '本次預估折抵：NT\$ $couponDiscountAmount',
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.green.shade700,
+                        color: ShopFrontendTheme.successColor,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -362,7 +365,10 @@ class BookingMemberCouponSection extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 selectedCoupon!.description.trim(),
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ],
@@ -427,7 +433,7 @@ Future<MemberCouponModel?> showBookingMemberCouponPicker({
                         side: BorderSide(
                           color: isSelected
                               ? theme.primaryColor
-                              : Colors.grey.shade300,
+                              : Theme.of(context).colorScheme.outlineVariant,
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -478,7 +484,7 @@ Future<MemberCouponModel?> showBookingMemberCouponPicker({
                                         '最低消費 NT\$ ${coupon.minimumAmount}',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.orange.shade800,
+                                          color: ShopFrontendTheme.warningColor,
                                         ),
                                       ),
                                     ],
@@ -488,7 +494,9 @@ Future<MemberCouponModel?> showBookingMemberCouponPicker({
                                         '有效期限：${BookingMemberCouponSection.formatCouponDate(coupon.expireAt!)}',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.grey.shade600,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ],

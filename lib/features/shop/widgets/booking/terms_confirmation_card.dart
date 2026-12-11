@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/terms_confirmation_card.dart
 // 功能說明：填寫資料頁：條款確認卡片
 
@@ -33,11 +34,11 @@ class TermsConfirmationCard extends StatelessWidget {
     final bool accepted = status.accepted;
     final bool needsUpdate = status.versionUpdated;
     final Color accent = accepted
-        ? const Color(0xFF2E8B47)
-        : const Color(0xFFC45C26);
+        ? ShopFrontendTheme.successColor
+        : ShopFrontendTheme.warningColor;
     final Color bg = accepted
-        ? const Color(0xFFEAF6EE)
-        : const Color(0xFFFFF4EC);
+        ? ShopFrontendTheme.successSoft
+        : ShopFrontendTheme.warningSoft;
     final String timeText = status.acceptedAt == null
         ? ''
         : DateFormat('yyyy/MM/dd HH:mm').format(status.acceptedAt!);

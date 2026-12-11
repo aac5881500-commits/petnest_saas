@@ -86,10 +86,13 @@ class RoomFeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardColor = theme?.cardColor ?? const Color(0xFFFFFCF7);
-    final borderColor = theme?.cardBorderColor ?? const Color(0xFFF0E0CC);
-    final primaryColor = theme?.primaryColor ?? const Color(0xFFB86B18);
-    final textColor = theme?.textColor ?? const Color(0xFF3A2A1A);
+    final cardColor = theme?.cardColor ?? Theme.of(context).colorScheme.surface;
+    final borderColor =
+        theme?.cardBorderColor ?? Theme.of(context).colorScheme.outlineVariant;
+    final primaryColor =
+        theme?.primaryColor ?? Theme.of(context).colorScheme.primary;
+    final textColor =
+        theme?.textColor ?? Theme.of(context).colorScheme.onSurface;
 
     return Container(
       height: 64,

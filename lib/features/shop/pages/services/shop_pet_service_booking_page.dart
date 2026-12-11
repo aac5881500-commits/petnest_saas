@@ -238,10 +238,10 @@ class _ShopPetServiceBookingPageState extends State<ShopPetServiceBookingPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.task_alt,
                       size: 60,
-                      color: Color(0xff50609a),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(height: 18),
                     const Text(
@@ -336,7 +336,9 @@ class _ShopPetServiceBookingPageState extends State<ShopPetServiceBookingPage> {
                               Container(
                                 padding: const EdgeInsets.all(18),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xffeef1fb),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Text(
@@ -612,7 +614,9 @@ class _ShopPetServiceBookingPageState extends State<ShopPetServiceBookingPage> {
                               if (config.notice.isNotEmpty)
                                 Container(
                                   padding: const EdgeInsets.all(16),
-                                  color: const Color(0xfff5f6fa),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLow,
                                   child: Text(config.notice),
                                 ),
                               CheckboxListTile(

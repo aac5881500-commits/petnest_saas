@@ -119,8 +119,8 @@ class BookingSuccessContent extends StatelessWidget {
                   width: 102,
                   height: 102,
                   padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFF5D6),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
                     shape: BoxShape.circle,
                   ),
                   child: ClipOval(

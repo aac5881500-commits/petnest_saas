@@ -394,7 +394,7 @@ class _ChapterRender extends RenderBox
       context.canvas.drawCircle(
         center,
         11,
-        Paint()..color = const Color(0xFFFFF6D8),
+        Paint()..color = Color(setting.markerColor).withValues(alpha: .18),
       );
       if (setting.marker == 'dot') {
         context.canvas.drawCircle(
@@ -730,9 +730,9 @@ class HomeDiaryCareRibbon extends StatelessWidget {
                     Container(
                       width: 42,
                       height: 42,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white,
+                        color: theme.cardColor,
                       ),
                       padding: const EdgeInsets.all(3),
                       child: ClipOval(

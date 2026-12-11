@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petnest_saas/core/models/home_quick_action_setting.dart';
@@ -505,7 +506,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('custom button colors stay on the capsule and badge stays red', (
+  testWidgets('custom capsule colors preserve the semantic alert badge', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -555,7 +556,10 @@ void main() {
         const ValueKey<String>('home-quick-action-badge-notifications'),
       ),
     );
-    expect((badge.decoration as BoxDecoration).color, const Color(0xFFE53935));
+    expect(
+      (badge.decoration as BoxDecoration).color,
+      ShopFrontendTheme.errorColor,
+    );
     expect(tester.takeException(), isNull);
   });
 

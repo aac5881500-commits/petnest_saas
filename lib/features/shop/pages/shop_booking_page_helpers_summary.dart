@@ -86,16 +86,16 @@ extension _ShopBookingPageSummary on _ShopBookingPageState {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.orange.shade50,
+              color: ShopFrontendTheme.warningSoft,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.shade300),
+              border: Border.all(color: ShopFrontendTheme.warningColor),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.warning_amber_rounded,
-                  color: Colors.orange.shade800,
+                  color: ShopFrontendTheme.warningColor,
                   size: 20,
                 ),
                 const SizedBox(width: 9),
@@ -104,7 +104,7 @@ extension _ShopBookingPageSummary on _ShopBookingPageState {
                     '「${selectedCoupon.name}」目前未套用\n'
                     '$couponUnavailableReason',
                     style: TextStyle(
-                      color: Colors.orange.shade900,
+                      color: ShopFrontendTheme.warningColor,
                       fontSize: 13,
                       height: 1.5,
                       fontWeight: FontWeight.w600,

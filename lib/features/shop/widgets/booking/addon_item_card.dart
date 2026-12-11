@@ -30,7 +30,9 @@ class AddonItemCard extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? accent : const Color(0xFFDFE3E8),
+                color: isSelected
+                    ? accent
+                    : Theme.of(context).colorScheme.outlineVariant,
               ),
             ),
           ),
@@ -43,7 +45,9 @@ class AddonItemCard extends StatelessWidget {
                     : singleChoice
                     ? Icons.radio_button_unchecked
                     : Icons.check_box_outline_blank,
-                color: isSelected ? accent : Colors.grey,
+                color: isSelected
+                    ? accent
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 size: 22,
               ),
               const SizedBox(width: 10),
@@ -62,10 +66,10 @@ class AddonItemCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         description,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           height: 1.5,
-                          color: Color(0xFF596574),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -90,9 +94,9 @@ class AddonItemCard extends StatelessWidget {
                       Text(
                         priceUnit,
                         textAlign: TextAlign.end,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF596574),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                   ],
@@ -109,7 +113,9 @@ class AddonItemCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? accent.withValues(alpha: .06) : Colors.white,
+          color: isSelected
+              ? accent.withValues(alpha: .06)
+              : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(
             style == 'premium'
                 ? 4
@@ -120,11 +126,15 @@ class AddonItemCard extends StatelessWidget {
           border: style == 'editorial'
               ? Border(
                   bottom: BorderSide(
-                    color: isSelected ? accent : const Color(0xFFDFE3E8),
+                    color: isSelected
+                        ? accent
+                        : Theme.of(context).colorScheme.outlineVariant,
                   ),
                 )
               : Border.all(
-                  color: isSelected ? accent : const Color(0xFFDFE3E8),
+                  color: isSelected
+                      ? accent
+                      : Theme.of(context).colorScheme.outlineVariant,
                   width: isSelected ? 1.5 : 1,
                 ),
         ),
@@ -142,17 +152,19 @@ class AddonItemCard extends StatelessWidget {
                       : (singleChoice
                             ? Icons.radio_button_unchecked
                             : Icons.check_box_outline_blank_rounded),
-                  color: isSelected ? accent : Colors.grey,
+                  color: isSelected
+                      ? accent
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   size: 22,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     item['name']?.toString() ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF283341),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -174,9 +186,9 @@ class AddonItemCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 description,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF596574),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.5,
                 ),
               ),
@@ -198,9 +210,9 @@ class AddonItemCard extends StatelessWidget {
                 if (priceUnit.isNotEmpty)
                   Text(
                     priceUnit,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF596574),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
               ],

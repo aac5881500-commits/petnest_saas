@@ -131,6 +131,7 @@ class _BookingInlineCalendarState extends State<BookingInlineCalendar> {
             IgnorePointer(
               ignoring: _busy,
               child: BookingCalendar(
+                storefrontColors: Theme.of(context).colorScheme,
                 visualStyle: BookingAppearanceScope.of(context).calendarStyle,
                 backgroundColor:
                     appearance.calendarBackgroundFor(pageTheme) == null

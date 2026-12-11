@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/policy_sign_method_field.dart
 // 功能說明：店員代客／轉住宿時記錄條款簽署方式，不可只存 agreed: true
 
@@ -55,12 +56,12 @@ class PolicySignMethodField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color border = showError
-        ? Colors.red.shade400
+        ? ShopFrontendTheme.errorColor
         : (theme?.cardBorderColor ?? Theme.of(context).dividerColor);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme?.cardColor ?? Colors.white,
+        color: theme?.cardColor ?? Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: border, width: showError ? 1.6 : 1),
       ),
@@ -82,7 +83,7 @@ class PolicySignMethodField extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: ShopFrontendTheme.errorSoft,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -90,7 +91,7 @@ class PolicySignMethodField extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Colors.red.shade700,
+                    color: ShopFrontendTheme.errorColor,
                   ),
                 ),
               ),

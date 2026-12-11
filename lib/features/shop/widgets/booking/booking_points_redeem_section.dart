@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_points_redeem_section.dart
 // 功能說明：下單頁優惠券下的點數折抵；可輸入部分點數或全部使用。結算頁不使用。
 
@@ -51,7 +52,7 @@ class BookingPointsRedeemSection extends StatelessWidget {
         padding: EdgeInsets.only(bottom: 8),
         child: Text(
           '此會員尚未註冊 App，無法使用或累積點數',
-          style: TextStyle(color: Color(0xFFB45309)),
+          style: TextStyle(color: ShopFrontendTheme.warningColor),
         ),
       );
     }
@@ -238,7 +239,10 @@ class _BookingPointsRedeemEditorState
           ),
           Text(
             '$per $name＝NT\$1。先套用優惠券再折抵。',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           if (_enabled && canUse) ...<Widget>[
             const SizedBox(height: 8),
@@ -274,7 +278,10 @@ class _BookingPointsRedeemEditorState
             ),
             Text(
               '最多可使用 $maxPoints 點／最多可折抵 NT\$$maxNtd',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ],

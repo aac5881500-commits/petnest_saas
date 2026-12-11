@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_calendar_dialog.dart
 // 功能說明：前台預約月曆 Dialog：選擇入住日與退房日
 
@@ -97,7 +98,9 @@ class BookingCalendarDialog extends StatelessWidget {
                                           bottom: 12,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.grey.shade300,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
                                           borderRadius: BorderRadius.circular(
                                             4,
                                           ),
@@ -128,6 +131,7 @@ class BookingCalendarDialog extends StatelessWidget {
                               ),
                             ),
                           BookingCalendar(
+                            storefrontColors: Theme.of(context).colorScheme,
                             visualStyle: visualStyle,
                             accentColor: accentColor,
                             backgroundColor: backgroundColor,
@@ -154,7 +158,9 @@ class BookingCalendarDialog extends StatelessWidget {
                               ),
                               margin: const EdgeInsets.only(top: 8),
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerLow,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
@@ -168,7 +174,7 @@ class BookingCalendarDialog extends StatelessWidget {
                                       rangeMessage,
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        color: Colors.red,
+                                        color: ShopFrontendTheme.errorColor,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/daycare_addon_selector.dart
 // 功能說明：安親加購 UI 對齊住宿分類卡；計價規則不變
 
@@ -187,8 +188,11 @@ class DaycareAddonSelector extends StatelessWidget {
         decoration: error
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade400, width: 1.5),
-                color: Colors.red.shade50,
+                border: Border.all(
+                  color: ShopFrontendTheme.errorColor,
+                  width: 1.5,
+                ),
+                color: ShopFrontendTheme.errorSoft,
               )
             : null,
         child: Column(
@@ -265,7 +269,7 @@ class DaycareAddonSelector extends StatelessWidget {
                               final String? photo = _petPhoto(pet);
                               return FilterChip(
                                 avatar: CircleAvatar(
-                                  backgroundColor: Colors.grey.shade200,
+                                  backgroundColor: theme.cardBorderColor,
                                   backgroundImage: photo != null
                                       ? NetworkImage(photo)
                                       : null,
@@ -363,7 +367,7 @@ class DaycareAddonSelector extends StatelessWidget {
                 child: Text(
                   '請選擇要使用此服務的寵物',
                   style: TextStyle(
-                    color: Color(0xFFC62828),
+                    color: ShopFrontendTheme.errorColor,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -399,7 +403,7 @@ class _DaycareAddonCategoryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: selectedCount > 0
-              ? const Color(0xFF2E8B47)
+              ? Theme.of(context).colorScheme.primary
               : theme.cardBorderColor,
         ),
       ),
@@ -425,10 +429,10 @@ class _DaycareAddonCategoryCard extends StatelessWidget {
               if (selectedCount > 0)
                 Text(
                   '已選 $selectedCount',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2E8B47),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
             ],

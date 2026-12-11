@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'dart:ui' show ImageFilter;
 // 檔案名稱：lib/features/shop/widgets/store/store_banner_view.dart
 // 功能說明：商城海報 renderer：後台 Preview 與前台共用，效果只 overlay、不改原圖。
@@ -436,11 +437,11 @@ class _SafeTemplateOverlay extends StatelessWidget {
                     height: 1.15,
                     fontSize:
                         height * StoreBannerSafeLayout.titleHeightRatio(scale),
-                    shadows: const <Shadow>[
+                    shadows: <Shadow>[
                       Shadow(
-                        color: Color(0x99000000),
+                        color: Colors.black.withValues(alpha: .6),
                         blurRadius: 8,
-                        offset: Offset(0, 1),
+                        offset: const Offset(0, 1),
                       ),
                     ],
                   ),
@@ -459,11 +460,11 @@ class _SafeTemplateOverlay extends StatelessWidget {
                     fontSize:
                         height *
                         StoreBannerSafeLayout.subtitleHeightRatio(scale),
-                    shadows: const <Shadow>[
+                    shadows: <Shadow>[
                       Shadow(
-                        color: Color(0x99000000),
+                        color: Colors.black.withValues(alpha: .6),
                         blurRadius: 6,
-                        offset: Offset(0, 1),
+                        offset: const Offset(0, 1),
                       ),
                     ],
                   ),
@@ -475,7 +476,7 @@ class _SafeTemplateOverlay extends StatelessWidget {
                   constraints: BoxConstraints(maxWidth: width * 0.62),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: theme.primaryColor,
+                      color: theme.buttonBackgroundColor,
                       borderRadius: BorderRadius.circular(height * 0.08),
                     ),
                     child: Padding(
@@ -489,7 +490,7 @@ class _SafeTemplateOverlay extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: theme.buttonForegroundColor,
                           fontWeight: FontWeight.w800,
                           fontSize:
                               height *
@@ -991,8 +992,10 @@ class _BannerTextChip extends StatelessWidget {
             : <Shadow>[
                 Shadow(
                   color: lightText
-                      ? const Color(0xCC000000)
-                      : const Color(0x99FFFFFF),
+                      ? Colors.black.withValues(alpha: .8)
+                      : Theme.of(
+                          context,
+                        ).colorScheme.surface.withValues(alpha: .6),
                   blurRadius: chrome(8),
                   offset: Offset(0, chrome(1)),
                 ),
@@ -1236,8 +1239,6 @@ class _BannerCtaButton extends StatelessWidget {
 
 class StoreBannerViewCta {
   static Color onColor(Color background) {
-    return background.computeLuminance() > 0.55
-        ? const Color(0xFF2A221C)
-        : const Color(0xFFFFFFFF);
+    return ShopFrontendTheme.contrastOn(background);
   }
 }

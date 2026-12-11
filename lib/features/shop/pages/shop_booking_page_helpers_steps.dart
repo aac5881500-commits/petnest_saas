@@ -254,7 +254,7 @@ extension _ShopBookingPageSteps on _ShopBookingPageState {
               child: Text(
                 '已選房型：${_selectedRoomType!['name']}',
                 style: const TextStyle(
-                  color: Color(0xFF2E8B47),
+                  color: ShopFrontendTheme.successColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),

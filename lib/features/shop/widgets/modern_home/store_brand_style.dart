@@ -159,8 +159,12 @@ class StoreBrandStyle {
     if (!textShadowEnabled) {
       return null;
     }
-    return const <Shadow>[
-      Shadow(color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 1)),
+    return <Shadow>[
+      Shadow(
+        color: Colors.black.withAlpha(153),
+        blurRadius: 8,
+        offset: Offset(0, 1),
+      ),
     ];
   }
 

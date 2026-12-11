@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/models/booking_page_appearance.dart';
 import 'package:flutter/material.dart';
 import 'booking_editorial_design.dart';
@@ -54,12 +55,15 @@ class BookingEditorialArrival extends StatelessWidget {
                         fit: BoxFit.cover,
                       ),
                     ),
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black54],
+                    colors: [
+                      Colors.transparent,
+                      Theme.of(context).colorScheme.onSurfaceVariant,
+                    ],
                   ),
                 ),
               ),
@@ -70,10 +74,12 @@ class BookingEditorialArrival extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'A LITTLE GETAWAY',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: ShopFrontendTheme.contrastOn(
+                          Theme.of(context).colorScheme.scrim,
+                        ),
                         letterSpacing: 1.5,
                         fontSize: 10,
                       ),
@@ -81,14 +87,21 @@ class BookingEditorialArrival extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '讓牠，也放個假。',
-                      style: BookingEditorial.title(
-                        22,
-                      ).copyWith(color: Colors.white),
+                      style: BookingEditorial.title(22).copyWith(
+                        color: ShopFrontendTheme.contrastOn(
+                          Theme.of(context).colorScheme.scrim,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       shopName,
-                      style: const TextStyle(fontSize: 11, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: ShopFrontendTheme.contrastOn(
+                          Theme.of(context).colorScheme.scrim,
+                        ),
+                      ),
                     ),
                   ],
                 ),

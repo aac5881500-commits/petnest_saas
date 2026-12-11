@@ -9,7 +9,7 @@ extension _ShopBookingPageFeedback on _ShopBookingPageState {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor: Colors.red,
+        backgroundColor: ShopFrontendTheme.errorColor,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       ),

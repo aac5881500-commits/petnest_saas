@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/modern_home/modern_home_banner_carousel.dart
 // 功能說明：新版 Beta 首頁活動海報輪播。
 // 外框寬度與高度由前台外觀分開決定，內容由每張 Banner 自己 render。
@@ -302,7 +303,7 @@ class _ModernHomeBannerCarouselState extends State<ModernHomeBannerCarousel> {
           child: Icon(
             icon,
             size: 18,
-            color: Colors.white.withValues(alpha: 0.88),
+            color: ShopFrontendTheme.onPhoto.withValues(alpha: 0.88),
           ),
         ),
       ),
@@ -375,7 +376,7 @@ class _ModernHomeBannerCarouselState extends State<ModernHomeBannerCarousel> {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(
-                    color: Colors.black,
+                    color: Theme.of(context).colorScheme.surface,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -463,7 +464,7 @@ class _ModernHomeBannerCarouselState extends State<ModernHomeBannerCarousel> {
                                     shape: BoxShape.circle,
                                     color: i == safeIndex
                                         ? theme.primaryColor
-                                        : Colors.white.withValues(alpha: .8),
+                                        : ShopFrontendTheme.onPhoto.withValues(alpha: .8),
                                   ),
                                 ),
                               ),
@@ -488,7 +489,7 @@ class _ModernHomeBannerCarouselState extends State<ModernHomeBannerCarousel> {
                           child: Text(
                             '${safeIndex + 1}/${banners.length}',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: ShopFrontendTheme.onPhoto,
                               fontSize: compact ? 8 : 9,
                               height: 1,
                               fontWeight: FontWeight.w600,

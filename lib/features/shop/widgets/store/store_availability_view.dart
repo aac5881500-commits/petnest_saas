@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/store/store_availability_view.dart
 // 功能說明：商城庫存狀態（首頁 / 搜尋 / 分類 / 詳情 / 活動 picker 共用）
 
@@ -65,7 +66,11 @@ class StoreAvailabilityView extends StatelessWidget {
       style: TextStyle(
         fontSize: compact ? 11 : 13,
         fontWeight: FontWeight.w700,
-        color: color ?? (soldOut ? const Color(0xFFB45309) : Colors.black54),
+        color:
+            color ??
+            (soldOut
+                ? ShopFrontendTheme.warningColor
+                : Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
   }

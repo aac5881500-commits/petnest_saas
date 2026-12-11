@@ -208,8 +208,8 @@ class RoomIntroList extends StatelessWidget {
             FilledButton(
               onPressed: () => onOpen(room),
               style: FilledButton.styleFrom(
-                backgroundColor: theme.primaryColor,
-                foregroundColor: Colors.white,
+                backgroundColor: theme.buttonBackgroundColor,
+                foregroundColor: theme.buttonForegroundColor,
               ),
               child: const Text('查看房型介紹'),
             )

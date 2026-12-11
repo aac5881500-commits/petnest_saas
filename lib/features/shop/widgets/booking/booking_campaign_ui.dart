@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_campaign_ui.dart
 // 功能說明：前台住宿預約的符合優惠卡片與活動詳情 BottomSheet。
 
@@ -43,20 +44,24 @@ class BookingCurrentCampaignCard extends StatelessWidget {
         margin: const EdgeInsets.only(top: 14, bottom: 4),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.orange.shade50,
+          color: ShopFrontendTheme.warningSoft,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.orange.shade300),
+          border: Border.all(color: ShopFrontendTheme.warningColor),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Icon(Icons.info_outline, color: Colors.orange.shade800, size: 21),
+            Icon(
+              Icons.info_outline,
+              color: ShopFrontendTheme.warningColor,
+              size: 21,
+            ),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
                 '目前住宿日期包含特殊日期加價，本次不適用自動優惠活動。',
                 style: TextStyle(
-                  color: Colors.orange.shade900,
+                  color: ShopFrontendTheme.warningColor,
                   fontSize: 13.5,
                   height: 1.5,
                   fontWeight: FontWeight.w600,
@@ -85,9 +90,9 @@ class BookingCurrentCampaignCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 14, bottom: 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF8EE),
+        color: ShopFrontendTheme.successSoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF43A85B)),
+        border: Border.all(color: ShopFrontendTheme.successColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +101,7 @@ class BookingCurrentCampaignCard extends StatelessWidget {
             children: <Widget>[
               const Icon(
                 Icons.card_giftcard_outlined,
-                color: Color(0xFF2E8B47),
+                color: ShopFrontendTheme.successColor,
                 size: 21,
               ),
               const SizedBox(width: 8),
@@ -113,7 +118,7 @@ class BookingCurrentCampaignCard extends StatelessWidget {
               Text(
                 '預估 -NT\$ $discountAmount',
                 style: const TextStyle(
-                  color: Color(0xFF2E8B47),
+                  color: ShopFrontendTheme.successColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
@@ -125,7 +130,7 @@ class BookingCurrentCampaignCard extends StatelessWidget {
             children: <Widget>[
               const Icon(
                 Icons.check_circle,
-                color: Color(0xFF2E8B47),
+                color: ShopFrontendTheme.successColor,
                 size: 19,
               ),
               const SizedBox(width: 8),
@@ -151,7 +156,7 @@ class BookingCurrentCampaignCard extends StatelessWidget {
                   onPressed: () => onShowDetail(campaign!),
                   icon: const Icon(
                     Icons.info_outline,
-                    color: Color(0xFF2E8B47),
+                    color: ShopFrontendTheme.successColor,
                     size: 21,
                   ),
                 ),
@@ -206,7 +211,7 @@ Future<void> showBookingCampaignDetailSheet({
             child: Text(
               title,
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -240,7 +245,7 @@ Future<void> showBookingCampaignDetailSheet({
                   children: <Widget>[
                     const Icon(
                       Icons.card_giftcard_outlined,
-                      color: Color(0xFF2E8B47),
+                      color: ShopFrontendTheme.successColor,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -262,9 +267,11 @@ Future<void> showBookingCampaignDetailSheet({
                           width: double.infinity,
                           padding: const EdgeInsets.all(15),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF8EE),
+                            color: ShopFrontendTheme.successSoft,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFF43A85B)),
+                            border: Border.all(
+                              color: ShopFrontendTheme.successColor,
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +279,7 @@ Future<void> showBookingCampaignDetailSheet({
                               const Text(
                                 '活動說明',
                                 style: TextStyle(
-                                  color: Color(0xFF2E8B47),
+                                  color: ShopFrontendTheme.successColor,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -346,7 +353,9 @@ Future<void> showBookingCampaignDetailSheet({
                         Text(
                           '實際折扣仍會依最終日期、房型、加值服務、會員資格及訂單金額重新計算。',
                           style: TextStyle(
-                            color: Colors.grey.shade600,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                             fontSize: 12.5,
                             height: 1.5,
                           ),

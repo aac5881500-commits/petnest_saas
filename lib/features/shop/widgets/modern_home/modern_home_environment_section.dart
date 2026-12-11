@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import '../environment/environment_photo.dart';
 import 'editorial_section_widgets.dart';
 import 'home_diary_widgets.dart';
@@ -480,14 +481,14 @@ class ModernHomeEnvironmentSection extends StatelessWidget {
                       fit: StackFit.expand,
                       children: <Widget>[
                         _photo(imageUrl, height, alignment),
-                        const DecoratedBox(
+                        DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: <Color>[
-                                Color(0x00000000),
-                                Color(0xCC000000),
+                                Colors.transparent,
+                                Colors.black.withAlpha(204),
                               ],
                               stops: <double>[0.42, 1],
                             ),
@@ -584,16 +585,16 @@ class ModernHomeEnvironmentSection extends StatelessWidget {
 
   Widget _imageCaption({required bool onImage}) {
     final Color titleColor = onImage
-        ? Colors.white
+        ? ShopFrontendTheme.onPhoto
         : displayStyle == null
         ? theme.textColor
         : Color(displayStyle!.titleColor);
     final Color subtitleColor = onImage
-        ? Colors.white.withValues(alpha: 0.92)
+        ? ShopFrontendTheme.onPhoto.withValues(alpha: 0.92)
         : displayStyle == null
         ? theme.secondaryTextColor
         : Color(displayStyle!.effectiveBodyColor);
-    final Color hintColor = onImage ? Colors.white : theme.primaryColor;
+    final Color hintColor = onImage ? ShopFrontendTheme.onPhoto : theme.primaryColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

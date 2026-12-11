@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/modern_home/home_quick_action_bar.dart
 // 功能說明：新版首頁快捷功能列。預覽與正式前台共用這一顆。
@@ -254,14 +255,16 @@ class HomeQuickActionBar extends StatelessWidget {
                 horizontal: badge.length > 2 ? 3 : 4,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFE53935),
+                color: ShopFrontendTheme.errorColor,
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
               child: Text(
                 badge,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: ShopFrontendTheme.contrastOn(
+                    ShopFrontendTheme.errorColor,
+                  ),
                   fontSize: 9,
                   height: 1,
                   fontWeight: FontWeight.w700,

@@ -197,14 +197,20 @@ class _ArrowButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Material(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: Theme.of(
+          context,
+        ).colorScheme.inverseSurface.withValues(alpha: .86),
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(6),
-            child: Icon(icon, color: Colors.white, size: 22),
+            child: Icon(
+              icon,
+              color: Theme.of(context).colorScheme.onInverseSurface,
+              size: 22,
+            ),
           ),
         ),
       ),

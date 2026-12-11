@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'home_desktop_layout.dart';
 import 'editorial_section_widgets.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -571,24 +572,20 @@ class ModernShopFooter extends StatelessWidget {
           'instagram' => FontAwesomeIcons.instagram,
           _ => FontAwesomeIcons.facebookF,
         };
-        final color = setting.buttonStyle == 'mixed' && id == 'line'
-            ? const Color(0xFF06B854)
-            : accent;
+        final color = accent;
         final filled =
             setting.buttonStyle == 'filled' ||
             (setting.buttonStyle == 'mixed' && id != 'map');
         final light = setting.buttonStyle == 'light';
         final fill = light
-            ? Colors.white
+            ? surface
             : filled
             ? color
             : Colors.transparent;
         final fg = light
-            ? (id == 'line' ? const Color(0xFF06B854) : accent)
+            ? accent
             : filled
-            ? (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-                  ? Colors.white
-                  : const Color(0xFF16344B))
+            ? ShopFrontendTheme.contrastOn(color)
             : ink;
         Widget glyph(double size) => icon is IconData
             ? Icon(icon, size: size, color: fg)
@@ -998,9 +995,7 @@ class ModernShopFooter extends StatelessWidget {
         final filled =
             setting.buttonStyle == 'filled' ||
             (setting.buttonStyle == 'mixed' && id != 'map');
-        final color = setting.buttonStyle == 'mixed' && id == 'line'
-            ? const Color(0xFF06B854)
-            : accent;
+        final color = accent;
         return Opacity(
           opacity: target.isEmpty ? .45 : 1,
           child: InkWell(
@@ -1022,12 +1017,16 @@ class ModernShopFooter extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon is IconData)
-                    Icon(icon, size: 23 * u, color: filled ? Colors.white : ink)
+                    Icon(
+                      icon,
+                      size: 23 * u,
+                      color: filled ? ShopFrontendTheme.contrastOn(color) : ink,
+                    )
                   else
                     FaIcon(
                       icon as FaIconData,
                       size: 23 * u,
-                      color: filled ? Colors.white : ink,
+                      color: filled ? ShopFrontendTheme.contrastOn(color) : ink,
                     ),
                   SizedBox(width: 7 * u),
                   Flexible(
@@ -1037,7 +1036,7 @@ class ModernShopFooter extends StatelessWidget {
                       localTheme,
                       bold: true,
                       lines: 1,
-                      color: filled ? Colors.white : ink,
+                      color: filled ? ShopFrontendTheme.contrastOn(color) : ink,
                     ),
                   ),
                 ],
@@ -1200,10 +1199,7 @@ class ModernShopFooter extends StatelessWidget {
     final style = setting.buttonStyle == 'filled'
         ? FilledButton.styleFrom(
             backgroundColor: accent,
-            foregroundColor:
-                ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
-                ? Colors.white
-                : Colors.black87,
+            foregroundColor: ShopFrontendTheme.contrastOn(accent),
           )
         : OutlinedButton.styleFrom(
             foregroundColor: accent,

@@ -295,7 +295,7 @@ class ModernHomeQuickBookingSection extends StatelessWidget {
                     : Alignment.centerLeft,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: theme.primaryColor,
+                    color: theme.buttonBackgroundColor,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Padding(
@@ -305,8 +305,8 @@ class ModernHomeQuickBookingSection extends StatelessWidget {
                     ),
                     child: Text(
                       setting.entryButton,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: theme.buttonForegroundColor,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -422,7 +422,7 @@ class ModernHomeQuickBookingSection extends StatelessWidget {
   Widget _door(_QuickDoor door, {bool hero = false}) {
     return Material(
       color: hero
-          ? theme.primaryColor
+          ? theme.buttonBackgroundColor
           : theme.primaryColor.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(hero ? 16 : 12),
@@ -446,7 +446,9 @@ class ModernHomeQuickBookingSection extends StatelessWidget {
                   Icon(
                     door.icon,
                     size: hero ? 22 : 18,
-                    color: hero ? Colors.white : theme.primaryColor,
+                    color: hero
+                        ? theme.buttonForegroundColor
+                        : theme.primaryColor,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -458,7 +460,9 @@ class ModernHomeQuickBookingSection extends StatelessWidget {
                     style: TextStyle(
                       fontSize: hero ? 16 : null,
                       fontWeight: FontWeight.w800,
-                      color: hero ? Colors.white : theme.textColor,
+                      color: hero
+                          ? theme.buttonForegroundColor
+                          : theme.textColor,
                     ),
                   ),
                 ),

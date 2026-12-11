@@ -1,13 +1,10 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
 import 'booking_appearance_scope.dart';
 
 class BookingEditorial {
-  static const paper = Color(0xFFFAF7F1),
-      green = Color(0xFF204528),
-      olive = Color(0xFFE9EACF),
-      line = Color(0xFFD3D0C7);
   static const serif = 'NotoSerifTC';
   static HomeThemeModel theme(BuildContext context) =>
       BookingAppearanceScope.of(context).applyLook(
@@ -29,15 +26,11 @@ class BookingEditorial {
         frontendTheme: BookingAppearanceScope.frontendOf(context),
       );
   static Color tint(BuildContext context) {
-    final a = BookingAppearanceScope.of(context);
-    return a.suiteColorMode == 'template'
-        ? a.style == 'cream'
-              ? const Color(0xFFFFF5D6)
-              : olive
-        : Color.alphaBlend(
-            theme(context).primaryColor.withValues(alpha: .12),
-            theme(context).backgroundColor,
-          );
+    final active = theme(context);
+    return Color.alphaBlend(
+      active.primaryColor.withValues(alpha: .12),
+      active.backgroundColor,
+    );
   }
 
   static TextStyle title([
@@ -50,7 +43,7 @@ class BookingEditorial {
               ? 'jfOpenHuninn'
               : serif
         : BookingAppearanceScope.of(context).look.font,
-    color: context == null ? green : theme(context).textColor,
+    color: context == null ? null : theme(context).textColor,
     fontSize: size,
     fontWeight:
         context == null ||
@@ -286,7 +279,9 @@ class BookingEditorialProgress extends StatelessWidget {
                                 style: BookingEditorial.title(17, context)
                                     .copyWith(
                                       color: step == i
-                                          ? Colors.white
+                                          ? ShopFrontendTheme.contrastOn(
+                                              t.primaryColor,
+                                            )
                                           : t.primaryColor,
                                     ),
                               ),

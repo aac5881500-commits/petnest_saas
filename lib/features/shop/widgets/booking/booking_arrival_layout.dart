@@ -141,7 +141,11 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         Text(
           eyebrow,
           style: TextStyle(
-            color: dark ? Colors.white70 : t.primaryColor,
+            color: dark
+                ? ShopFrontendTheme.contrastOn(
+                    Theme.of(context).colorScheme.scrim,
+                  ).withValues(alpha: .86)
+                : t.primaryColor,
             fontWeight: FontWeight.w700,
             fontSize: 11,
             letterSpacing: 2,
@@ -154,7 +158,11 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
             fontSize: 30,
             height: 1.18,
             fontWeight: FontWeight.w800,
-            color: dark ? Colors.white : t.textColor,
+            color: dark
+                ? ShopFrontendTheme.contrastOn(
+                    Theme.of(context).colorScheme.scrim,
+                  )
+                : t.textColor,
           ),
         ),
         const SizedBox(height: 10),
@@ -163,7 +171,11 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
           style: TextStyle(
             fontSize: 13,
             height: 1.6,
-            color: dark ? Colors.white70 : t.textColor.withValues(alpha: 0.7),
+            color: dark
+                ? ShopFrontendTheme.contrastOn(
+                    Theme.of(context).colorScheme.scrim,
+                  ).withValues(alpha: .86)
+                : t.textColor.withValues(alpha: 0.7),
           ),
         ),
       ],
@@ -240,7 +252,10 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
             backgroundColor: t.primaryColor,
             child: Text(
               number,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(
+                color: ShopFrontendTheme.contrastOn(t.primaryColor),
+                fontSize: 13,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -439,13 +454,13 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
               padding: const EdgeInsets.all(24),
               margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8DCCD),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(32),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.pets, size: 48, color: Color(0xFFC15F4E)),
+                  Icon(Icons.pets, size: 48, color: t.primaryColor),
                   const SizedBox(height: 18),
                   _heading(
                     'HELLO, LITTLE FRIEND',

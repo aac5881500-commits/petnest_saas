@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 // 檔案名稱：lib/features/shop/widgets/modern_home/modern_app_drawer.dart
@@ -124,8 +125,8 @@ class ModernAppDrawer extends StatelessWidget {
                         _menuItem(
                           icon: Icons.admin_panel_settings,
                           title: '返回平台店家管理',
-                          iconColor: Colors.blue,
-                          textColor: Colors.blue,
+                          iconColor: theme.primaryColor,
+                          textColor: theme.primaryColor,
                           onTap: () {
                             Navigator.pushAndRemoveUntil(
                               context,
@@ -232,8 +233,8 @@ class ModernAppDrawer extends StatelessWidget {
         _menuItem(
           icon: logout.icon,
           title: logout.label,
-          iconColor: Colors.red,
-          textColor: Colors.red,
+          iconColor: ShopFrontendTheme.errorColor,
+          textColor: ShopFrontendTheme.errorColor,
           showArrow: false,
           onTap: () => _launch(context).open(context, logout),
         ),
@@ -579,11 +580,11 @@ class ModernAppDrawer extends StatelessWidget {
         Color statusColor = _primaryColor;
 
         if (status == '已完成') {
-          statusColor = Colors.green;
+          statusColor = ShopFrontendTheme.successColor;
         } else if (status == '已取消') {
-          statusColor = Colors.red;
+          statusColor = ShopFrontendTheme.errorColor;
         } else if (status == '已入住') {
-          statusColor = Colors.blue;
+          statusColor = theme.primaryColor;
         }
 
         return GestureDetector(
@@ -777,13 +778,15 @@ class ModernAppDrawer extends StatelessWidget {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
+                                  color: theme.primaryColor.withValues(
+                                    alpha: .12,
+                                  ),
                                   borderRadius: BorderRadius.circular(30),
                                 ),
                                 child: Text(
                                   paymentMethodText,
                                   style: TextStyle(
-                                    color: Colors.blue.shade800,
+                                    color: theme.textColor,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 10,
                                   ),
@@ -797,7 +800,7 @@ class ModernAppDrawer extends StatelessWidget {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.orange.shade50,
+                                    color: ShopFrontendTheme.warningSoft,
                                     borderRadius: BorderRadius.circular(30),
                                   ),
                                   child: Text(
@@ -814,7 +817,7 @@ class ModernAppDrawer extends StatelessWidget {
                                         ? '訂金 NT\$ $depositAmount'
                                         : '應付訂金 NT\$ $depositAmount',
                                     style: TextStyle(
-                                      color: Colors.orange.shade800,
+                                      color: ShopFrontendTheme.warningColor,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 10,
                                     ),
@@ -828,13 +831,13 @@ class ModernAppDrawer extends StatelessWidget {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.green.shade50,
+                                    color: ShopFrontendTheme.successSoft,
                                     borderRadius: BorderRadius.circular(30),
                                   ),
                                   child: Text(
                                     '💬 店家回覆 $customerUnreadMessageCount',
                                     style: TextStyle(
-                                      color: Colors.green.shade800,
+                                      color: ShopFrontendTheme.successColor,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 10,
                                     ),
@@ -850,7 +853,7 @@ class ModernAppDrawer extends StatelessWidget {
                               '付款期限：$depositExpireText',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.red,
+                                color: ShopFrontendTheme.errorColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

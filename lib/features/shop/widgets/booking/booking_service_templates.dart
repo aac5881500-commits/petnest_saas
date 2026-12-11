@@ -59,15 +59,15 @@ class BookingServiceTemplates {
     if (style == 'premium') {
       return Container(
         width: double.infinity,
-        color: const Color(0xFF233247),
+        color: theme.buttonBackgroundColor,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               title,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: theme.buttonForegroundColor,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
               ),
@@ -75,7 +75,10 @@ class BookingServiceTemplates {
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: const TextStyle(color: Colors.white70, height: 1.4),
+              style: TextStyle(
+                color: theme.buttonForegroundColor.withValues(alpha: .8),
+                height: 1.4,
+              ),
             ),
           ],
         ),

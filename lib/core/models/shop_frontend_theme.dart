@@ -38,6 +38,8 @@ class ShopFrontendTheme {
   final Color primarySoft;
   final Color disabledColor;
 
+  /// Foreground for photos rendered with a dark scrim.
+  static const Color onPhoto = Colors.white;
   static const Color successColor = Color(0xFF5A9A6A);
   static const Color successSoft = Color(0xFFEAF6EC);
   static const Color warningColor = Color(0xFFE08A3A);

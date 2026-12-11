@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/store/store_product_card.dart
 // 功能說明：商城商品卡：compact 橫滑 / grid 兩欄共用視覺
 
@@ -310,7 +311,7 @@ class StoreProductCard extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.58),
+                                    color: ShopFrontendTheme.warningSoft,
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: const Text(
@@ -318,7 +319,7 @@ class StoreProductCard extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      color: ShopFrontendTheme.warningColor,
                                     ),
                                   ),
                                 ),
@@ -381,7 +382,7 @@ class StoreProductCard extends StatelessWidget {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: soldOut
-                                      ? const Color(0xFFB45309)
+                                      ? ShopFrontendTheme.warningColor
                                       : mutedColor,
                                 ),
                               ),

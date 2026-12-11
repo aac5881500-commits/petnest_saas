@@ -708,10 +708,10 @@ class _ShopDaycareBookingConfirmPageState
           const SizedBox(height: 8),
           Text(
             _ruleText(quote),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               height: 1.4,
-              color: Colors.grey,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 8),
@@ -741,9 +741,11 @@ class _ShopDaycareBookingConfirmPageState
                         if (line.subtitle.isNotEmpty)
                           Text(
                             line.subtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -776,7 +778,12 @@ class _ShopDaycareBookingConfirmPageState
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_coupons.isEmpty)
-              const Text('目前沒有可使用的安親優惠券', style: TextStyle(color: Colors.grey))
+              Text(
+                '目前沒有可使用的安親優惠券',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
             else
               Column(
                 children: _coupons.map((MemberCouponModel coupon) {

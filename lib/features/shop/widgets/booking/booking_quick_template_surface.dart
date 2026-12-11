@@ -18,6 +18,7 @@ class BookingQuickTemplateSurface extends StatelessWidget {
   static const heroAsset = 'assets/images/booking_cream_hero_v1.png';
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final cream = style == 'cream';
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,19 +29,19 @@ class BookingQuickTemplateSurface extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: CustomPaint(
-              painter: _RoofPainter(),
+              painter: _RoofPainter(colors),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 34, 20, 22),
                 child: Column(
                   children: [
-                    _brand(cream),
+                    _brand(colors),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       '預約資料',
                       style: TextStyle(
                         fontSize: 25,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF253B4A),
+                        color: colors.onSurface,
                       ),
                     ),
                   ],
@@ -58,9 +59,9 @@ class BookingQuickTemplateSurface extends StatelessWidget {
         Container(
           padding: EdgeInsets.all(cream ? 10 : 4),
           decoration: BoxDecoration(
-            color: cream ? BookingEditorial.tint(context) : Colors.white,
+            color: cream ? BookingEditorial.tint(context) : colors.surface,
             borderRadius: BorderRadius.circular(cream ? 28 : 18),
-            border: cream ? null : Border.all(color: const Color(0xFFD5DEE4)),
+            border: cream ? null : Border.all(color: colors.outline),
           ),
           child: reminder,
         ),
@@ -73,9 +74,7 @@ class BookingQuickTemplateSurface extends StatelessWidget {
                 '1/3',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: cream
-                      ? const Color(0xFF4E9BD1)
-                      : const Color(0xFF4788B6),
+                  color: colors.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -85,9 +84,7 @@ class BookingQuickTemplateSurface extends StatelessWidget {
                     height: 4,
                     margin: const EdgeInsets.only(right: 5),
                     decoration: BoxDecoration(
-                      color: i == 0
-                          ? const Color(0xFF60A8D8)
-                          : const Color(0xFFE1E6EB),
+                      color: i == 0 ? colors.primary : colors.outlineVariant,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -103,13 +100,13 @@ class BookingQuickTemplateSurface extends StatelessWidget {
             : null,
         color: cream
             ? BookingEditorial.theme(context).textColor
-            : const Color(0xFF253B4A),
+            : colors.onSurface,
       ),
       child: content,
     );
   }
 
-  Widget _brand(bool cream) => Row(
+  Widget _brand(ColorScheme colors) => Row(
     children: [
       Expanded(
         child: Column(
@@ -120,9 +117,7 @@ class BookingQuickTemplateSurface extends StatelessWidget {
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                color: cream
-                    ? const Color(0xFF6A4933)
-                    : const Color(0xFF4788B6),
+                color: colors.primary,
               ),
             ),
             const SizedBox(height: 4),
@@ -135,18 +130,19 @@ class BookingQuickTemplateSurface extends StatelessWidget {
           ],
         ),
       ),
-      if (!cream)
-        const Icon(Icons.home_outlined, size: 44, color: Color(0xFF86B2D1)),
+      Icon(Icons.home_outlined, size: 44, color: colors.secondary),
     ],
   );
 }
 
 class _RoofPainter extends CustomPainter {
+  const _RoofPainter(this.colors);
+  final ColorScheme colors;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFFD8EBF7),
+      Paint()..color = colors.primaryContainer,
     );
     final roof = Path()
       ..moveTo(0, size.height * .5)
@@ -165,9 +161,10 @@ class _RoofPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(roof, Paint()..color = const Color(0xFFFFFAF3));
+    canvas.drawPath(roof, Paint()..color = colors.surface);
   }
 
   @override
-  bool shouldRepaint(covariant _RoofPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _RoofPainter oldDelegate) =>
+      colors != oldDelegate.colors;
 }

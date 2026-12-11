@@ -284,7 +284,9 @@ class _BookingPetSectionState extends State<BookingPetSection> {
                                 }
                                 return FilterChip(
                                   avatar: CircleAvatar(
-                                    backgroundColor: Colors.grey.shade200,
+                                    backgroundColor: Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
                                     backgroundImage:
                                         (pet['photoUrl'] != null &&
                                             pet['photoUrl']
@@ -307,11 +309,15 @@ class _BookingPetSectionState extends State<BookingPetSection> {
                                     ),
                                   ),
                                   selected: selected,
-                                  selectedColor: const Color(0xFFEAF8EE),
-                                  checkmarkColor: const Color(0xFF2E8B47),
+                                  selectedColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  checkmarkColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primary,
                                   side: BorderSide(
                                     color: selected
-                                        ? const Color(0xFF2E8B47)
+                                        ? Theme.of(context).colorScheme.primary
                                         : theme.cardBorderColor,
                                   ),
                                   onSelected: (bool value) {

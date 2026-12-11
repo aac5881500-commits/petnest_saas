@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/store/storefront_theme.dart
 // 功能說明：商城前台外觀：只影響賣場，不改旅館主題
 
@@ -33,7 +34,15 @@ class StorefrontTheme extends StatelessWidget {
                 StoreHomeDisplaySettings.fromMap(
                   snapshot.data ?? const <String, dynamic>{},
                 );
-            return builder(context, home.resolveTheme(shopTheme), home);
+            final appearance = home.resolveTheme(shopTheme);
+            return Theme(
+              data: ShopFrontendTheme.fromHome(
+                appearance,
+              ).toMaterialTheme(Theme.of(context)),
+              child: Builder(
+                builder: (context) => builder(context, appearance, home),
+              ),
+            );
           },
     );
   }

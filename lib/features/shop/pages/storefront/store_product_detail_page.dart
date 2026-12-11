@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_product_detail_page.dart
 // 功能說明：商品詳情
@@ -241,7 +242,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                     product: product,
                                     showStockToCustomer: showStock,
                                     color: outOfStock
-                                        ? const Color(0xFFB45309)
+                                        ? ShopFrontendTheme.warningColor
                                         : theme.textColor.withValues(
                                             alpha: 0.68,
                                           ),
@@ -253,7 +254,7 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                         '目前缺貨',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w800,
-                                          color: Color(0xFFB45309),
+                                          color: ShopFrontendTheme.warningColor,
                                         ),
                                       ),
                                     ),

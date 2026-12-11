@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_editorial_design.dart';
 import 'booking_appearance_scope.dart';
 import 'booking_service_templates.dart';
@@ -39,35 +40,31 @@ class BookingRoomTypeOptions extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFF1E8),
+      color: ShopFrontendTheme.warningSoft,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFE6AC80)),
+      border: Border.all(color: ShopFrontendTheme.warningColor),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Icon(
           Icons.info_outline_rounded,
-          color: Color(0xFF995020),
+          color: ShopFrontendTheme.warningColor,
           size: 28,
         ),
         const SizedBox(height: 10),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF793E1B),
+            color: theme.textColor,
           ),
         ),
         const SizedBox(height: 10),
         Text(
           message,
-          style: const TextStyle(
-            fontSize: 15,
-            height: 1.6,
-            color: Color(0xFF793E1B),
-          ),
+          style: TextStyle(fontSize: 15, height: 1.6, color: theme.textColor),
         ),
         if (onAdjustSelection != null) ...[
           const SizedBox(height: 14),
@@ -262,20 +259,22 @@ class BookingRoomTypeOptions extends StatelessWidget {
           children: [
             Text(
               name,
-              style: BookingEditorial.title(
-                19,
-                context,
-              ).copyWith(color: Colors.white),
+              style: BookingEditorial.title(19, context).copyWith(
+                color: ShopFrontendTheme.contrastOn(theme.primaryColor),
+              ),
             ),
             Text(
               'NT\$ $price／晚',
-              style: BookingEditorial.body(
-                15,
-                context,
-              ).copyWith(color: Colors.white),
+              style: BookingEditorial.body(15, context).copyWith(
+                color: ShopFrontendTheme.contrastOn(theme.primaryColor),
+              ),
             ),
             if (selected)
-              const Icon(Icons.check_circle, color: Colors.white, size: 21),
+              Icon(
+                Icons.check_circle,
+                color: ShopFrontendTheme.contrastOn(theme.primaryColor),
+                size: 21,
+              ),
           ],
         ),
       );
@@ -355,7 +354,7 @@ class BookingRoomTypeOptions extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: enabled
                                   ? BookingEditorial.tint(context)
-                                  : const Color(0xFFD8D4CB),
+                                  : theme.cardBorderColor,
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Text(
@@ -418,7 +417,9 @@ class BookingRoomTypeOptions extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: enabled
                         ? t.primaryColor.withValues(alpha: .12)
-                        : Colors.grey.withValues(alpha: .12),
+                        : Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant.withValues(alpha: .12),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
@@ -537,7 +538,7 @@ class BookingRoomTypeOptions extends StatelessWidget {
           Text(
             status,
             style: TextStyle(
-              color: enabled ? theme.textColor : const Color(0xFF9A472A),
+              color: enabled ? theme.textColor : ShopFrontendTheme.warningColor,
               height: 1.4,
               fontSize: 12,
             ),
@@ -615,7 +616,9 @@ class BookingRoomTypeOptions extends StatelessWidget {
         : full
         ? '所選日期已滿房'
         : '可入住 · 剩 $remaining 間';
-    final statusColor = enabled ? theme.primaryColor : const Color(0xFF9A472A);
+    final statusColor = enabled
+        ? theme.primaryColor
+        : ShopFrontendTheme.warningColor;
     return Semantics(
       button: true,
       enabled: enabled,

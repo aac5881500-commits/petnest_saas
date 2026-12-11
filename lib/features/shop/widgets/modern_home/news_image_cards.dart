@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_news_section_setting.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -46,7 +47,10 @@ class _NewsImageCardsState extends State<NewsImageCards> {
     ),
     child: Text(
       item.isCampaign ? '優惠活動' : '最新公告',
-      style: const TextStyle(color: Colors.white, fontSize: 10),
+      style: TextStyle(
+        color: ShopFrontendTheme.contrastOn(widget.theme.primaryColor),
+        fontSize: 10,
+      ),
     ),
   );
   Widget card(int i, {bool feature = false}) {
@@ -95,9 +99,9 @@ class _NewsImageCardsState extends State<NewsImageCards> {
                             if (widget.setting.showDate)
                               Text(
                                 date(item),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: Colors.grey,
+                                  color: widget.theme.secondaryTextColor,
                                 ),
                               ),
                           ],
@@ -159,9 +163,9 @@ class _NewsImageCardsState extends State<NewsImageCards> {
                               child: Text(
                                 date(item),
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: Colors.grey,
+                                  color: widget.theme.secondaryTextColor,
                                 ),
                               ),
                             ),

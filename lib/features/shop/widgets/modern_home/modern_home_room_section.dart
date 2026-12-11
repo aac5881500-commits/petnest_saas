@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'editorial_section_widgets.dart';
 import 'home_diary_reference_widgets.dart';
 import 'dart:ui' show PointerDeviceKind;
@@ -896,12 +897,15 @@ class ModernHomeRoomSection extends StatelessWidget {
               height: imageHeight,
               theme: theme,
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: <Color>[Color(0x00000000), Color(0xB3000000)],
+                  colors: <Color>[
+                    Colors.transparent,
+                    Colors.black.withAlpha(179),
+                  ],
                   stops: <double>[0.45, 1],
                 ),
               ),
@@ -929,8 +933,8 @@ class ModernHomeRoomSection extends StatelessWidget {
     required bool onImage,
     int nameMaxLines = 1,
   }) {
-    final Color nameColor = onImage ? Colors.white : theme.textColor;
-    final Color priceColor = onImage ? Colors.white : theme.primaryColor;
+    final Color nameColor = onImage ? ShopFrontendTheme.onPhoto : theme.textColor;
+    final Color priceColor = onImage ? ShopFrontendTheme.onPhoto : theme.primaryColor;
     final bool showPrice =
         setting.showPrice &&
         setting.layout != HomeRoomSectionLayouts.simpleEntry;

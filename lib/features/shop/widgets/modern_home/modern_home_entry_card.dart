@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/models/home_display_style.dart';
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -119,7 +120,7 @@ class ModernHomeEntryCard extends StatelessWidget {
       textAlign: textAlign,
       style: TextStyle(
         color: displayStyle == null
-            ? Colors.white
+            ? ShopFrontendTheme.onPhoto
             : Color(displayStyle!.titleColor),
         fontWeight: displayStyle == null
             ? FontWeight.w800
@@ -147,7 +148,7 @@ class ModernHomeEntryCard extends StatelessWidget {
           : homeDisplayTextAlign(displayStyle!.bodyAlign),
       style: TextStyle(
         color: displayStyle == null
-            ? Colors.white.withValues(alpha: .95)
+            ? ShopFrontendTheme.onPhoto.withValues(alpha: .95)
             : Color(displayStyle!.effectiveBodyColor),
         fontWeight: displayStyle == null
             ? null
@@ -187,7 +188,7 @@ class ModernHomeEntryCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: ShopFrontendTheme.onPhoto,
                         fontSize: 12,
                         height: 1.2,
                         fontWeight: FontWeight.w800,
@@ -197,7 +198,7 @@ class ModernHomeEntryCard extends StatelessWidget {
                 if (showArrow)
                   const Icon(
                     Icons.chevron_right_rounded,
-                    color: Colors.white,
+                    color: ShopFrontendTheme.onPhoto,
                     size: 18,
                   ),
               ],
@@ -230,8 +231,14 @@ class ModernHomeEntryCard extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: darkText
-                        ? const [Color(0xBBFFFFFF), Color(0xEEFFFFFF)]
-                        : const [Color(0x66000000), Color(0xcc000000)],
+                        ? [
+                            ShopFrontendTheme.onPhoto.withAlpha(187),
+                            ShopFrontendTheme.onPhoto.withAlpha(238),
+                          ]
+                        : [
+                            Colors.black.withAlpha(102),
+                            Colors.black.withAlpha(204),
+                          ],
                   ),
                 ),
               ),
@@ -271,7 +278,7 @@ class ModernHomeEntryCard extends StatelessWidget {
                             Text(
                               actionLabel,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: ShopFrontendTheme.onPhoto,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -284,7 +291,7 @@ class ModernHomeEntryCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       const Icon(
                         Icons.chevron_right_rounded,
-                        color: Colors.white,
+                        color: ShopFrontendTheme.onPhoto,
                       ),
                     ],
                   ],

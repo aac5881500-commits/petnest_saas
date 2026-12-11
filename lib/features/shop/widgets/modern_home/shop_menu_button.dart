@@ -328,11 +328,11 @@ class _ShopMenuButtonState extends State<ShopMenuButton> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
+                          Text(
                             '目前店家',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF64748B),
+                              color: widget.theme.secondaryTextColor,
                             ),
                           ),
                           Text(

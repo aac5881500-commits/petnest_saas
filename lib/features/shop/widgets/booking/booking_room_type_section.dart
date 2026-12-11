@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'booking_room_type_options.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_room_type_section.dart
@@ -85,7 +86,7 @@ class _BookingRoomTypeSectionState extends State<BookingRoomTypeSection> {
         child: Text(
           '請先選擇入住寵物',
           style: TextStyle(
-            color: Colors.red,
+            color: ShopFrontendTheme.errorColor,
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -116,7 +117,7 @@ class _BookingRoomTypeSectionState extends State<BookingRoomTypeSection> {
               return const Text(
                 '暫時無法取得房間剩餘狀態',
                 style: TextStyle(
-                  color: Colors.red,
+                  color: ShopFrontendTheme.errorColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),

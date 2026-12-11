@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_bundle_detail_page.dart
 // 功能說明：套裝優惠內容與加入購物車
@@ -186,7 +187,7 @@ class _StoreBundleDetailPageState extends State<StoreBundleDetailPage> {
                                     '售罄',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFFB45309),
+                                      color: ShopFrontendTheme.warningColor,
                                     ),
                                   ),
                                 ),

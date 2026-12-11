@@ -86,7 +86,7 @@ class StoreProductPriceView extends StatelessWidget {
                 style: TextStyle(
                   fontSize: compact ? 11 : 13,
                   decoration: TextDecoration.lineThrough,
-                  color: Colors.grey.shade600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             if (showBadge)
@@ -96,12 +96,18 @@ class StoreProductPriceView extends StatelessWidget {
         if (showSaved && cheaper)
           Text(
             '現省 ${StoreMoney.ntd(line.originalUnitPrice - line.finalUnitPrice)}',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         if (showUntil && until != null)
           Text(
             '活動至 ${_until(until)}',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
       ],
     );

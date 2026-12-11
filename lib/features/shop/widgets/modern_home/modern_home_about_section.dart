@@ -401,7 +401,7 @@ class ModernHomeAboutSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: theme.primaryColor,
+        color: theme.buttonBackgroundColor,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -409,8 +409,8 @@ class ModernHomeAboutSection extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: _textAlign,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: theme.buttonForegroundColor,
           fontSize: 12,
           fontWeight: FontWeight.w800,
         ),

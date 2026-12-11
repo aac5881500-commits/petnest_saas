@@ -867,6 +867,10 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
       widget.shop['maxAdvanceBookingDays'],
       fallback: 30,
     );
+    final appearance = BookingPageAppearance.fromShop(widget.shop);
+    final home = HomeBannerService.instance.themeFromShop(widget.shop);
+    final background = appearance.calendarBackgroundFor(home);
+    final accent = appearance.calendarAccentFor(home);
     DateTime? tempDate = _date;
     final DateTime monthStart = DateTime(
       _calendarMonth.year,
@@ -953,6 +957,12 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
                       );
                     }
                     return BookingCalendarDialog(
+                      visualStyle: appearance.calendarStyle,
+                      density: appearance.calendarDensity,
+                      backgroundColor: background == null
+                          ? null
+                          : Color(background),
+                      accentColor: accent == null ? null : Color(accent),
                       payload: snapshot.data!,
                       calendarMonth: _calendarMonth,
                       today: today,
@@ -1989,7 +1999,11 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
                         child: Text(
                           item,
                           style: TextStyle(
-                            color: _isDropOffOpen(item) ? null : Colors.grey,
+                            color: _isDropOffOpen(item)
+                                ? null
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -2033,7 +2047,11 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
                         child: Text(
                           item,
                           style: TextStyle(
-                            color: _isPickUpOpen(item) ? null : Colors.grey,
+                            color: _isPickUpOpen(item)
+                                ? null
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),

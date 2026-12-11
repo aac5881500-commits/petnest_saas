@@ -15,11 +15,15 @@ class BookingQuickTemplateCard extends StatelessWidget {
   final VoidCallback? onApply;
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFFF0F8FF) : Colors.white,
+    color: selected
+        ? Theme.of(context).colorScheme.primaryContainer
+        : Theme.of(context).colorScheme.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
       side: BorderSide(
-        color: selected ? const Color(0xFF4E9BD1) : const Color(0xFFE0E6EB),
+        color: selected
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.outlineVariant,
         width: selected ? 2 : 1,
       ),
     ),
@@ -49,24 +53,24 @@ class BookingQuickTemplateCard extends StatelessWidget {
                       )
                     : style == 'house'
                     ? Container(
-                        color: const Color(0xFFDDEEF9),
+                        color: Theme.of(context).colorScheme.primaryContainer,
                         padding: const EdgeInsets.all(8),
                         child: Center(
                           child: Container(
                             width: 120,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFFF8EF),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
                               borderRadius: BorderRadius.vertical(
                                 top: Radius.circular(34),
                                 bottom: Radius.circular(6),
                               ),
                             ),
-                            child: const Column(
+                            child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
                                   Icons.home_outlined,
-                                  color: Color(0xFF6AA1C7),
+                                  color: Theme.of(context).colorScheme.primary,
                                   size: 22,
                                 ),
                                 SizedBox(height: 3),
@@ -76,13 +80,17 @@ class BookingQuickTemplateCard extends StatelessWidget {
                                     Icon(
                                       Icons.pets,
                                       size: 13,
-                                      color: Color(0xFF9CB8CE),
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.secondary,
                                     ),
                                     SizedBox(width: 18),
                                     Icon(
                                       Icons.pets,
                                       size: 13,
-                                      color: Color(0xFF9CB8CE),
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.secondary,
                                     ),
                                   ],
                                 ),
@@ -115,9 +123,9 @@ class BookingQuickTemplateCard extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  const Icon(
+                  Icon(
                     Icons.check_circle,
-                    color: Color(0xFF4E9BD1),
+                    color: Theme.of(context).colorScheme.primary,
                     size: 18,
                   ),
               ],
@@ -131,7 +139,7 @@ class BookingQuickTemplateCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.4,
-                  color: Color(0xFF63707B),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

@@ -498,12 +498,6 @@ class _Slot extends StatelessWidget {
   }
 
   static Color _inkColor(HomeThemeModel theme, {required bool transparent}) {
-    if (!transparent) {
-      return theme.textColor.withValues(alpha: 0.78);
-    }
-    final bool lightBackground =
-        theme.backgroundColor.computeLuminance() > 0.55;
-    final Color base = lightBackground ? const Color(0xFF1F2937) : Colors.white;
-    return base.withValues(alpha: 0.88);
+    return theme.textColor.withValues(alpha: transparent ? .88 : .78);
   }
 }

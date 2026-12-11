@@ -439,7 +439,7 @@ class _TermsConfirmationSheetBodyState
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: widget.theme.primaryColor,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       disabledBackgroundColor: widget.theme.cardBorderColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),

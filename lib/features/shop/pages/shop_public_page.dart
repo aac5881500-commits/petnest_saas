@@ -192,11 +192,12 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
         final shopStatus = (shop['status'] ?? 'active').toString();
 
         if (accountStatus == 'suspended' || shopStatus == 'suspended') {
+          final colors = ShopFrontendTheme.fromShop(shop);
           return Scaffold(
-            backgroundColor: const Color(0xFFFFFCF7),
+            backgroundColor: colors.pageBackgroundColor,
             appBar: AppBar(
               title: const Text('店家暫停服務'),
-              backgroundColor: const Color(0xFFFFFCF7),
+              backgroundColor: colors.pageBackgroundColor,
               elevation: 0,
               surfaceTintColor: Colors.transparent,
             ),
@@ -207,14 +208,18 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.cardColor,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: Colors.red.shade100),
+                    border: Border.all(color: ShopFrontendTheme.errorSoft),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.block, size: 64, color: Colors.red),
+                      Icon(
+                        Icons.block,
+                        size: 64,
+                        color: ShopFrontendTheme.errorColor,
+                      ),
                       SizedBox(height: 18),
                       Text(
                         '店家暫停服務',
@@ -224,10 +229,13 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                         ),
                       ),
                       SizedBox(height: 10),
-                      const Text(
+                      Text(
                         '此店家目前已停止使用平台服務。\n你可以前往平台探索其他優質店家。',
                         textAlign: TextAlign.center,
-                        style: TextStyle(height: 1.5, color: Colors.black54),
+                        style: TextStyle(
+                          height: 1.5,
+                          color: colors.subtitleColor,
+                        ),
                       ),
 
                       const SizedBox(height: 20),
@@ -479,7 +487,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                                 child: Text(
                                                   '${bannerIndex + 1} / ${banners.length}',
                                                   style: const TextStyle(
-                                                    color: Colors.white,
+                                                    color: ShopFrontendTheme.onPhoto,
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -504,7 +512,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                         if (banners.isNotEmpty) const SizedBox(height: 20),
 
                         if (isFreeMode) ...[
-                          _buildFreeModeNoticeCard(shop),
+                          _buildFreeModeNoticeCard(shop, classicTheme),
                         ] else ...[
                           /// 🔥 貓咪旅館主服務卡
                           _buildMainServiceButton(
@@ -865,19 +873,19 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                               _buildSocialButton(
                                 icon: FontAwesomeIcons.instagram,
                                 url: shop['igUrl'],
-                                activeColor: const Color(0xFFE1306C),
+                                theme: classicTheme,
                               ),
 
                               _buildSocialButton(
                                 icon: FontAwesomeIcons.facebook,
                                 url: shop['fbUrl'],
-                                activeColor: const Color(0xFF1877F2),
+                                theme: classicTheme,
                               ),
 
                               _buildSocialButton(
                                 icon: FontAwesomeIcons.line,
                                 url: shop['lineUrl'],
-                                activeColor: const Color(0xFF06C755),
+                                theme: classicTheme,
                               ),
                             ],
                           ),
@@ -1029,11 +1037,11 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                             color: theme.primaryColor,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: const Text(
+                          child: Text(
                             '置頂公告',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.white,
+                              color: ShopFrontendTheme.contrastOn(theme.primaryColor),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1068,17 +1076,20 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
     );
   }
 
-  Widget _buildFreeModeNoticeCard(Map<String, dynamic> shop) {
+  Widget _buildFreeModeNoticeCard(
+    Map<String, dynamic> shop,
+    HomeThemeModel theme,
+  ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8EE),
+        color: theme.primaryColor.withValues(alpha: .09),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFFD7A8)),
+        border: Border.all(color: theme.cardBorderColor),
       ),
       child: Column(
         children: [
-          const Icon(Icons.lock_outline, size: 42, color: Color(0xFFB86B18)),
+          Icon(Icons.lock_outline, size: 42, color: theme.primaryColor),
 
           const SizedBox(height: 12),
 
@@ -1217,7 +1228,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
   Widget _buildSocialButton({
     required FaIconData icon,
     required String? url,
-    required Color activeColor,
+    required HomeThemeModel theme,
   }) {
     final isActive = (url ?? '').isNotEmpty;
 
@@ -1227,14 +1238,16 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: isActive ? Colors.blue.shade50 : Colors.grey.shade200,
+          color: isActive
+              ? theme.primaryColor.withValues(alpha: .12)
+              : theme.cardColor,
           shape: BoxShape.circle,
         ),
         child: Center(
           child: FaIcon(
             icon,
             size: 28,
-            color: isActive ? activeColor : Colors.grey,
+            color: isActive ? theme.primaryColor : theme.secondaryTextColor,
           ),
         ),
       ),

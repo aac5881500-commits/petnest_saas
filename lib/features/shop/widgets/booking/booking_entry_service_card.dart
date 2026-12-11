@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_entry_service_card.dart
 // 功能說明：前台預約入口大型服務卡片：大照片、圓角、漸層遮罩
 
@@ -30,7 +31,7 @@ class BookingEntryServiceCard extends StatelessWidget {
           height: 188,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            color: Colors.blueGrey.shade800,
+            color: Theme.of(context).colorScheme.primaryContainer,
             boxShadow: <BoxShadow>[
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.12),
@@ -48,10 +49,10 @@ class BookingEntryServiceCard extends StatelessWidget {
                   Image.network(
                     imageUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _fallback(),
+                    errorBuilder: (_, __, ___) => _fallback(context),
                   )
                 else
-                  _fallback(),
+                  _fallback(context),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -72,8 +73,10 @@ class BookingEntryServiceCard extends StatelessWidget {
                       const Spacer(),
                       Text(
                         title,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: ShopFrontendTheme.contrastOn(
+                            Theme.of(context).colorScheme.scrim,
+                          ),
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.4,
@@ -83,7 +86,9 @@ class BookingEntryServiceCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
+                          color: ShopFrontendTheme.contrastOn(
+                            Theme.of(context).colorScheme.scrim,
+                          ).withValues(alpha: 0.92),
                           fontSize: 14,
                           height: 1.35,
                           fontWeight: FontWeight.w600,
@@ -100,10 +105,16 @@ class BookingEntryServiceCard extends StatelessWidget {
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     return ColoredBox(
-      color: Colors.blueGrey.shade700,
-      child: Center(child: Icon(fallbackIcon, size: 64, color: Colors.white70)),
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Center(
+        child: Icon(
+          fallbackIcon,
+          size: 64,
+          color: Theme.of(context).colorScheme.onPrimaryContainer,
+        ),
+      ),
     );
   }
 }

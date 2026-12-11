@@ -445,7 +445,7 @@ class _HomeDiaryRoomRailState extends State<HomeDiaryRoomRail> {
     },
   );
   Widget _arrow(IconData icon, VoidCallback onTap) => Material(
-    color: const Color(0xFFFFF2D7),
+    color: widget.theme.cardColor,
     shape: const CircleBorder(),
     child: InkWell(
       customBorder: const CircleBorder(),

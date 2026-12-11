@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import '../../../../core/models/customer_schedule_cutoff.dart';
 import 'booking_editorial_design.dart';
 import 'booking_appearance_scope.dart';
@@ -346,17 +347,18 @@ class BookingAddonSection extends StatelessWidget {
                       size: 16,
                       color: enabled
                           ? BookingEditorial.theme(context).primaryColor
-                          : Colors.grey,
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     )
                   : null,
             )
           : null,
       label: Text(
         label,
-        style: BookingEditorial.body(
-          14,
-          context,
-        ).copyWith(color: enabled ? null : Colors.grey),
+        style: BookingEditorial.body(14, context).copyWith(
+          color: enabled
+              ? null
+              : Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
       selected: selected,
       onSelected: enabled ? change : null,
@@ -633,7 +635,7 @@ class BookingAddonSection extends StatelessWidget {
             children: [
               const Text(
                 '已選時段已過，請移除後再繼續。',
-                style: TextStyle(color: Colors.orange),
+                style: TextStyle(color: ShopFrontendTheme.warningColor),
               ),
               TextButton(
                 onPressed: () {
@@ -932,10 +934,12 @@ class BookingAddonSection extends StatelessWidget {
                   return Card(
                     margin: const EdgeInsets.only(bottom: 12),
                     elevation: 0,
-                    color: Colors.white,
-                    surfaceTintColor: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
+                    surfaceTintColor: Theme.of(context).colorScheme.surface,
                     shape: RoundedRectangleBorder(
-                      side: BorderSide(color: Colors.grey.shade300),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Padding(
@@ -964,11 +968,13 @@ class BookingAddonSection extends StatelessWidget {
                                   color: theme.primaryColor,
                                 ),
                               ),
-                              const Text(
+                              Text(
                                 '每隻／每個日期時段',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF596574),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -978,9 +984,11 @@ class BookingAddonSection extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               serviceDesc,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF596574),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                                 height: 1.5,
                               ),
                             ),
@@ -1015,7 +1023,7 @@ class BookingAddonSection extends StatelessWidget {
                                 '請先在前面選擇入住寵物。',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.orange,
+                                  color: ShopFrontendTheme.warningColor,
                                 ),
                               ),
                             )
@@ -1026,7 +1034,7 @@ class BookingAddonSection extends StatelessWidget {
                                 '找不到已選擇的寵物資料。',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.orange,
+                                  color: ShopFrontendTheme.warningColor,
                                 ),
                               ),
                             )
@@ -1048,12 +1056,16 @@ class BookingAddonSection extends StatelessWidget {
                                 margin: const EdgeInsets.only(bottom: 10),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? Colors.white
-                                      : Colors.grey.shade50,
+                                      ? Theme.of(context).colorScheme.surface
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerLow,
                                   border: Border.all(
                                     color: isSelected
                                         ? theme.primaryColor
-                                        : Colors.grey.shade200,
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
                                     width: isSelected ? 1.2 : 1,
                                   ),
                                   borderRadius: BorderRadius.circular(10),
@@ -1133,7 +1145,8 @@ class BookingAddonSection extends StatelessWidget {
                                                   '請先選擇入住與退房日期。',
                                                   style: TextStyle(
                                                     fontSize: 13,
-                                                    color: Colors.orange,
+                                                    color: ShopFrontendTheme
+                                                        .warningColor,
                                                   ),
                                                 ),
                                               )
@@ -1146,7 +1159,8 @@ class BookingAddonSection extends StatelessWidget {
                                                   '目前沒有可設定的住宿日期。',
                                                   style: TextStyle(
                                                     fontSize: 13,
-                                                    color: Colors.orange,
+                                                    color: ShopFrontendTheme
+                                                        .warningColor,
                                                   ),
                                                 ),
                                               )
@@ -1159,7 +1173,8 @@ class BookingAddonSection extends StatelessWidget {
                                                   '店家尚未設定此服務的可選時段。',
                                                   style: TextStyle(
                                                     fontSize: 13,
-                                                    color: Colors.orange,
+                                                    color: ShopFrontendTheme
+                                                        .warningColor,
                                                   ),
                                                 ),
                                               )
@@ -1180,10 +1195,13 @@ class BookingAddonSection extends StatelessWidget {
                                                     10,
                                                   ),
                                                   decoration: BoxDecoration(
-                                                    color: Colors.grey.shade50,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .surfaceContainerLow,
                                                     border: Border.all(
-                                                      color:
-                                                          Colors.grey.shade200,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .outlineVariant,
                                                     ),
                                                     borderRadius:
                                                         BorderRadius.circular(
@@ -1259,7 +1277,11 @@ class BookingAddonSection extends StatelessWidget {
                                                                   vertical: 6,
                                                                 ),
                                                             backgroundColor:
-                                                                Colors.white,
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .colorScheme
+                                                                    .surface,
 
                                                             side: BorderSide(
                                                               color: selected

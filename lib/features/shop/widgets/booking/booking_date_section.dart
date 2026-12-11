@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_editorial_design.dart';
 import 'booking_appearance_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_date_section.dart
@@ -126,7 +127,7 @@ class BookingDateSection extends StatelessWidget {
         ],
       );
       final control = Material(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(cream ? 40 : 22),
         child: InkWell(
           key: const ValueKey('template-date-control'),
@@ -180,7 +181,9 @@ class BookingDateSection extends StatelessWidget {
         child: Container(
           padding: EdgeInsets.all(cream ? 0 : 16),
           decoration: BoxDecoration(
-            color: cream ? null : const Color(0xFFE1EFF9),
+            color: cream
+                ? null
+                : Theme.of(context).colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
@@ -247,7 +250,7 @@ class BookingDateSection extends StatelessWidget {
               fontSize: 12,
               color: bookingEnabled
                   ? theme.textColor.withValues(alpha: 0.7)
-                  : Colors.red,
+                  : ShopFrontendTheme.errorColor,
             ),
           ),
           const SizedBox(height: 12),

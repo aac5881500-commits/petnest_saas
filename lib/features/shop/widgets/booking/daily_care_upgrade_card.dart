@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_appearance_scope.dart';
 import 'booking_editorial_design.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/daily_care_upgrade_card.dart
@@ -64,7 +65,10 @@ class DailyCareUpgradeCard extends StatelessWidget {
         context,
         child: Text(
           '$error',
-          style: const TextStyle(color: Color(0xFFB42318), height: 1.4),
+          style: const TextStyle(
+            color: ShopFrontendTheme.errorColor,
+            height: 1.4,
+          ),
         ),
       );
     }
@@ -168,7 +172,10 @@ class DailyCareUpgradeCard extends StatelessWidget {
                 : '店家不免費提供這項照護回報，購買後才享有回報及可附照片的服務。',
             style: _styled(context)
                 ? BookingEditorial.body(14, context)
-                : const TextStyle(height: 1.4, color: Colors.black54),
+                : TextStyle(
+                    height: 1.4,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
           ),
           const SizedBox(height: 10),
           Text(dateRange, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -216,13 +223,8 @@ class DailyCareUpgradeCard extends StatelessWidget {
     final base = Theme.of(context);
     if (!_styled(context)) return base;
     final t = BookingEditorial.theme(context);
-    return base.copyWith(
-      colorScheme: base.colorScheme.copyWith(
-        primary: t.primaryColor,
-        onSurface: t.textColor,
-        onSurfaceVariant: t.textColor.withValues(alpha: .8),
-        surface: t.cardColor,
-      ),
+    final active = ShopFrontendTheme.fromHome(t).toMaterialTheme(base);
+    return active.copyWith(
       textTheme: base.textTheme.apply(
         fontFamily: BookingEditorial.body(14, context).fontFamily,
         bodyColor: t.textColor,
@@ -231,13 +233,6 @@ class DailyCareUpgradeCard extends StatelessWidget {
       listTileTheme: base.listTileTheme.copyWith(
         titleTextStyle: BookingEditorial.body(16, context),
         subtitleTextStyle: BookingEditorial.body(13, context),
-      ),
-      radioTheme: RadioThemeData(
-        fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? t.primaryColor
-              : t.textColor.withValues(alpha: .55),
-        ),
       ),
     );
   }
@@ -260,13 +255,13 @@ class DailyCareUpgradeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: styled
             ? (cream ? t!.cardColor : Colors.transparent)
-            : const Color(0xFFFFF8F1),
+            : Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(styled ? (cream ? 24 : 0) : 16),
         border: styled
             ? (cream
                   ? Border.all(color: t!.cardBorderColor)
                   : Border(bottom: BorderSide(color: t!.cardBorderColor)))
-            : Border.all(color: const Color(0xFFE8C9A8)),
+            : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: styled
           ? Theme(

@@ -402,9 +402,7 @@ class _FloatingContactButtonState extends State<FloatingContactButton> {
             label: tooltip,
             child: Material(
               key: FloatingContactButton.buttonKey,
-              color: isChat
-                  ? const Color(0xFFFF8A00)
-                  : contact!.backgroundColor,
+              color: Theme.of(context).colorScheme.primary,
               elevation: 6,
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
@@ -448,7 +446,7 @@ class _FloatingContactButtonState extends State<FloatingContactButton> {
                           child: FaIcon(
                             contact!.icon,
                             size: iconSize,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         ),
                 ),
@@ -540,25 +538,21 @@ class _FloatingContactButtonState extends State<FloatingContactButton> {
         type: 'phone',
         value: (widget.shop['phone'] ?? '').toString().trim(),
         icon: FontAwesomeIcons.phone,
-        backgroundColor: const Color(0xFFEF5350),
       ),
       _FloatingContactData(
         type: 'line',
         value: (widget.shop['lineUrl'] ?? '').toString().trim(),
         icon: FontAwesomeIcons.line,
-        backgroundColor: const Color(0xFF06C755),
       ),
       _FloatingContactData(
         type: 'facebook',
         value: (widget.shop['fbUrl'] ?? '').toString().trim(),
         icon: FontAwesomeIcons.facebookF,
-        backgroundColor: const Color(0xFF1877F2),
       ),
       _FloatingContactData(
         type: 'instagram',
         value: (widget.shop['igUrl'] ?? '').toString().trim(),
         icon: FontAwesomeIcons.instagram,
-        backgroundColor: const Color(0xFFE1306C),
       ),
     ].where((contact) => contact.value.isNotEmpty).toList();
 
@@ -734,7 +728,7 @@ class _ChatButtonFaceState extends State<_ChatButtonFace> {
             Icon(
               Icons.chat_bubble_outline,
               size: widget.iconSize,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.onPrimary,
             ),
             if (badge.isNotEmpty)
               Positioned(
@@ -746,15 +740,15 @@ class _ChatButtonFaceState extends State<_ChatButtonFace> {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red,
+                    color: Theme.of(context).colorScheme.error,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   constraints: const BoxConstraints(minWidth: 18),
                   child: Text(
                     badge,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onError,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -774,11 +768,9 @@ class _FloatingContactData {
     required this.type,
     required this.value,
     required this.icon,
-    required this.backgroundColor,
   });
 
   final String type;
   final String value;
   final FaIconData icon;
-  final Color backgroundColor;
 }

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
@@ -116,8 +117,8 @@ class AppDrawer extends StatelessWidget {
                     _menuItem(
                       icon: Icons.admin_panel_settings,
                       title: '返回平台店家管理',
-                      iconColor: Colors.blue,
-                      textColor: Colors.blue,
+                      iconColor: theme.primaryColor,
+                      textColor: theme.primaryColor,
                       onTap: () {
                         Navigator.pushAndRemoveUntil(
                           context,
@@ -509,8 +510,8 @@ class AppDrawer extends StatelessWidget {
                     _menuItem(
                       icon: Icons.logout,
                       title: '登出',
-                      iconColor: Colors.red,
-                      textColor: Colors.red,
+                      iconColor: ShopFrontendTheme.errorColor,
+                      textColor: ShopFrontendTheme.errorColor,
                       showArrow: false,
                       onTap: () async {
                         await AccountSecurityService.instance.leave();
@@ -813,11 +814,11 @@ class AppDrawer extends StatelessWidget {
 
         Color statusColor = _orange;
         if (status == '已完成') {
-          statusColor = Colors.green;
+          statusColor = ShopFrontendTheme.successColor;
         } else if (status == '已取消') {
-          statusColor = Colors.red;
+          statusColor = ShopFrontendTheme.errorColor;
         } else if (status == '已入住') {
-          statusColor = Colors.blue;
+          statusColor = theme.primaryColor;
         }
 
         return GestureDetector(
@@ -1016,13 +1017,15 @@ class AppDrawer extends StatelessWidget {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
+                                  color: theme.primaryColor.withValues(
+                                    alpha: .12,
+                                  ),
                                   borderRadius: BorderRadius.circular(30),
                                 ),
                                 child: Text(
                                   paymentMethodText,
                                   style: TextStyle(
-                                    color: Colors.blue.shade800,
+                                    color: theme.textColor,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 12,
                                   ),
@@ -1063,13 +1066,13 @@ class AppDrawer extends StatelessWidget {
                                     vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.green.shade50,
+                                    color: ShopFrontendTheme.successSoft,
                                     borderRadius: BorderRadius.circular(30),
                                   ),
                                   child: Text(
                                     '💬 店家回覆 $customerUnreadMessageCount',
                                     style: TextStyle(
-                                      color: Colors.green.shade800,
+                                      color: ShopFrontendTheme.successColor,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                     ),
@@ -1085,7 +1088,7 @@ class AppDrawer extends StatelessWidget {
                               '付款期限：$depositExpireText',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.red,
+                                color: ShopFrontendTheme.errorColor,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

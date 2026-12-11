@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -204,16 +205,16 @@ class RefinedImageEntryCard extends StatelessWidget {
           if (showMask &&
               (_onImage || paintMaskOffImage) &&
               mask == HomeRoomSimpleMasks.light)
-            const ColoredBox(
+            ColoredBox(
               key: Key('refined-entry-mask'),
-              color: Color(0x1F000000),
+              color: Colors.black.withAlpha(31),
             ),
           if (showMask &&
               (_onImage || paintMaskOffImage) &&
               mask == HomeRoomSimpleMasks.strong)
-            const ColoredBox(
+            ColoredBox(
               key: Key('refined-entry-mask'),
-              color: Color(0x47000000),
+              color: Colors.black.withAlpha(71),
             ),
           if (_onImage && showTextScrim && !empty)
             DecoratedBox(
@@ -259,7 +260,7 @@ class RefinedImageEntryCard extends StatelessWidget {
       child: Material(
         color: _detached ? Colors.transparent : _surfaceColor,
         elevation: _detached ? 0 : _elevation,
-        shadowColor: const Color(0x14000000),
+        shadowColor: Colors.black.withAlpha(20),
         child: Ink(
           decoration: BoxDecoration(
             borderRadius: chromeRadius,
@@ -295,7 +296,7 @@ class RefinedImageEntryCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       elevation: _elevation,
-      shadowColor: const Color(0x14000000),
+      shadowColor: Colors.black.withAlpha(20),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: showBorder
@@ -736,15 +737,15 @@ class RefinedImageEntryCard extends StatelessWidget {
   Color _ink(bool onImage) {
     switch (textColor) {
       case HomeRoomSimpleTextColors.light:
-        return Colors.white;
+        return ShopFrontendTheme.onPhoto;
       case HomeRoomSimpleTextColors.custom:
         final int? value = textColorValue;
         if (value == null) {
-          return onImage ? Colors.white : theme.textColor;
+          return onImage ? ShopFrontendTheme.onPhoto : theme.textColor;
         }
         return Color(value);
       default:
-        return onImage ? const Color(0xFF3A2A20) : theme.textColor;
+        return theme.textColor;
     }
   }
 
@@ -753,9 +754,7 @@ class RefinedImageEntryCard extends StatelessWidget {
     if (value != null) {
       return Color(value);
     }
-    final Color ink = bodyUsesTitleColor
-        ? titleColor
-        : (onImage ? const Color(0xFF3A2A20) : theme.textColor);
+    final Color ink = bodyUsesTitleColor ? titleColor : theme.textColor;
     return ink.withValues(alpha: onImage ? 0.92 : 0.72);
   }
 
@@ -846,21 +845,21 @@ class RefinedImageEntryCard extends StatelessWidget {
 
   BoxDecoration _scrim() {
     if (textAlign == HomeRoomSimpleTextAligns.center) {
-      return const BoxDecoration(
+      return BoxDecoration(
         gradient: RadialGradient(
-          colors: <Color>[Color(0x73000000), Color(0x00000000)],
+          colors: <Color>[Colors.black.withAlpha(115), Colors.transparent],
           radius: 0.72,
         ),
       );
     }
-    return const BoxDecoration(
+    return BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: <Color>[
-          Color(0x00000000),
-          Color(0x00000000),
-          Color(0x8C000000),
+          Colors.transparent,
+          Colors.transparent,
+          Colors.black.withAlpha(140),
         ],
         stops: <double>[0, 0.52, 1],
       ),

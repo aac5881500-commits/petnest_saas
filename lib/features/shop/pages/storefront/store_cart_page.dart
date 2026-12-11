@@ -236,7 +236,9 @@ class StoreCartPage extends StatelessWidget {
                                         '單價 NT\$${line.originalUnitPrice}',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.grey.shade700,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                       StoreProductPriceView(
@@ -249,7 +251,9 @@ class StoreCartPage extends StatelessWidget {
                                           '購買 ${line.purchaseQuantity} 件　贈送 ${line.freeQuantity} 件　共收到 ${line.fulfillmentQuantity} 件',
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: Colors.grey.shade700,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
                                           ),
                                         ),
                                       Text(
@@ -258,7 +262,9 @@ class StoreCartPage extends StatelessWidget {
                                         '${outOfStock ? ' · 缺貨' : ''}',
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: Colors.grey.shade700,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ],

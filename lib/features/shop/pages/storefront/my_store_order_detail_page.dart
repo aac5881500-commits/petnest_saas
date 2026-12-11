@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../../../../core/services/line_pay_service.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/my_store_order_detail_page.dart
@@ -348,7 +349,7 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
                       StoreConstants.statusReadyForPickup) ...<Widget>[
                     const SizedBox(height: 8),
                     Card(
-                      color: const Color(0xFFFFF7ED),
+                      color: ShopFrontendTheme.warningSoft,
                       child: ListTile(
                         leading: const Icon(Icons.storefront),
                         title: const Text('可取貨 · 店內自取'),

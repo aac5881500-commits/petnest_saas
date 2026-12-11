@@ -12,9 +12,11 @@ Widget sectionPhoto(
   BoxFit fit = BoxFit.cover,
   Alignment alignment = Alignment.center,
 }) => url.isEmpty
-    ? const ColoredBox(
-        color: Color(0xFFF4EADD),
-        child: Center(child: Icon(Icons.add_photo_alternate_outlined)),
+    ? Builder(
+        builder: (context) => ColoredBox(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          child: const Center(child: Icon(Icons.add_photo_alternate_outlined)),
+        ),
       )
     : EnvironmentPhoto(imageUrl: url, fit: fit, alignment: alignment);
 

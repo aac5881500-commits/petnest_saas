@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_editorial_design.dart';
 import 'booking_appearance_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_step_widgets.dart
@@ -69,17 +70,23 @@ class BookingStepIndicator extends StatelessWidget {
                         border: Border.all(color: circleColor),
                       ),
                       child: completed
-                          ? const Icon(
+                          ? Icon(
                               Icons.check,
                               size: 14,
-                              color: Colors.white,
+                              color: ShopFrontendTheme.contrastOn(
+                                theme.primaryColor,
+                              ),
                             )
                           : Text(
                               '$step',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: active ? Colors.white : textColor,
+                                color: active
+                                    ? ShopFrontendTheme.contrastOn(
+                                        theme.primaryColor,
+                                      )
+                                    : textColor,
                               ),
                             ),
                     ),
