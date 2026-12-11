@@ -1,4 +1,6 @@
 import 'booking_editor_tabs.dart';
+import 'package:petnest_saas/core/models/storefront_template_suite.dart';
+import 'package:petnest_saas/core/models/home_appearance_preset.dart';
 import 'booking_confirmation_preview.dart';
 import '../platform_media_asset_picker.dart';
 import 'package:petnest_saas/core/models/platform_media_asset.dart';
@@ -34,6 +36,7 @@ class BookingAppearanceEditor extends StatefulWidget {
 class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
   final _title = TextEditingController(), _note = TextEditingController();
   BookingPageAppearance _saved = const BookingPageAppearance();
+  bool _advanced = false;
   bool _loaded = false, _saving = false, _compact = false, _narrow = false;
   String _style = 'warm';
   String _suiteColorMode = 'template', _heroImage = '';
@@ -171,6 +174,7 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.shopId != widget.shopId) {
       _workspace = 0;
+      _advanced = false;
       _loaded = false;
       _saved = const BookingPageAppearance();
       _reset(_saved);
@@ -351,78 +355,107 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
       return LayoutBuilder(
         builder: (context, viewport) {
           final desktop = viewport.maxWidth >= 900;
+          final preset = homeAppearancePresetById(
+            StorefrontTemplateSuite.activeId(snapshot.data),
+          );
+          final suite = preset?.suite;
+          final different =
+              suite != null &&
+              !StorefrontTemplateSuite.matchesFields(
+                _draft.toMap(),
+                suite.bookingFields,
+              );
+          final advancedControls = <Widget>[
+            _templateSection('完整三頁套裝', const [
+              'original',
+              'editorial',
+              'cream',
+            ]),
+            const SizedBox(height: 8),
+            const Text('已完成的套裝與原始預設集中在這裡，選一次套用三頁。'),
+            const Divider(height: 32),
+            _templateSection('其他版型・待逐步調整', const [
+              'house',
+              'warm',
+              'boutique',
+              'minimal',
+              'soft',
+              'compact',
+            ]),
+            const SizedBox(height: 12),
+            const Text('每張模板一次套用三頁。只更新草稿；按「儲存」後才會套用到客人頁面。'),
+            const Divider(height: 36),
+            Text('整套配色', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final mode in {
+                  'template': '套裝預設',
+                  'frontend': '與前台同色',
+                  'custom': '自行設定',
+                }.entries)
+                  ChoiceChip(
+                    key: ValueKey('suite-color-${mode.key}'),
+                    label: Text(mode.value),
+                    selected: _suiteColorMode == mode.key,
+                    onSelected: _saving
+                        ? null
+                        : (_) => setState(() {
+                            _suiteColorMode = mode.key;
+                            if (mode.key == 'template') _looks.remove(_style);
+                          }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            BookingLookEditor(
+              showColors: _suiteColorMode == 'custom',
+              key: ValueKey('look-editor-$_style'),
+              look: _draft.look,
+              enabled: !_saving,
+              onChanged: (v) => setState(() => _looks[_style] = v),
+              onReset: () => setState(() => _looks.remove(_style)),
+            ),
+            if (_suiteColorMode == 'frontend')
+              const Text('三頁同步使用前台的底色、文字色與重點色。'),
+            const Divider(height: 30),
+            if (_style == 'cream')
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.lock_outline),
+                title: Text('韓系奶油主圖固定'),
+                subtitle: Text('此套裝保留原有貓咪與小屋插畫，不提供換圖。'),
+              )
+            else
+              _heroEditor(snapshot.data),
+            const Divider(height: 30),
+          ];
           final settings = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('預約頁外觀', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
-              const Text('先選模板，再調整內容與配色；可隨時切換即時預覽。'),
+              Text(
+                preset == null
+                    ? '先選模板，再調整內容與配色，可隨時切換即時預覽。'
+                    : '跟隨前台模板「${preset.name}」',
+              ),
               const SizedBox(height: 20),
-              _templateSection('完整三頁套裝', const [
-                'original',
-                'editorial',
-                'cream',
-              ]),
-              const SizedBox(height: 8),
-              const Text('已完成的套裝與原始預設集中在這裡，選一次套用三頁。'),
-              const Divider(height: 32),
-              _templateSection('其他版型・待逐步調整', const [
-                'house',
-                'warm',
-                'boutique',
-                'minimal',
-                'soft',
-                'compact',
-              ]),
-              const SizedBox(height: 12),
-              const Text('每張模板一次套用三頁。只更新草稿；按「儲存」後才會套用到客人頁面。'),
-              const Divider(height: 36),
-              Text('整套配色', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final mode in {
-                    'template': '套裝預設',
-                    'frontend': '與前台同色',
-                    'custom': '自行設定',
-                  }.entries)
-                    ChoiceChip(
-                      key: ValueKey('suite-color-${mode.key}'),
-                      label: Text(mode.value),
-                      selected: _suiteColorMode == mode.key,
-                      onSelected: _saving
-                          ? null
-                          : (_) => setState(() {
-                              _suiteColorMode = mode.key;
-                              if (mode.key == 'template') _looks.remove(_style);
-                            }),
+              if (suite != null)
+                Semantics(
+                  expanded: _advanced,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('進階設定'),
+                    trailing: Icon(
+                      _advanced ? Icons.expand_less : Icons.expand_more,
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              BookingLookEditor(
-                showColors: _suiteColorMode == 'custom',
-                key: ValueKey('look-editor-$_style'),
-                look: _draft.look,
-                enabled: !_saving,
-                onChanged: (v) => setState(() => _looks[_style] = v),
-                onReset: () => setState(() => _looks.remove(_style)),
-              ),
-              if (_suiteColorMode == 'frontend')
-                const Text('三頁同步使用前台的底色、文字色與重點色。'),
-              const Divider(height: 30),
-              if (_style == 'cream')
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.lock_outline),
-                  title: Text('韓系奶油主圖固定'),
-                  subtitle: Text('此套裝保留原有貓咪與小屋插畫，不提供換圖。'),
-                )
-              else
-                _heroEditor(snapshot.data),
-              const Divider(height: 30),
+                    onTap: () => setState(() => _advanced = !_advanced),
+                  ),
+                ),
+              if (suite == null || _advanced) ...advancedControls,
               Text('內容與顯示', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 14),
               TextField(
@@ -468,16 +501,19 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
                           : null,
                       child: Text(_saving ? '儲存中…' : '儲存'),
                     ),
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => setState(
-                              () => _reset(
-                                const BookingPageAppearance(style: 'original'),
+                    if (suite == null)
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => setState(
+                                () => _reset(
+                                  const BookingPageAppearance(
+                                    style: 'original',
+                                  ),
+                                ),
                               ),
-                            ),
-                      child: const Text('恢復預設'),
-                    ),
+                        child: const Text('恢復預設'),
+                      ),
                   ],
                 ),
             ],
@@ -568,6 +604,24 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
                   '目前套裝：${BookingPageAppearance.styles[_style]}${hasChanges ? ' · 尚未儲存' : ''}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                if (different)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('已調整，與模板不同'),
+                        TextButton(
+                          onPressed: isBusy
+                              ? null
+                              : () => setState(
+                                  () => _reset(suite.restoreBooking(_draft)),
+                                ),
+                          child: const Text('恢復模板設定'),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_workspace == 1) ...[
                   const SizedBox(height: 12),
                   const Text(
@@ -672,18 +726,19 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                     child: Row(
                       children: [
-                        TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => setState(
-                                  () => _reset(
-                                    const BookingPageAppearance(
-                                      style: 'original',
+                        if (suite == null)
+                          TextButton(
+                            onPressed: _saving
+                                ? null
+                                : () => setState(
+                                    () => _reset(
+                                      const BookingPageAppearance(
+                                        style: 'original',
+                                      ),
                                     ),
                                   ),
-                                ),
-                          child: const Text('恢復預設'),
-                        ),
+                            child: const Text('恢復預設'),
+                          ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton(

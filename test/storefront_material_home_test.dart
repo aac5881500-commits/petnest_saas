@@ -58,6 +58,11 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: material.copyWith(
               textTheme: material.textTheme.apply(fontFamily: 'NotoSansTC'),
+              appBarTheme: material.appBarTheme.copyWith(
+                titleTextStyle: material.appBarTheme.titleTextStyle?.copyWith(
+                  fontFamily: 'NotoSansTC',
+                ),
+              ),
             ),
             home: Scaffold(
               appBar: AppBar(title: const Text('日光貓旅')),

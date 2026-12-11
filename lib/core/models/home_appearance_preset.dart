@@ -5,6 +5,7 @@ import 'home_diary_setting.dart';
 // 功能說明：新版前台外觀的快速模板。只改排版與視覺，不改店家內容。
 
 import 'dart:convert';
+import 'storefront_template_suite.dart';
 import 'home_shop_info_setting.dart';
 
 import 'package:flutter/material.dart';
@@ -145,6 +146,7 @@ class HomeAppearancePreset {
   final String name;
   final String description;
   final String navigationLabel;
+  StorefrontTemplateSuite get suite => StorefrontTemplateSuite.suites[id]!;
   final HomeAppearanceDraft Function(HomeAppearanceDraft current) apply;
 
   /// 目前草稿的排版與樣式，是否仍等於這套模板套用後的結果。

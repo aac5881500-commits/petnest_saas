@@ -16,6 +16,8 @@ class HomeAppearancePresetStrip extends StatefulWidget {
     required this.onRestore,
     this.onOpenSettings,
     this.previewingId,
+    this.pagesMatch,
+    this.pageStatusUnavailable = false,
     this.showHeading = true,
     this.devicePreviewBuilder,
   });
@@ -23,6 +25,8 @@ class HomeAppearancePresetStrip extends StatefulWidget {
   final HomeAppearanceDraft draft;
   final String? presetId;
   final String? previewingId;
+  final bool? pagesMatch;
+  final bool pageStatusUnavailable;
   final ValueChanged<HomeAppearancePreset>? onOpenSettings;
   final Color accent;
   final ValueChanged<HomeAppearancePreset> onPreview;
@@ -48,6 +52,10 @@ class _HomeAppearancePresetStripState extends State<HomeAppearancePresetStrip> {
       presetId: widget.presetId,
       draft: widget.draft,
     );
+    final applied = homeAppearancePresetById(widget.presetId);
+    final customized =
+        applied != null &&
+        (!applied.matches(widget.draft) || widget.pagesMatch == false);
     final String? selectedId = widget.previewingId ?? widget.presetId;
     final HomeAppearancePreset? previewingPreset = homeAppearancePresetById(
       widget.previewingId,
@@ -80,7 +88,9 @@ class _HomeAppearancePresetStripState extends State<HomeAppearancePresetStrip> {
             Expanded(
               child: Text(
                 previewingPreset == null
-                    ? '目前：$status'
+                    ? customized
+                          ? '${applied.name} · 已調整，與模板不同'
+                          : '目前：$status'
                     : '正在預覽：${previewingPreset.name}',
                 key: const Key('home-preset-current-style'),
                 style: TextStyle(
@@ -99,6 +109,13 @@ class _HomeAppearancePresetStripState extends State<HomeAppearancePresetStrip> {
               ),
           ],
         ),
+        if (previewingPreset == null && customized)
+          TextButton.icon(
+            icon: const Icon(Icons.restore_rounded),
+            label: const Text('恢復模板設定'),
+            onPressed: () => _confirm(context, applied),
+          ),
+        if (widget.pageStatusUnavailable) const Text('目前無法讀取其他頁面的外觀狀態'),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
@@ -145,10 +162,8 @@ class _HomeAppearancePresetStripState extends State<HomeAppearancePresetStrip> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: Text('套用「${preset.name}」？'),
-          content: Text(
-            (preset.id == 'storybookCottage' || preset.id == 'catDiary')
-                ? '將套用水彩模板的配色、區塊順序與卡片。封面、房型、環境與商品使用店家圖片，紙張、膠帶及花草由 APP 提供。套用後可逐項微調，確認後請儲存外觀。'
-                : '將調整首頁排版、區塊樣式、色彩與導覽方式。\n店家 Logo、海報、房型、照片、商城圖片與實際內容不會被更換。',
+          content: const Text(
+            '儲存後會一起套用到首頁、房型、預約與日期選擇器、環境、關於我們、入住準備、照護日誌和商城。店家的照片與內容會保留。',
           ),
           actions: <Widget>[
             TextButton(
@@ -390,51 +405,28 @@ class _PresetCard extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF6F1EB),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        preset.navigationLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF6B5344),
-                        ),
-                      ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      preset.navigationLabel,
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
-                    const Spacer(),
-                    if (onOpenSettings == null || previewing)
-                      Text(
-                        previewing
-                            ? '正在預覽'
-                            : applied
-                            ? '目前已套用'
-                            : onOpenSettings == null
-                            ? '點擊預覽'
-                            : '進入設定',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: previewing ? accent : const Color(0xFF8A7568),
-                        ),
+                    if (onOpenSettings != null)
+                      TextButton(
+                        key: Key('home-preset-apply-${preset.id}'),
+                        onPressed: onOpenSettings,
+                        child: const Text('進階設定'),
                       ),
                     TextButton(
-                      key: Key('home-preset-apply-${preset.id}'),
-                      onPressed: onOpenSettings ?? onApply,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: accent,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      key: Key(
+                        onOpenSettings == null
+                            ? 'home-preset-apply-${preset.id}'
+                            : 'storefront-template-apply-${preset.id}',
                       ),
-                      child: Text(onOpenSettings == null ? '套用此風格' : '進入此風格設定'),
+                      onPressed: onApply,
+                      child: const Text('套用此風格'),
                     ),
                   ],
                 ),

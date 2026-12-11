@@ -167,6 +167,8 @@ extension _ShopThemeSettingPageDraft on _ShopThemeSettingPageState {
   }
 
   void _applyAppearancePreset(HomeAppearancePreset preset) {
+    if (_isSaving) return;
+    _pendingSuiteId = preset.id;
     _applyStyleDraft(preset, preset.apply(_appearanceDraft));
   }
 

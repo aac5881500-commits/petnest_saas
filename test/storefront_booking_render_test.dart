@@ -20,6 +20,7 @@ import 'package:petnest_saas/features/shop/widgets/booking/booking_arrival_layou
 import 'package:petnest_saas/features/shop/widgets/booking/booking_date_section.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_pet_section.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_step_widgets.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_room_type_options.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_summary_helper.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/daycare_booking_summary_card.dart';
 
@@ -34,7 +35,15 @@ const appearance = BookingPageAppearance(
 );
 final arrival = DateTime(2027, 2, 15);
 final departure = DateTime(2027, 2, 17);
-const room = {'name': '森林套房', 'price': 1200};
+const room = {
+  'id': 'forest',
+  'roomTypeId': 'forest',
+  'name': '森林套房',
+  'price': 1200,
+  'capacity': 2,
+  'availableRooms': 2,
+  'published': true,
+};
 const plan = DaycarePlanModel(
   id: 'day',
   name: '日間陪伴',
@@ -47,10 +56,15 @@ const plan = DaycarePlanModel(
   enabled: true,
 );
 
-Widget stayStep(HomeThemeModel theme, int step) {
+Widget stayStep(
+  HomeThemeModel theme,
+  int step, {
+  BookingPageAppearance activeAppearance = appearance,
+  VoidCallback? onNext,
+}) {
   final content = step == 1
       ? BookingArrivalLayout(
-          style: appearance.style,
+          style: activeAppearance.style,
           shopName: shopName,
           hasDates: true,
           petCount: 1,
@@ -68,7 +82,7 @@ Widget stayStep(HomeThemeModel theme, int step) {
             shopId: 'example',
             selectedPetIds: const ['mochi'],
             onPetsLoaded: (_) {},
-            onTogglePet: (_, __) {},
+            onTogglePet: (_, _) {},
             theme: theme,
             petsStream: Stream.value(pets),
             isLoggedIn: true,
@@ -76,6 +90,14 @@ Widget stayStep(HomeThemeModel theme, int step) {
           reminder: const SizedBox.shrink(),
           campaign: const SizedBox.shrink(),
           calendar: const SizedBox.shrink(),
+        )
+      : step == 2
+      ? BookingRoomTypeOptions(
+          roomTypes: const [room],
+          petCount: 1,
+          theme: theme,
+          selectedRoomTypeId: 'forest',
+          onSelect: (_) {},
         )
       : BookingSummaryHelper.buildSummary(
           theme: theme,
@@ -93,7 +115,7 @@ Widget stayStep(HomeThemeModel theme, int step) {
           addonData: const {},
         );
   return BookingAppearanceScope(
-    appearance: appearance,
+    appearance: activeAppearance,
     frontendTheme: theme,
     child: Scaffold(
       appBar: AppBar(title: const Text('我要預約')),
@@ -110,8 +132,12 @@ Widget stayStep(HomeThemeModel theme, int step) {
             theme: theme,
             child: BookingPrimaryButton(
               theme: theme,
-              label: step == 1 ? '下一步：選擇房型' : '下一步：填寫資料',
-              onPressed: () {},
+              label: step == 1
+                  ? '下一步：選擇房型'
+                  : step == 2
+                  ? '下一步：確認費用'
+                  : '下一步：填寫資料',
+              onPressed: onNext ?? () {},
             ),
           ),
         ],
@@ -120,25 +146,26 @@ Widget stayStep(HomeThemeModel theme, int step) {
   );
 }
 
-Widget daycare(Map<String, dynamic> shop) => ShopDaycareBookingPage(
-  shopId: 'example',
-  shop: shop,
-  settings: const DaycareSettingsModel(
-    enabled: true,
-    serviceName: '安親預約',
-    allowCoupon: true,
-    plans: [plan],
-  ),
-  skipRemoteLoads: true,
-  debugLoggedIn: true,
-  debugInitialStep: 3,
-  debugDate: arrival,
-  debugDropOff: '09:00',
-  debugPickUp: '17:00',
-  debugPlan: plan,
-  debugSelectedPetIds: const ['mochi'],
-  debugPetsStream: Stream.value(pets),
-);
+Widget daycare(Map<String, dynamic> shop, {int step = 3}) =>
+    ShopDaycareBookingPage(
+      shopId: 'example',
+      shop: shop,
+      settings: const DaycareSettingsModel(
+        enabled: true,
+        serviceName: '安親預約',
+        allowCoupon: true,
+        plans: [plan],
+      ),
+      skipRemoteLoads: true,
+      debugLoggedIn: true,
+      debugInitialStep: step,
+      debugDate: arrival,
+      debugDropOff: '09:00',
+      debugPickUp: '17:00',
+      debugPlan: plan,
+      debugSelectedPetIds: const ['mochi'],
+      debugPetsStream: Stream.value(pets),
+    );
 
 Future<void> loadFonts() async {
   for (final e in {

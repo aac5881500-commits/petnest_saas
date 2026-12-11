@@ -6,6 +6,8 @@ import 'package:petnest_saas/core/models/home_shop_info_setting.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/shop_info_settings_panel.dart';
 import 'shop_about_manage_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:petnest_saas/core/models/storefront_template_suite.dart';
+import 'package:petnest_saas/core/services/storefront_template_service.dart';
 import 'package:petnest_saas/core/constants/shop_permission_keys.dart';
 import 'package:petnest_saas/core/services/shop_member_permission_service.dart';
 import 'package:petnest_saas/core/services/shop_plan_service.dart';
@@ -253,6 +255,8 @@ class _ShopThemeSettingPageState extends State<ShopThemeSettingPage>
   }
 
   String? _appearancePresetId;
+  String? _pendingSuiteId;
+  Stream<bool>? _pageStyleMatch;
   final Map<String, HomeAppearanceDraft> _styleDrafts = {};
   String? _browsingPresetId;
   bool _showStayServiceStrip = true;

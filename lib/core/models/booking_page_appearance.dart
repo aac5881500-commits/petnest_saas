@@ -7,7 +7,7 @@ class BookingPageAppearance {
     this.note = '',
     this.style = 'warm',
     this.serviceStyle = 'original',
-    this.suiteColorMode = 'template',
+    this.suiteColorMode = 'frontend',
     this.heroImage = '',
     this.compact = false,
     this.narrow = false,
@@ -15,7 +15,7 @@ class BookingPageAppearance {
     this.calendarStyle = 'classic',
     this.calendarPresentation = 'dialog',
     this.calendarDensity = 'compact',
-    this.calendarColorMode = 'template',
+    this.calendarColorMode = 'page',
     this.calendarBackground = 0xFFF0F7F2,
     this.calendarAccent = 0xFF34786B,
   });

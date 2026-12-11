@@ -10,6 +10,12 @@ extension _ShopThemeSettingPagePersistence on _ShopThemeSettingPageState {
 
       if (!mounted) return;
       final shopData = snapshot.data();
+      final suiteId = StorefrontTemplateSuite.activeId(shopData);
+      _pageStyleMatch = suiteId == null
+          ? null
+          : StorefrontTemplateService(
+              FirebaseFirestore.instance,
+            ).watchPageMatch(widget.shopId, suiteId);
 
       _shopPhone = (shopData?['phone'] ?? '').toString().trim();
       _shopLineUrl = (shopData?['lineUrl'] ?? '').toString().trim();
@@ -269,71 +275,85 @@ extension _ShopThemeSettingPagePersistence on _ShopThemeSettingPageState {
       final ModernStoreHomeSetting storeHomeForSave =
           await _storeHomeSettingForSave();
 
-      await FirebaseFirestore.instance
-          .collection('shops')
-          .doc(widget.shopId)
-          .set({
-            'homeAppearance': {
-              'layout': _selectedLayout,
-              'classic': Map<String, String>.from(_layoutSettings['classic']!),
-              'modern': {
-                ...Map<String, String>.from(_layoutSettings['modern']!),
-                'headerSubtitle': StoreBrandTextPolicy.sanitizeSubtitle(
-                  _modernHeaderSubtitleController.text,
-                ),
+      final homeDraft = <String, dynamic>{
+        'homeAppearance': {
+          'layout': _selectedLayout,
+          'classic': Map<String, String>.from(_layoutSettings['classic']!),
+          'modern': {
+            ...Map<String, String>.from(_layoutSettings['modern']!),
+            'headerSubtitle': StoreBrandTextPolicy.sanitizeSubtitle(
+              _modernHeaderSubtitleController.text,
+            ),
 
-                'bannerTitle': _modernBannerTitleController.text.trim(),
+            'bannerTitle': _modernBannerTitleController.text.trim(),
 
-                'bannerSubtitle': _modernBannerSubtitleController.text.trim(),
+            'bannerSubtitle': _modernBannerSubtitleController.text.trim(),
 
-                'bannerTitleStyle': _modernBannerTitleStyle.toMap(),
+            'bannerTitleStyle': _modernBannerTitleStyle.toMap(),
 
-                'bannerSubtitleStyle': _modernBannerSubtitleStyle.toMap(),
+            'bannerSubtitleStyle': _modernBannerSubtitleStyle.toMap(),
 
-                'bannerButtonText': _modernBannerButtonTextController.text
-                    .trim(),
+            'bannerButtonText': _modernBannerButtonTextController.text.trim(),
 
-                'bannerButtonColor': _modernBannerButtonColorValue,
+            'bannerButtonColor': _modernBannerButtonColorValue,
 
-                'bannerButtonTextColor': _modernBannerButtonTextColorValue,
+            'bannerButtonTextColor': _modernBannerButtonTextColorValue,
 
-                ..._modernBannerFrame.toMap(),
+            ..._modernBannerFrame.toMap(),
 
-                'themeColors': _modernTheme.toMap(),
+            'themeColors': _modernTheme.toMap(),
 
-                ..._brandStyle.toMap(),
-                'homeSectionOrder': _homeSectionOrder,
-                HomeSectionVisibility.mapKey: _sectionVisibility.toMap(),
-                'roomSection': _roomSection.toMap(),
-                HomeSharedEntrySectionSetting.mapKey: _sharedEntryForDraft
-                    .toMap(),
-                if (_displayStyle.saved)
-                  HomeDisplayStyleSetting.mapKey: _displayStyle.toMap(),
-                'environmentSection': _environmentSection.toMap(),
-                'aboutSection': _aboutSection.toMap(),
-                HomeDesktopLayoutSetting.mapKey: _desktopLayout.toMap(),
-                HomeShopInfoSetting.mapKey: _shopInfo.toMap(),
-                'newsSection': _newsSection.toMap(),
-                'quickBookingSection': _quickBookingSection.toMap(),
-                'informationSections': _informationSections.toMap(),
-                homeAppearancePresetIdKey: ?_appearancePresetId,
-                'showStayServiceStrip': _showStayServiceStrip,
-                HomeQuickActionSetting.mapKey: _quickActions.toMap(),
+            ..._brandStyle.toMap(),
+            'homeSectionOrder': _homeSectionOrder,
+            HomeSectionVisibility.mapKey: _sectionVisibility.toMap(),
+            'roomSection': _roomSection.toMap(),
+            HomeSharedEntrySectionSetting.mapKey: _sharedEntryForDraft.toMap(),
+            if (_displayStyle.saved)
+              HomeDisplayStyleSetting.mapKey: _displayStyle.toMap(),
+            'environmentSection': _environmentSection.toMap(),
+            'aboutSection': _aboutSection.toMap(),
+            HomeDesktopLayoutSetting.mapKey: _desktopLayout.toMap(),
+            HomeShopInfoSetting.mapKey: _shopInfo.toMap(),
+            'newsSection': _newsSection.toMap(),
+            'quickBookingSection': _quickBookingSection.toMap(),
+            'informationSections': _informationSections.toMap(),
+            homeAppearancePresetIdKey: ?_appearancePresetId,
+            'showStayServiceStrip': _showStayServiceStrip,
+            HomeQuickActionSetting.mapKey: _quickActions.toMap(),
 
-                ...storeHomeForSave.toMap(),
-                ..._navigationConfig.toMap(),
-              },
-            },
-            'floatingContactButton': {
-              'enabled': _floatingButtonEnabled,
-              'type': _floatingButtonType,
-              'size': _floatingButtonSize,
-              'label': _floatingButtonLabelController.text.trim(),
-            },
-            'storeChatEnabled':
-                _chatProvisioned ||
-                _floatingButtonType == ShopChatService.floatingTypePetnestChat,
-          }, SetOptions(merge: true));
+            ...storeHomeForSave.toMap(),
+            ..._navigationConfig.toMap(),
+          },
+        },
+        'floatingContactButton': {
+          'enabled': _floatingButtonEnabled,
+          'type': _floatingButtonType,
+          'size': _floatingButtonSize,
+          'label': _floatingButtonLabelController.text.trim(),
+        },
+        'storeChatEnabled':
+            _chatProvisioned ||
+            _floatingButtonType == ShopChatService.floatingTypePetnestChat,
+      };
+      final suiteId = _pendingSuiteId;
+      if (suiteId != null && _selectedLayout == 'modern') {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid == null) throw StateError('請先登入');
+        final service = StorefrontTemplateService(FirebaseFirestore.instance);
+        await service.apply(
+          shopId: widget.shopId,
+          presetId: suiteId,
+          homeDraft: homeDraft,
+          uid: uid,
+        );
+        _pageStyleMatch = service.watchPageMatch(widget.shopId, suiteId);
+      } else {
+        await FirebaseFirestore.instance
+            .collection('shops')
+            .doc(widget.shopId)
+            .set(homeDraft, SetOptions(merge: true));
+      }
+      _pendingSuiteId = null;
 
       await _storeEntryEditorKey.currentState?.acceptSaved(storeHomeForSave);
       _adoptStoreHome(storeHomeForSave);

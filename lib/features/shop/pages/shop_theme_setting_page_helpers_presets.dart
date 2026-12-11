@@ -2,6 +2,7 @@ part of 'shop_theme_setting_page.dart';
 
 extension _ShopThemeSettingPagePresets on _ShopThemeSettingPageState {
   Future<void> _openPresetSettings(HomeAppearancePreset preset) async {
+    if (_isSaving) return;
     if (_appearancePresetId != null) {
       _styleDrafts[_appearancePresetId!] = _appearanceDraft;
     }
@@ -25,6 +26,7 @@ extension _ShopThemeSettingPagePresets on _ShopThemeSettingPageState {
       ),
     );
     if (!mounted || result == null) return;
+    if (preset.id != _appearancePresetId) _pendingSuiteId = preset.id;
     _styleDrafts[preset.id] = result.draft;
     _applyStyleDraft(preset, result.draft);
     if (result.openSection != null) {
@@ -37,55 +39,61 @@ extension _ShopThemeSettingPagePresets on _ShopThemeSettingPageState {
   }
 
   Widget _appearancePresetStrip() {
-    return HomeAppearancePresetStrip(
-      showHeading: false,
-      devicePreviewBuilder: (preset, desktop, enlarged) => LayoutBuilder(
-        builder: (context, constraints) {
-          final width = desktop ? 1280.0 : 390.0;
-          final height = enlarged
-              ? (desktop ? 900.0 : 844.0)
-              : (desktop ? 1600.0 : 1700.0);
-          return FittedBox(
-            fit: BoxFit.contain,
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  size: Size(width, height),
-                  padding: EdgeInsets.zero,
-                  viewPadding: EdgeInsets.zero,
-                  viewInsets: EdgeInsets.zero,
-                  textScaler: TextScaler.noScaling,
-                ),
-                child: ModernHomeEditorPreview(
-                  shopId: widget.shopId,
-                  draftModernAppearance: _appearanceForPreset(preset),
-                  draftLogoUrl: _modernLogoUrl,
-                  draftFloatingContact: _draftFloatingContact,
-                  draftStoreChatEnabled: _chatReady,
-                  showCaption: false,
-                  showPhoneChrome: false,
-                  frameWidth: width,
+    return StreamBuilder<bool>(
+      key: ValueKey(_pageStyleMatch),
+      stream: _pendingSuiteId == null ? _pageStyleMatch : null,
+      builder: (context, pageMatch) => HomeAppearancePresetStrip(
+        pagesMatch: _pendingSuiteId != null ? true : pageMatch.data,
+        pageStatusUnavailable: _pendingSuiteId == null && pageMatch.hasError,
+        showHeading: false,
+        devicePreviewBuilder: (preset, desktop, enlarged) => LayoutBuilder(
+          builder: (context, constraints) {
+            final width = desktop ? 1280.0 : 390.0;
+            final height = enlarged
+                ? (desktop ? 900.0 : 844.0)
+                : (desktop ? 1600.0 : 1700.0);
+            return FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    size: Size(width, height),
+                    padding: EdgeInsets.zero,
+                    viewPadding: EdgeInsets.zero,
+                    viewInsets: EdgeInsets.zero,
+                    textScaler: TextScaler.noScaling,
+                  ),
+                  child: ModernHomeEditorPreview(
+                    shopId: widget.shopId,
+                    draftModernAppearance: _appearanceForPreset(preset),
+                    draftLogoUrl: _modernLogoUrl,
+                    draftFloatingContact: _draftFloatingContact,
+                    draftStoreChatEnabled: _chatReady,
+                    showCaption: false,
+                    showPhoneChrome: false,
+                    frameWidth: width,
+                  ),
                 ),
               ),
-            ),
-          );
+            );
+          },
+        ),
+        draft: _appearanceDraft,
+        presetId: _appearancePresetId,
+        previewingId: _browsingPresetId,
+        accent: _modernTheme.primaryColor,
+        onPreview: (HomeAppearancePreset preset) {
+          _updateSplitState(() => _browsingPresetId = preset.id);
         },
+        onRestore: () {
+          _updateSplitState(() => _browsingPresetId = null);
+        },
+        onApply: _applyAppearancePreset,
+        onOpenSettings: _openPresetSettings,
       ),
-      draft: _appearanceDraft,
-      presetId: _appearancePresetId,
-      previewingId: _browsingPresetId,
-      accent: _modernTheme.primaryColor,
-      onPreview: (HomeAppearancePreset preset) {
-        _updateSplitState(() => _browsingPresetId = preset.id);
-      },
-      onRestore: () {
-        _updateSplitState(() => _browsingPresetId = null);
-      },
-      onApply: _applyAppearancePreset,
-      onOpenSettings: _openPresetSettings,
     );
   }
 

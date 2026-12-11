@@ -182,6 +182,14 @@ class PreArrivalGuideModel {
     );
   }
 
+  static bool isPresentationBlock(Object? raw) =>
+      raw is Map &&
+      raw['id'] == presentationBlockId &&
+      raw['type'] == 'text' &&
+      raw['text'] == '' &&
+      raw['presentation'] is Map &&
+      raw['presentation']['version'] == 1;
+
   factory PreArrivalGuideModel.fromMap({
     required String shopId,
     required String serviceType,
@@ -193,11 +201,7 @@ class PreArrivalGuideModel {
     Map<String, dynamic>? presentation;
     for (int i = 0; i < rawBlocks.length; i++) {
       final raw = SafeParse.parseMap(rawBlocks[i]);
-      if (raw['id'] == presentationBlockId &&
-          raw['type'] == 'text' &&
-          raw['text'] == '' &&
-          raw['presentation'] is Map &&
-          raw['presentation']['version'] == 1) {
+      if (isPresentationBlock(raw)) {
         presentation = SafeParse.parseMap(raw['presentation']);
         continue;
       }
