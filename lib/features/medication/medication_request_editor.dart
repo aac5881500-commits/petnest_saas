@@ -180,7 +180,9 @@ class _MedicationRequestEditorState extends State<MedicationRequestEditor> {
           builder: (state) => state.hasError
               ? Text(
                   state.errorText!,
-                  style: const TextStyle(color: Colors.red),
+                  style: TextStyle(
+                    color: Theme.of(state.context).colorScheme.error,
+                  ),
                 )
               : const SizedBox.shrink(),
         ),

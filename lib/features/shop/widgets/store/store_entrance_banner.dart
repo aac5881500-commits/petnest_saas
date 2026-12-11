@@ -1,3 +1,4 @@
+import '../modern_home/home_store_catalog.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/store/store_entrance_banner.dart
 // 功能說明：新版 Beta 首頁賣場入口：是否顯示走賣場模組；外觀走 homeAppearance。
@@ -5,9 +6,6 @@ import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
 import 'package:petnest_saas/core/models/modern_store_home_setting.dart';
-import 'package:petnest_saas/core/models/store_product_model.dart';
-import 'package:petnest_saas/core/services/store_product_service.dart';
-import 'package:petnest_saas/core/services/store_settings_service.dart';
 import 'package:petnest_saas/core/services/storefront_access.dart';
 import 'package:petnest_saas/features/shop/pages/storefront/store_home_page.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/modern_home_store_card.dart';
@@ -20,9 +18,11 @@ class StoreEntranceBanner extends StatelessWidget {
     required this.theme,
     required this.setting,
     this.builder,
+    this.catalog,
     this.whenClosed = const SizedBox.shrink(),
   });
 
+  final HomeStoreCatalog? catalog;
   final String shopId;
   final Map<String, dynamic> shop;
   final HomeThemeModel theme;
@@ -36,46 +36,46 @@ class StoreEntranceBanner extends StatelessWidget {
       return whenClosed;
     }
 
-    return StreamBuilder<Map<String, dynamic>>(
-      stream: StoreSettingsService.instance.streamSettings(shopId),
-      builder:
-          (BuildContext context, AsyncSnapshot<Map<String, dynamic>> snapshot) {
-            if (!StorefrontAccess.isStorefrontOpen(
-              shop: shop,
-              settings: snapshot.data,
-            )) {
-              return whenClosed;
-            }
+    final data = catalog;
+    if (data == null) {
+      return HomeStoreCatalogBuilder(
+        key: ValueKey(shopId),
+        shopId: shopId,
+        stream: Stream.value(shop),
+        builder: (context, _, loaded) => _buildEntrance(context, loaded),
+      );
+    }
+    return _buildEntrance(context, data);
+  }
 
-            void openStore() => _openStore(context);
-            if (builder != null) return builder!(openStore);
-            if (setting.storeEntryLayout == ModernStoreEntryLayouts.showcase) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: _StoreShowcaseEntrance(
-                  shopId: shopId,
-                  theme: theme,
-                  setting: setting,
-                  fallbackImageUrl: _fallbackImageUrl(),
-                  onTap: openStore,
-                ),
-              );
-            }
+  Widget _buildEntrance(BuildContext context, HomeStoreCatalog data) {
+    if (!data.hasEntries) return whenClosed;
+    void openStore() => _openStore(context);
+    if (builder != null) return builder!(openStore);
+    if (setting.storeEntryLayout == ModernStoreEntryLayouts.showcase) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: _StoreShowcaseEntrance(
+          catalog: data,
+          theme: theme,
+          setting: setting,
+          fallbackImageUrl: _fallbackImageUrl(),
+          onTap: openStore,
+        ),
+      );
+    }
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: ModernHomeStoreCard(
-                theme: theme,
-                setting: setting,
-                fallbackImageUrl: _fallbackImageUrl(),
-                onTap: openStore,
-                height:
-                    setting.storeEntryLayout == ModernStoreEntryLayouts.brand
-                    ? 210
-                    : 168,
-              ),
-            );
-          },
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: ModernHomeStoreCard(
+        theme: theme,
+        setting: setting,
+        fallbackImageUrl: _fallbackImageUrl(),
+        onTap: openStore,
+        height: setting.storeEntryLayout == ModernStoreEntryLayouts.brand
+            ? 210
+            : 168,
+      ),
     );
   }
 
@@ -102,14 +102,14 @@ class StoreEntranceBanner extends StatelessWidget {
 
 class _StoreShowcaseEntrance extends StatelessWidget {
   const _StoreShowcaseEntrance({
-    required this.shopId,
+    required this.catalog,
     required this.theme,
     required this.setting,
     required this.fallbackImageUrl,
     required this.onTap,
   });
 
-  final String shopId;
+  final HomeStoreCatalog catalog;
   final HomeThemeModel theme;
   final ModernStoreHomeSetting setting;
   final String fallbackImageUrl;
@@ -117,42 +117,28 @@ class _StoreShowcaseEntrance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<StoreProductModel>>(
-      stream: StoreProductService.instance.streamFeaturedProducts(shopId),
-      builder:
-          (
-            BuildContext context,
-            AsyncSnapshot<List<StoreProductModel>> snapshot,
-          ) {
-            if (!snapshot.hasData) {
-              return const SizedBox.shrink();
-            }
-            final List<String> urls =
-                (snapshot.data ?? const <StoreProductModel>[])
-                    .where((StoreProductModel item) => item.hasInventoryLink)
-                    .map((StoreProductModel item) => item.imageUrl)
-                    .where((String url) => url.trim().isNotEmpty)
-                    .take(3)
-                    .toList();
-            if (urls.isEmpty) {
-              return ModernHomeStoreCard(
-                theme: theme,
-                setting: setting.copyWith(
-                  storeEntryLayout: ModernStoreEntryLayouts.brand,
-                ),
-                fallbackImageUrl: fallbackImageUrl,
-                onTap: onTap,
-                height: 210,
-              );
-            }
-            return ModernHomeStoreCard(
-              theme: theme,
-              setting: setting,
-              fallbackImageUrl: fallbackImageUrl,
-              showcaseImageUrls: urls,
-              onTap: onTap,
-            );
-          },
+    final urls = catalog.featured
+        .map((item) => item.imageUrl)
+        .where((String url) => url.trim().isNotEmpty)
+        .take(3)
+        .toList();
+    if (urls.isEmpty) {
+      return ModernHomeStoreCard(
+        theme: theme,
+        setting: setting.copyWith(
+          storeEntryLayout: ModernStoreEntryLayouts.brand,
+        ),
+        fallbackImageUrl: fallbackImageUrl,
+        onTap: onTap,
+        height: 210,
+      );
+    }
+    return ModernHomeStoreCard(
+      theme: theme,
+      setting: setting,
+      fallbackImageUrl: fallbackImageUrl,
+      showcaseImageUrls: urls,
+      onTap: onTap,
     );
   }
 }

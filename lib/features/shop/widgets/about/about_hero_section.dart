@@ -93,7 +93,7 @@ class AboutHeroSection extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: Color(0xFF2A1B12)),
+              ColoredBox(color: Theme.of(context).colorScheme.surface),
               AboutCoverBackdrop(shopImageUrl: imageUrl, frame: frame),
               Container(
                 padding: EdgeInsets.fromLTRB(
@@ -102,14 +102,14 @@ class AboutHeroSection extends StatelessWidget {
                   22,
                   compact ? 16 : 28,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      Color(0xB82A1B12),
-                      Color(0x572A1B12),
-                      Color(0x002A1B12),
+                      Colors.black.withAlpha(184),
+                      Colors.black.withAlpha(87),
+                      Colors.transparent,
                     ],
                   ),
                 ),

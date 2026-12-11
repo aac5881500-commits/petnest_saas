@@ -472,7 +472,7 @@ class AboutIntroView extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xffcbd0df)),
+        border: Border.all(color: theme.cardBorderColor),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

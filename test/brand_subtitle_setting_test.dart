@@ -5,6 +5,38 @@ import 'package:petnest_saas/features/shop/widgets/modern_home/store_brand_style
 import 'package:petnest_saas/features/shop/widgets/modern_home/store_brand_block.dart';
 
 void main() {
+  testWidgets('home tagline is shown whole or omitted at the available width', (
+    tester,
+  ) async {
+    const caption = '讓每一次出門都有安心的後盾';
+    for (final width in [100.0, 700.0]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: width,
+              child: StoreBrandBlock(
+                contextKind: StoreBrandDisplayContext.home,
+                style: const StoreBrandStyle(markType: 'wordmark'),
+                shopName: '日光貓旅',
+                subtitle: caption,
+                logoUrl: '',
+                theme: HomeThemeModel.modernDefault,
+              ),
+            ),
+          ),
+        ),
+      );
+      if (width < 200) {
+        expect(find.text(caption), findsNothing);
+      } else {
+        final label = tester.widget<Text>(find.text(caption));
+        expect(label.maxLines, 1);
+        expect(label.softWrap, isFalse);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
   test('subtitle style persists independently of content and template', () {
     final style = const StoreBrandStyle().copyWith(
       subtitleAngle: -4.6,

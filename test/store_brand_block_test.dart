@@ -526,14 +526,7 @@ void main() {
     expect(drawerName.maxLines, 2);
     expect(drawerName.softWrap, isTrue);
 
-    final Text subtitle = tester.widget<Text>(find.text(longSubtitle));
-    expect(subtitle.maxLines, 2);
-    expect(subtitle.softWrap, isTrue);
-    expect(subtitle.overflow, TextOverflow.ellipsis);
-    final RenderParagraph subtitleParagraph = tester
-        .renderObject<RenderParagraph>(find.text(longSubtitle));
-    expect(subtitleParagraph.didExceedMaxLines, isTrue);
-    expect(subtitleParagraph.size.height, lessThan(18 * 1.2 * 2.5));
+    expect(find.text(longSubtitle), findsNothing);
   });
 
   testWidgets('subtitle field accepts 24 graphemes and drops the 25th', (

@@ -561,6 +561,7 @@ class BookingAppearanceEditorState extends State<BookingAppearanceEditor> {
             ),
           );
           final calendarSettings = BookingCalendarSettings(
+            allowedStyles: suite?.calendars,
             appearance: _draft,
             pageTheme: BookingArrivalLayout.themeFor(
               _style,

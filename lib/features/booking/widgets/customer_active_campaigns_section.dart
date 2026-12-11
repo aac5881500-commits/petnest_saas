@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 // 檔案名稱：lib/features/booking/widgets/customer_active_campaigns_section.dart
 // 功能說明：客戶端公開優惠活動列表與預約第一步提示卡，只展示不重算折扣。
 
@@ -334,7 +335,7 @@ class CustomerActiveCampaignCard extends StatelessWidget {
               fontSize: 12.5,
               height: 1.4,
               color: statusLine == '已套用'
-                  ? const Color(0xFF2E7D32)
+                  ? ShopFrontendTheme.successColor
                   : theme.textColor.withValues(alpha: 0.6),
               fontWeight: statusLine == '已套用'
                   ? FontWeight.w800

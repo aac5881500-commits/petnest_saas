@@ -24,10 +24,21 @@ class BookingEditorialArrival extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      dateSection,
+      Divider(
+        color: BookingEditorial.theme(context).cardBorderColor,
+        height: 24,
+      ),
+      petsSection,
+      if (hasDates) ...[
+        const SizedBox(height: 10),
+        BookingEditorial.trip('$dateLabel · $petCount 隻'),
+      ],
+      const SizedBox(height: 12),
       ClipRRect(
         borderRadius: BorderRadius.circular(5),
         child: SizedBox(
-          height: 210,
+          height: 142,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -110,17 +121,6 @@ class BookingEditorialArrival extends StatelessWidget {
           ),
         ),
       ),
-      BookingEditorial.heading('選擇住宿日期', subtitle: '先選入住與退房日期，再安排入住貓咪。'),
-      dateSection,
-      Divider(
-        color: BookingEditorial.theme(context).cardBorderColor,
-        height: 24,
-      ),
-      petsSection,
-      if (hasDates) ...[
-        const SizedBox(height: 10),
-        BookingEditorial.trip('$dateLabel · $petCount 隻'),
-      ],
       BookingEditorialReminder(
         title: BookingAppearanceScope.of(context).reminderTitle,
         note: BookingAppearanceScope.of(context).note,

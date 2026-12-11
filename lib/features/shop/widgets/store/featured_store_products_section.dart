@@ -1,3 +1,4 @@
+import '../modern_home/home_store_catalog.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/store/featured_store_products_section.dart
 // 功能說明：熱門房型之後顯示少量 featured 商品。模組未開、前台關閉或沒有商品時整區隱藏。
@@ -12,8 +13,6 @@ import 'package:petnest_saas/core/models/modern_store_home_setting.dart';
 import 'package:petnest_saas/core/models/store_product_model.dart';
 import 'package:petnest_saas/core/models/store_promotion_model.dart';
 import 'package:petnest_saas/core/services/store_pricing_service.dart';
-import 'package:petnest_saas/core/services/store_product_service.dart';
-import 'package:petnest_saas/core/services/store_settings_service.dart';
 import 'package:petnest_saas/core/services/store_stock_helper.dart';
 import 'package:petnest_saas/core/services/storefront_access.dart';
 import 'package:petnest_saas/features/shop/widgets/store/store_product_price_view.dart';
@@ -29,8 +28,10 @@ class FeaturedStoreProductsSection extends StatelessWidget {
     required this.theme,
     required this.setting,
     this.displayStyle,
+    this.catalog,
   });
 
+  final HomeStoreCatalog? catalog;
   final String shopId;
   final Map<String, dynamic> shop;
   final HomeThemeModel theme;
@@ -44,145 +45,95 @@ class FeaturedStoreProductsSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return StreamBuilder<Map<String, dynamic>>(
-      stream: StoreSettingsService.instance.streamSettings(shopId),
-      builder:
-          (
-            BuildContext context,
-            AsyncSnapshot<Map<String, dynamic>> settingsSnapshot,
-          ) {
-            if (!StorefrontAccess.isStorefrontOpen(
-              shop: shop,
-              settings: settingsSnapshot.data,
-            )) {
-              return const SizedBox.shrink();
-            }
+    final data = catalog;
+    if (data == null) {
+      return HomeStoreCatalogBuilder(
+        key: ValueKey(shopId),
+        shopId: shopId,
+        stream: Stream.value(shop),
+        builder: (context, _, loaded) => _buildProducts(context, loaded),
+      );
+    }
+    return _buildProducts(context, data);
+  }
 
-            return StreamBuilder<List<StoreProductModel>>(
-              stream: StoreProductService.instance.streamFeaturedProducts(
-                shopId,
-              ),
-              builder:
-                  (
-                    BuildContext context,
-                    AsyncSnapshot<List<StoreProductModel>> snapshot,
-                  ) {
-                    final List<StoreProductModel> products =
-                        snapshot.data ?? const <StoreProductModel>[];
-                    final Map<String, dynamic> storeSettings =
-                        settingsSnapshot.data ?? const <String, dynamic>{};
-                    if (storeSettings['showFeaturedProducts'] == false) {
-                      return const SizedBox.shrink();
-                    }
-                    final int featuredCount = _featuredCount(storeSettings);
-                    final bool hideOutOfStock =
-                        storeSettings['hideOutOfStock'] == true;
-                    final List<StoreProductModel> visible = products
-                        .where((StoreProductModel item) {
-                          if (!item.hasInventoryLink) {
-                            return false;
-                          }
-                          return !hideOutOfStock ||
-                              !StoreStockHelper.isOutOfStock(item);
-                        })
-                        .take(featuredCount)
-                        .toList();
-                    if (visible.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    final List<StoreProductModel> shown =
-                        switch (setting.featuredProductLayout) {
-                          ModernFeaturedProductLayouts.featured =>
-                            visible.take(3).toList(),
-                          ModernFeaturedProductLayouts.grid =>
-                            visible.take(4).toList(),
-                          _ => visible,
-                        };
+  Widget _buildProducts(BuildContext context, HomeStoreCatalog catalog) {
+    if (!catalog.hasFeatured) return const SizedBox.shrink();
+    final visible = catalog.featured
+        .take(_featuredCount(catalog.settings))
+        .toList();
+    final List<StoreProductModel> shown =
+        switch (setting.featuredProductLayout) {
+          ModernFeaturedProductLayouts.featured => visible.take(3).toList(),
+          ModernFeaturedProductLayouts.grid => visible.take(4).toList(),
+          _ => visible,
+        };
 
-                    return StoreEnabledPromotionsBuilder(
-                      shopId: shopId,
-                      builder:
-                          (
-                            BuildContext context,
-                            List<StorePromotionModel> promotions,
-                          ) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 18),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  if (!HomeDiaryHeadingScope.hidesHeading(
-                                    context,
-                                  ))
-                                    Row(
-                                      children: <Widget>[
-                                        Icon(
-                                          Icons.shopping_bag_outlined,
-                                          size: 16,
-                                          color: theme.primaryColor,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            setting.featuredTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: homeDisplayFontSize(
-                                                displayStyle?.titleSize ??
-                                                    HomeDisplaySizes.medium,
-                                                fallback: 16,
-                                              ),
-                                              height: 1.2,
-                                              fontWeight: homeDisplayFontWeight(
-                                                displayStyle?.titleWeight ??
-                                                    HomeDisplayWeights.bold,
-                                              ),
-                                              color: displayStyle == null
-                                                  ? theme.textColor
-                                                  : Color(
-                                                      displayStyle!.titleColor,
-                                                    ),
-                                            ),
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          onTap: () => _openStore(context),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: <Widget>[
-                                              Text(
-                                                '查看全部',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: theme.primaryColor,
-                                                ),
-                                              ),
-                                              Icon(
-                                                Icons.chevron_right_rounded,
-                                                size: 16,
-                                                color: theme.primaryColor,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  const SizedBox(height: 9),
-                                  _productBody(
-                                    context: context,
-                                    shown: shown,
-                                    promotions: promotions,
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                    );
-                  },
-            );
-          },
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (!HomeDiaryHeadingScope.hidesHeading(context))
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 16,
+                  color: theme.primaryColor,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    setting.featuredTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: homeDisplayFontSize(
+                        displayStyle?.titleSize ?? HomeDisplaySizes.medium,
+                        fallback: 16,
+                      ),
+                      height: 1.2,
+                      fontWeight: homeDisplayFontWeight(
+                        displayStyle?.titleWeight ?? HomeDisplayWeights.bold,
+                      ),
+                      color: displayStyle == null
+                          ? theme.textColor
+                          : Color(displayStyle!.titleColor),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _openStore(context),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        '查看全部',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.primaryColor,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: theme.primaryColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 9),
+          _productBody(
+            context: context,
+            shown: shown,
+            promotions: catalog.promotions,
+          ),
+        ],
+      ),
     );
   }
 

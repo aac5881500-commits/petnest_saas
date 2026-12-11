@@ -1,3 +1,4 @@
+import 'home_diary_heading_scope.dart';
 import 'editorial_section_widgets.dart';
 import 'home_diary_reference_widgets.dart';
 import 'home_card_image.dart';
@@ -58,6 +59,7 @@ class ModernHomeFaqSection extends StatelessWidget {
             child: Text('僅供外觀預覽：尚無已發布常見問題。', style: TextStyle(fontSize: 12)),
           ),
           _entry(
+            context,
             const [],
             wide: setting.layout == HomeFaqLayouts.singleLine,
             empty: true,
@@ -78,7 +80,12 @@ class ModernHomeFaqSection extends StatelessWidget {
     }
     final List<HomeFaqItem> source = items;
     return switch (HomeFaqLayouts.migrate(setting.layout)) {
-      HomeFaqLayouts.singleLine => _entry(source, wide: true, empty: empty),
+      HomeFaqLayouts.singleLine => _entry(
+        context,
+        source,
+        wide: true,
+        empty: empty,
+      ),
       HomeFaqLayouts.minimalAccordion || HomeFaqLayouts.preview => _FaqPreview(
         theme: theme,
         setting: setting,
@@ -86,13 +93,20 @@ class ModernHomeFaqSection extends StatelessWidget {
         empty: empty,
         onOpen: onOpen,
       ),
-      HomeFaqLayouts.horizontalCards => _horizontal(source, empty),
-      HomeFaqLayouts.twoColumnCards => _columns(source, empty),
-      _ => _entry(source, wide: false, empty: empty, imageUrl: imageUrl),
+      HomeFaqLayouts.horizontalCards => _horizontal(context, source, empty),
+      HomeFaqLayouts.twoColumnCards => _columns(context, source, empty),
+      _ => _entry(
+        context,
+        source,
+        wide: false,
+        empty: empty,
+        imageUrl: imageUrl,
+      ),
     };
   }
 
   Widget _entry(
+    BuildContext context,
     List<HomeFaqItem> source, {
     required bool wide,
     required bool empty,
@@ -110,6 +124,7 @@ class ModernHomeFaqSection extends StatelessWidget {
       cardKey: const Key('home-faq-card'),
       theme: theme,
       title: setting.entryTitle,
+      showTitle: !HomeDiaryHeadingScope.matches(context, setting.entryTitle),
       subtitle: subtitle,
       showSubtitle: true,
       cardSize: wide ? 'wide' : 'small',
@@ -119,7 +134,11 @@ class ModernHomeFaqSection extends StatelessWidget {
     );
   }
 
-  Widget _horizontal(List<HomeFaqItem> source, bool empty) {
+  Widget _horizontal(
+    BuildContext context,
+    List<HomeFaqItem> source,
+    bool empty,
+  ) {
     final int count = HomeFaqSectionSetting.migratePreviewCount(
       setting.previewCount,
     );
@@ -127,16 +146,17 @@ class ModernHomeFaqSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          setting.entryTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: theme.textColor,
+        if (!HomeDiaryHeadingScope.matches(context, setting.entryTitle))
+          Text(
+            setting.entryTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: theme.textColor,
+            ),
           ),
-        ),
         if (empty)
           Text(
             '預覽示意：尚未發布常見問題',
@@ -172,7 +192,7 @@ class ModernHomeFaqSection extends StatelessWidget {
     );
   }
 
-  Widget _columns(List<HomeFaqItem> source, bool empty) {
+  Widget _columns(BuildContext context, List<HomeFaqItem> source, bool empty) {
     final int count = HomeFaqSectionSetting.migratePreviewCount(
       setting.previewCount,
     );
@@ -180,16 +200,17 @@ class ModernHomeFaqSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          setting.entryTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: theme.textColor,
+        if (!HomeDiaryHeadingScope.matches(context, setting.entryTitle))
+          Text(
+            setting.entryTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: theme.textColor,
+            ),
           ),
-        ),
         if (empty)
           Text(
             '預覽示意：尚未發布常見問題',
@@ -373,14 +394,22 @@ class _FaqPreviewState extends State<_FaqPreview> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (minimal)
+              if (!HomeDiaryHeadingScope.matches(
+                    context,
+                    widget.setting.entryTitle,
+                  ) &&
+                  minimal)
                 EditorialSectionHeading(
                   title: widget.setting.entryTitle,
+                  deferToChapter: false,
                   theme: widget.theme,
                   accent: widget.setting.headingAccent,
                   accentColor: widget.theme.headingAccentColor('faq'),
                 )
-              else
+              else if (!HomeDiaryHeadingScope.matches(
+                context,
+                widget.setting.entryTitle,
+              ))
                 Text(
                   widget.setting.entryTitle,
                   maxLines: 1,

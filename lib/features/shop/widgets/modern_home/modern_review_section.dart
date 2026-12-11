@@ -1,3 +1,4 @@
+import 'home_diary_heading_scope.dart';
 import 'home_store_action.dart';
 import 'home_diary_reference_widgets.dart';
 import 'editorial_section_widgets.dart';
@@ -128,19 +129,20 @@ class ModernReviewSection extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
             children: [
-              Text(
-                setting.entryTitle,
-                style: body.copyWith(
-                  fontSize: homeDisplayFontSize(
-                    displayStyle?.titleSize ?? HomeDisplaySizes.medium,
-                    fallback: 16,
+              if (!HomeDiaryHeadingScope.hidesHeading(context))
+                Text(
+                  setting.entryTitle,
+                  style: body.copyWith(
+                    fontSize: homeDisplayFontSize(
+                      displayStyle?.titleSize ?? HomeDisplaySizes.medium,
+                      fallback: 16,
+                    ),
+                    color: displayStyle == null
+                        ? theme.textColor
+                        : Color(displayStyle!.titleColor),
+                    fontWeight: FontWeight.bold,
                   ),
-                  color: displayStyle == null
-                      ? theme.textColor
-                      : Color(displayStyle!.titleColor),
-                  fontWeight: FontWeight.bold,
                 ),
-              ),
               ?HomeStoreHeadingAction.of(context),
               TextButton(
                 key: const Key('home-review-see-all'),

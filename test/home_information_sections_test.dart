@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/modern_home/home_diary_heading_scope.dart';
 import 'package:petnest_saas/core/models/home_card_image_setting.dart';
 import 'package:petnest_saas/core/models/home_about_section_setting.dart';
 import 'package:petnest_saas/core/models/home_news_section_setting.dart';
@@ -29,6 +30,60 @@ import 'package:petnest_saas/features/shop/widgets/modern_home/modern_review_sec
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'FAQ card uses its chapter title once, and retains a distinct card title',
+    (tester) async {
+      const label = '常見問題';
+      for (final layout in [
+        HomeFaqLayouts.compact,
+        HomeFaqLayouts.diaryDoor,
+        HomeFaqLayouts.minimalAccordion,
+        HomeFaqLayouts.horizontalCards,
+        HomeFaqLayouts.twoColumnCards,
+      ]) {
+        for (final chapter in [label, '入住前的準備']) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Text(chapter),
+                      HomeDiaryHeadingScope(
+                        title: chapter,
+                        child: ModernHomeFaqSection(
+                          theme: HomeThemeModel.modernDefault,
+                          setting: HomeFaqSectionSetting(
+                            layout: layout,
+                            title: label,
+                          ),
+                          items: const [
+                            HomeFaqItem(
+                              id: 'check-in',
+                              sortOrder: 0,
+                              question: '幾點入住？',
+                              answer: '下午兩點。',
+                            ),
+                          ],
+                          phase: HomeInfoSectionPhase.ready,
+                          onOpen: () {},
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(
+            find.text(label),
+            findsOneWidget,
+            reason: '$chapter / $layout',
+          );
+        }
+      }
+    },
+  );
   testWidgets('簡潔FAQ讀回並能展開答案', (tester) async {
     final setting = HomeFaqSectionSetting.fromMap(
       const HomeFaqSectionSetting(

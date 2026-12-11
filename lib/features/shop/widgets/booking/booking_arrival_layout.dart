@@ -112,15 +112,12 @@ class BookingArrivalLayout extends StatefulWidget {
 
 class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
   int _question = 0;
-  bool _showPets = false;
   @override
   void didUpdateWidget(covariant BookingArrivalLayout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.style != oldWidget.style) {
       _question = 0;
-      _showPets = false;
     }
-    if (widget.hasDates && !oldWidget.hasDates) _showPets = true;
   }
 
   HomeThemeModel get t => BookingArrivalLayout.themeFor(
@@ -305,9 +302,9 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             widget.dateSection,
+            widget.petsSection,
             widget.campaign,
             if (!widget.hasDates) widget.reminder,
-            widget.petsSection,
           ],
         );
 
@@ -316,12 +313,7 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         body = BookingQuickTemplateSurface(
           style: widget.style,
           shopName: widget.shopName,
-          pets: widget.pointsRules == null
-              ? widget.petsSection
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [widget.pointsRules!, widget.petsSection],
-                ),
+          pets: widget.petsSection,
           dates: widget.dateSection,
           reminder: widget.reminder,
           campaign: widget.campaign,
@@ -331,12 +323,23 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            widget.dateSection,
+            const Text(
+              'THE STAY / 入住成員',
+              style: TextStyle(
+                letterSpacing: 2,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            widget.petsSection,
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: Stack(
                 children: [
                   SizedBox(
-                    height: 275,
+                    height: 148,
                     width: double.infinity,
                     child: widget.coverUrl.isNotEmpty
                         ? Image.network(
@@ -374,23 +377,6 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
                 ],
               ),
             ),
-            Transform.translate(
-              offset: const Offset(0, -18),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: widget.dateSection,
-              ),
-            ),
-            const Text(
-              'THE STAY / 入住成員',
-              style: TextStyle(
-                letterSpacing: 2,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 14),
-            widget.petsSection,
             widget.campaign,
             widget.reminder,
           ],
@@ -412,16 +398,7 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
                   ),
               ],
             ),
-            const SizedBox(height: 28),
-            _heading(
-              'LET’S PLAN TOGETHER',
-              _question == 0 ? '這次，\n哪天來住？' : '這次，\n誰要一起來？',
-              _question == 0
-                  ? '先選入住與退房日期，接著挑選入住貓咪。'
-                  : widget.hasDates
-                  ? widget.dateLabel
-                  : '可以先選貓咪，回到上一題補上日期。',
-            ),
+            const SizedBox(height: 12),
             _panel(_question == 0 ? widget.dateSection : widget.petsSection),
             Wrap(
               spacing: 12,
@@ -450,6 +427,14 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (MediaQuery.sizeOf(context).width < 600) ...[
+              widget.dateSection,
+              const SizedBox(height: 10),
+              widget.petsSection,
+            ] else ...[
+              _timeline('1', '挑選入住小夥伴', widget.petsSection),
+              _timeline('2', '安排住宿時間', widget.dateSection),
+            ],
             Container(
               padding: const EdgeInsets.all(24),
               margin: const EdgeInsets.only(bottom: 24),
@@ -470,8 +455,6 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
                 ],
               ),
             ),
-            _timeline('1', '挑選入住小夥伴', widget.petsSection),
-            _timeline('2', '安排住宿時間', widget.dateSection),
             _timeline('3', '出發前的小提醒', widget.reminder),
             widget.campaign,
           ],
@@ -480,20 +463,6 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                color: t.textColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: _heading(
-                'RESERVATION DESK',
-                '建立住宿計畫',
-                widget.shopName,
-                dark: true,
-              ),
-            ),
             LayoutBuilder(
               builder: (context, constraints) {
                 final form = Column(
@@ -516,8 +485,22 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
                     ],
                   );
                 }
-                return Column(children: [_summary(), form, widget.reminder]);
+                return Column(children: [form, _summary(), widget.reminder]);
               },
+            ),
+            Container(
+              padding: const EdgeInsets.all(22),
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: t.textColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: _heading(
+                'RESERVATION DESK',
+                '建立住宿計畫',
+                widget.shopName,
+                dark: true,
+              ),
             ),
           ],
         );
@@ -525,43 +508,18 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _heading(
-              'MAKE ROOM FOR A LITTLE JOY',
-              '從一段好日子開始',
-              '在月曆上選擇入住與退房日，安排貓咪的小旅行。',
-            ),
             _panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    widget.hasDates ? widget.dateLabel : '先選入住日，再選退房日',
-                    style: TextStyle(
-                      color: t.primaryColor,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  widget.calendar,
-                ],
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(top: 8),
+                title: const Text('住宿日期'),
+                subtitle: Text(
+                  widget.hasDates ? widget.dateLabel : '選擇入住與退房日期',
+                ),
+                children: [widget.calendar],
               ),
             ),
-            if (widget.hasDates || _showPets)
-              widget.petsSection
-            else
-              _panel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _status(Icons.pets, '接下來', '挑選這次入住的貓咪'),
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: () => setState(() => _showPets = true),
-                      child: const Text('也可以先選貓咪 →'),
-                    ),
-                  ],
-                ),
-              ),
+            widget.petsSection,
             widget.campaign,
             widget.reminder,
           ],
@@ -595,13 +553,11 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
               ? Colors.transparent
               : t.backgroundColor,
           padding: EdgeInsets.all(widget.style == 'original' ? 0 : 8),
-          child:
-              widget.pointsRules == null ||
-                  const ['cream', 'house'].contains(widget.style)
+          child: widget.pointsRules == null
               ? body
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [widget.pointsRules!, body],
+                  children: [body, widget.pointsRules!],
                 ),
         ),
       ),

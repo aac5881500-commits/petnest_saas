@@ -244,6 +244,7 @@ class _HomeDiarySettingsPanelState extends State<HomeDiarySettingsPanel> {
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: const Text('管理店家封面與海報'),
                 ),
+                const Text('建議使用沒有文字的照片，文字可在下方欄位輸入'),
                 select(
                   '分欄照片位置',
                   s.coverPhotoSide,

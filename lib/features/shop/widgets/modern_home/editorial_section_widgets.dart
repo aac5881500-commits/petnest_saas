@@ -51,6 +51,7 @@ class EditorialSectionHeading extends StatelessWidget {
     this.accentColor,
     this.titleStyle,
     this.accent = true,
+    this.deferToChapter = true,
     this.fontFamily,
   });
   final String title;
@@ -59,10 +60,11 @@ class EditorialSectionHeading extends StatelessWidget {
   final Color? accentColor;
   final TextStyle? titleStyle;
   final bool accent;
+  final bool deferToChapter;
   final String? fontFamily;
   @override
   Widget build(BuildContext context) =>
-      HomeDiaryHeadingScope.hidesHeading(context)
+      deferToChapter && HomeDiaryHeadingScope.hidesHeading(context)
       ? const SizedBox.shrink()
       : Row(
           children: [

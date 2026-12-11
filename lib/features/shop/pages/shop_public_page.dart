@@ -19,6 +19,7 @@ import 'package:petnest_saas/core/services/home_banner_navigation.dart';
 import 'package:petnest_saas/core/services/home_banner_service.dart';
 import 'package:petnest_saas/core/services/shop_plan_access.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
+import 'package:petnest_saas/core/services/shop_chat_service.dart';
 import 'package:petnest_saas/features/shop/pages/shop_booking_entry_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:petnest_saas/features/shop/pages/shop_policy_view_page.dart';
@@ -62,6 +63,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _noticesSub, _faqSub;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _introNotices = [];
   bool _introFaq = false;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _visibleReviewsStream;
   @override
   void initState() {
     super.initState();
@@ -83,6 +85,11 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
     _faqSub?.cancel();
     final id = widget.shopId;
     final shop = FirebaseFirestore.instance.collection('shops').doc(id);
+    _visibleReviewsStream = FirebaseFirestore.instance
+        .collection('reviews')
+        .where('shopId', isEqualTo: id)
+        .where('status', isEqualTo: 'visible')
+        .snapshots();
     _noticesSub = shop
         .collection('announcements')
         .where('isPublished', isEqualTo: true)
@@ -279,6 +286,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
 
         if (layout == 'modern') {
           return ShopPublicModernPage(
+            key: ValueKey(widget.shopId),
             shopId: widget.shopId,
             platformPreview: widget.platformPreview,
           );
@@ -401,275 +409,175 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                 children: [
                   /// 🔥 上半部
                   Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(16),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        /// 🔥 Banner（Stack版本，100%正常）
-                        if (banners.isNotEmpty)
-                          Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 960),
-                              child: Padding(
-                                padding: HomeBannerDisplay.outerPadding(
-                                  homeBannerFrame.widthPreset,
-                                ),
-                                child: AspectRatio(
-                                  aspectRatio: HomeBannerDisplay.aspectRatio,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        GestureDetector(
-                                          behavior: HitTestBehavior.translucent,
-                                          onHorizontalDragEnd: (details) {
-                                            if (banners.length <= 1) return;
+                        ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            /// 🔥 Banner（Stack版本，100%正常）
+                            if (banners.isNotEmpty)
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 960,
+                                  ),
+                                  child: Padding(
+                                    padding: HomeBannerDisplay.outerPadding(
+                                      homeBannerFrame.widthPreset,
+                                    ),
+                                    child: AspectRatio(
+                                      aspectRatio:
+                                          HomeBannerDisplay.aspectRatio,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            GestureDetector(
+                                              behavior:
+                                                  HitTestBehavior.translucent,
+                                              onHorizontalDragEnd: (details) {
+                                                if (banners.length <= 1) return;
 
-                                            final velocity =
-                                                details.primaryVelocity ?? 0;
+                                                final velocity =
+                                                    details.primaryVelocity ??
+                                                    0;
 
-                                            if (velocity < -120) {
-                                              setState(() {
-                                                _currentIndex =
-                                                    bannerIndex ==
-                                                        banners.length - 1
-                                                    ? 0
-                                                    : bannerIndex + 1;
-                                              });
-                                            }
+                                                if (velocity < -120) {
+                                                  setState(() {
+                                                    _currentIndex =
+                                                        bannerIndex ==
+                                                            banners.length - 1
+                                                        ? 0
+                                                        : bannerIndex + 1;
+                                                  });
+                                                }
 
-                                            if (velocity > 120) {
-                                              setState(() {
-                                                _currentIndex = bannerIndex == 0
-                                                    ? banners.length - 1
-                                                    : bannerIndex - 1;
-                                              });
-                                            }
-                                          },
-                                          child: StoreBannerView(
-                                            banner: banners[bannerIndex],
-                                            theme: classicTheme,
-                                            scope: PetNestBannerScope.home,
-                                            borderRadius: 0,
-                                            onTap:
-                                                banners[bannerIndex]
-                                                    .hasNavigableAction
-                                                ? () {
-                                                    HomeBannerNavigation.open(
-                                                      context: context,
-                                                      shopId: widget.shopId,
-                                                      shop: shop,
-                                                      theme: classicTheme,
-                                                      banner:
-                                                          banners[bannerIndex],
-                                                    );
-                                                  }
-                                                : null,
-                                          ),
-                                        ),
-                                        if (banners.length > 1)
-                                          Positioned(
-                                            top: 12,
-                                            right: 12,
-                                            child: IgnorePointer(
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 5,
+                                                if (velocity > 120) {
+                                                  setState(() {
+                                                    _currentIndex =
+                                                        bannerIndex == 0
+                                                        ? banners.length - 1
+                                                        : bannerIndex - 1;
+                                                  });
+                                                }
+                                              },
+                                              child: StoreBannerView(
+                                                banner: banners[bannerIndex],
+                                                theme: classicTheme,
+                                                scope: PetNestBannerScope.home,
+                                                borderRadius: 0,
+                                                onTap:
+                                                    banners[bannerIndex]
+                                                        .hasNavigableAction
+                                                    ? () {
+                                                        HomeBannerNavigation.open(
+                                                          context: context,
+                                                          shopId: widget.shopId,
+                                                          shop: shop,
+                                                          theme: classicTheme,
+                                                          banner:
+                                                              banners[bannerIndex],
+                                                        );
+                                                      }
+                                                    : null,
+                                              ),
+                                            ),
+                                            if (banners.length > 1)
+                                              Positioned(
+                                                top: 12,
+                                                right: 12,
+                                                child: IgnorePointer(
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 10,
+                                                          vertical: 5,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black
+                                                          .withValues(
+                                                            alpha: 0.45,
+                                                          ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            20,
+                                                          ),
                                                     ),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.45),
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                ),
-                                                child: Text(
-                                                  '${bannerIndex + 1} / ${banners.length}',
-                                                  style: const TextStyle(
-                                                    color: ShopFrontendTheme.onPhoto,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
+                                                    child: Text(
+                                                      '${bannerIndex + 1} / ${banners.length}',
+                                                      style: const TextStyle(
+                                                        color: ShopFrontendTheme
+                                                            .onPhoto,
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
                                                   ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                      ],
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
 
-                        if (!widget.platformPreview &&
-                            !widget.embeddedInDashboard)
-                          PreArrivalShortcutCards(
-                            shopId: widget.shopId,
-                            theme: classicTheme,
-                          ),
-                        if (banners.isNotEmpty) const SizedBox(height: 20),
-
-                        if (isFreeMode) ...[
-                          _buildFreeModeNoticeCard(shop, classicTheme),
-                        ] else ...[
-                          /// 🔥 貓咪旅館主服務卡
-                          _buildMainServiceButton(
-                            theme: classicTheme,
-                            icon: Icons.pets,
-                            title: '貓咪旅館',
-                            subtitle: '安心住宿・房型介紹・入住須知',
-                            actionText: '我要預約',
-                            onTap: () async {
-                              final user = FirebaseAuth.instance.currentUser;
-
-                              if (!isRegisteredMember(user)) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('請先登入')),
-                                );
-                                return;
-                              }
-
-                              if (!mounted) return;
-
-                              Navigator.push(
-                                context,
-                                storefrontPageRoute(
-                                  context,
-                                  shopId: widget.shopId,
-                                  home: classicTheme,
-                                  builder: (_) => ShopBookingEntryPage(
-                                    shopId: widget.shopId,
-                                    theme: classicTheme,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          if (shop['showAnnouncementSection'] != false &&
-                              _introNotices.isNotEmpty) ...[
-                            _buildNoticePreviewCard(
-                              theme: classicTheme,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  storefrontPageRoute(
-                                    context,
-                                    shopId: widget.shopId,
-                                    home: classicTheme,
-                                    builder: (_) => ShopAnnouncementPage(
-                                      shopId: widget.shopId,
-                                      theme: classicTheme,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 18),
-                          ] else
-                            const SizedBox(height: 4),
-
-                          ShopSectionTitle(
-                            icon: Icons.pets,
-                            title: '住宿服務',
-                            theme: classicTheme,
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          GridView.count(
-                            crossAxisCount: 2,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            childAspectRatio: 2.15,
-                            children: [
-                              ShopTemplateFeatureCard(
-                                icon: Icons.home,
+                            if (!widget.platformPreview &&
+                                !widget.embeddedInDashboard)
+                              PreArrivalShortcutCards(
+                                shopId: widget.shopId,
                                 theme: classicTheme,
-                                title: '環境介紹',
-                                subtitle: '住宿空間・安心設備',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    storefrontPageRoute(
-                                      context,
-                                      shopId: widget.shopId,
-                                      home: classicTheme,
-                                      builder: (_) => ShopEnvironmentPage(
-                                        shopId: widget.shopId,
-                                        theme: classicTheme,
-                                      ),
-                                    ),
-                                  );
-                                },
                               ),
-                              ShopTemplateFeatureCard(
-                                icon: Icons.bed,
+                            if (banners.isNotEmpty) const SizedBox(height: 20),
+
+                            if (isFreeMode) ...[
+                              _buildFreeModeNoticeCard(shop, classicTheme),
+                            ] else ...[
+                              /// 🔥 貓咪旅館主服務卡
+                              _buildMainServiceButton(
                                 theme: classicTheme,
-                                title: '房間介紹',
-                                subtitle: '多種房型・專屬選擇',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    storefrontPageRoute(
-                                      context,
-                                      shopId: widget.shopId,
-                                      home: classicTheme,
-                                      builder: (_) => ShopRoomIntroPage(
-                                        shopId: widget.shopId,
-                                        theme: classicTheme,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              ShopTemplateFeatureCard(
-                                icon: Icons.info,
-                                theme: classicTheme,
-                                title: '入住須知',
-                                subtitle: '入住條件・注意事項',
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    storefrontPageRoute(
-                                      context,
-                                      shopId: widget.shopId,
-                                      home: classicTheme,
-                                      builder: (_) => ShopPolicyViewPage(
-                                        shopId: widget.shopId,
-                                        theme: classicTheme,
-                                        readOnly: true,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              if (shop['showCameraSection'] != false)
-                                ShopTemplateFeatureCard(
-                                  theme: classicTheme,
-                                  icon: Icons.videocam,
-                                  title: '觀看攝影機',
-                                  subtitle: '即時查看毛孩狀況',
-                                  onTap: () {
+                                icon: Icons.pets,
+                                title: '貓咪旅館',
+                                subtitle: '安心住宿・房型介紹・入住須知',
+                                actionText: '我要預約',
+                                onTap: () async {
+                                  final user =
+                                      FirebaseAuth.instance.currentUser;
+
+                                  if (!isRegisteredMember(user)) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('攝影機功能將於後續版本提供'),
-                                      ),
+                                      const SnackBar(content: Text('請先登入')),
                                     );
-                                  },
-                                ),
-                              if (ShopIntroContent.about(shop))
-                                ShopTemplateFeatureCard(
+                                    return;
+                                  }
+
+                                  if (!mounted) return;
+
+                                  Navigator.push(
+                                    context,
+                                    storefrontPageRoute(
+                                      context,
+                                      shopId: widget.shopId,
+                                      home: classicTheme,
+                                      builder: (_) => ShopBookingEntryPage(
+                                        shopId: widget.shopId,
+                                        theme: classicTheme,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              if (shop['showAnnouncementSection'] != false &&
+                                  _introNotices.isNotEmpty) ...[
+                                _buildNoticePreviewCard(
                                   theme: classicTheme,
-                                  icon: Icons.favorite,
-                                  title: '關於我們',
-                                  subtitle: '品牌理念・店家故事',
                                   onTap: () {
                                     Navigator.push(
                                       context,
@@ -677,7 +585,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                         context,
                                         shopId: widget.shopId,
                                         home: classicTheme,
-                                        builder: (_) => ShopAboutPage(
+                                        builder: (_) => ShopAnnouncementPage(
                                           shopId: widget.shopId,
                                           theme: classicTheme,
                                         ),
@@ -685,76 +593,199 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                     );
                                   },
                                 ),
+                                const SizedBox(height: 18),
+                              ] else
+                                const SizedBox(height: 4),
+
+                              ShopSectionTitle(
+                                icon: Icons.pets,
+                                title: '住宿服務',
+                                theme: classicTheme,
+                              ),
+
+                              const SizedBox(height: 12),
+
                               StreamBuilder<
                                 QuerySnapshot<Map<String, dynamic>>
                               >(
-                                stream: FirebaseFirestore.instance
-                                    .collection('reviews')
-                                    .where('shopId', isEqualTo: widget.shopId)
-                                    .where('status', isEqualTo: 'visible')
-                                    .snapshots(),
-                                builder: (context, reviewSnapshot) {
-                                  final reviewDocs =
-                                      reviewSnapshot.data?.docs ?? [];
-
-                                  double total = 0;
-                                  for (final doc in reviewDocs) {
-                                    final data = doc.data();
-                                    total += ((data['rating'] ?? 0) as num)
-                                        .toDouble();
-                                  }
-
-                                  final subtitle = reviewDocs.isEmpty
-                                      ? '目前尚無評價'
-                                      : '⭐ ${(total / reviewDocs.length).toStringAsFixed(1)}（${reviewDocs.length}）・查看全部評價';
-
-                                  return ShopTemplateFeatureCard(
-                                    theme: classicTheme,
-                                    icon: Icons.star,
-                                    title: '評價專區',
-                                    subtitle: subtitle,
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        storefrontPageRoute(
-                                          context,
-                                          shopId: widget.shopId,
-                                          home: classicTheme,
-                                          builder: (_) => ShopReviewListPage(
-                                            shopId: widget.shopId,
-                                            theme: classicTheme,
-                                          ),
+                                stream: _visibleReviewsStream,
+                                builder: (context, snapshot) {
+                                  final reviewDocs = snapshot.data?.docs ?? [];
+                                  final total = reviewDocs.fold<double>(
+                                    0,
+                                    (ratingTotal, doc) =>
+                                        ratingTotal +
+                                        ((doc.data()['rating'] ?? 0) as num)
+                                            .toDouble(),
+                                  );
+                                  return GridView.count(
+                                    crossAxisCount: 2,
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    mainAxisSpacing: 12,
+                                    crossAxisSpacing: 12,
+                                    childAspectRatio: 2.15,
+                                    children: [
+                                      ShopTemplateFeatureCard(
+                                        icon: Icons.home,
+                                        theme: classicTheme,
+                                        title: '環境介紹',
+                                        subtitle: '住宿空間・安心設備',
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            storefrontPageRoute(
+                                              context,
+                                              shopId: widget.shopId,
+                                              home: classicTheme,
+                                              builder: (_) =>
+                                                  ShopEnvironmentPage(
+                                                    shopId: widget.shopId,
+                                                    theme: classicTheme,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      ShopTemplateFeatureCard(
+                                        icon: Icons.bed,
+                                        theme: classicTheme,
+                                        title: '房間介紹',
+                                        subtitle: '多種房型・專屬選擇',
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            storefrontPageRoute(
+                                              context,
+                                              shopId: widget.shopId,
+                                              home: classicTheme,
+                                              builder: (_) => ShopRoomIntroPage(
+                                                shopId: widget.shopId,
+                                                theme: classicTheme,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      ShopTemplateFeatureCard(
+                                        icon: Icons.info,
+                                        theme: classicTheme,
+                                        title: '入住須知',
+                                        subtitle: '入住條件・注意事項',
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            storefrontPageRoute(
+                                              context,
+                                              shopId: widget.shopId,
+                                              home: classicTheme,
+                                              builder: (_) =>
+                                                  ShopPolicyViewPage(
+                                                    shopId: widget.shopId,
+                                                    theme: classicTheme,
+                                                    readOnly: true,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      if (shop['showCameraSection'] != false)
+                                        ShopTemplateFeatureCard(
+                                          theme: classicTheme,
+                                          icon: Icons.videocam,
+                                          title: '觀看攝影機',
+                                          subtitle: '即時查看毛孩狀況',
+                                          onTap: () {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('攝影機功能將於後續版本提供'),
+                                              ),
+                                            );
+                                          },
                                         ),
-                                      );
-                                    },
+                                      if (ShopIntroContent.about(shop))
+                                        ShopTemplateFeatureCard(
+                                          theme: classicTheme,
+                                          icon: Icons.favorite,
+                                          title: '關於我們',
+                                          subtitle: '品牌理念・店家故事',
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              storefrontPageRoute(
+                                                context,
+                                                shopId: widget.shopId,
+                                                home: classicTheme,
+                                                builder: (_) => ShopAboutPage(
+                                                  shopId: widget.shopId,
+                                                  theme: classicTheme,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      if (reviewDocs.isNotEmpty)
+                                        ShopTemplateFeatureCard(
+                                          theme: classicTheme,
+                                          icon: Icons.star,
+                                          title: '評價專區',
+                                          subtitle:
+                                              '⭐ ${(total / reviewDocs.length).toStringAsFixed(1)}（${reviewDocs.length}）・查看全部評價',
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              storefrontPageRoute(
+                                                context,
+                                                shopId: widget.shopId,
+                                                home: classicTheme,
+                                                builder: (_) =>
+                                                    ShopReviewListPage(
+                                                      shopId: widget.shopId,
+                                                      theme: classicTheme,
+                                                    ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      if (shop['showFaqSection'] != false &&
+                                          _introFaq)
+                                        ShopTemplateFeatureCard(
+                                          theme: classicTheme,
+                                          icon: Icons.help,
+                                          title: '常見問題',
+                                          subtitle: '常見疑問・快速解答',
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              storefrontPageRoute(
+                                                context,
+                                                shopId: widget.shopId,
+                                                home: classicTheme,
+                                                builder: (_) => ShopFaqPage(
+                                                  shopId: widget.shopId,
+                                                  theme: classicTheme,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                    ],
                                   );
                                 },
                               ),
-                              if (shop['showFaqSection'] != false && _introFaq)
-                                ShopTemplateFeatureCard(
-                                  theme: classicTheme,
-                                  icon: Icons.help,
-                                  title: '常見問題',
-                                  subtitle: '常見疑問・快速解答',
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      storefrontPageRoute(
-                                        context,
-                                        shopId: widget.shopId,
-                                        home: classicTheme,
-                                        builder: (_) => ShopFaqPage(
-                                          shopId: widget.shopId,
-                                          theme: classicTheme,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
                             ],
-                          ),
-                        ],
-                        const SizedBox(height: 80),
+                            if (ShopChatService.isFloatingEnabled(shop))
+                              const SizedBox(height: 80),
+                          ],
+                        ),
+                        FloatingContactButton(
+                          shop: shop,
+                          shopId: widget.shopId,
+                          bottomBarHeight: 0,
+                        ),
                       ],
                     ),
                   ),
@@ -894,8 +925,6 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                   ),
                 ],
               ),
-
-              FloatingContactButton(shop: shop, shopId: widget.shopId),
             ],
           ),
         );
@@ -1041,7 +1070,9 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                             '置頂公告',
                             style: TextStyle(
                               fontSize: 10,
-                              color: ShopFrontendTheme.contrastOn(theme.primaryColor),
+                              color: ShopFrontendTheme.contrastOn(
+                                theme.primaryColor,
+                              ),
                               fontWeight: FontWeight.bold,
                             ),
                           ),

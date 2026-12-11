@@ -14,6 +14,7 @@ class PreArrivalPalette {
   final Color accent, ink, paper, card;
   final String fontFamily;
   final bool overridden;
+  Color get border => Color.alphaBlend(ink.withValues(alpha: .17), card);
   Color get onAccent =>
       accent.computeLuminance() > .43 ? const Color(0xFF20242D) : Colors.white;
   static double contrast(Color a, Color b) {

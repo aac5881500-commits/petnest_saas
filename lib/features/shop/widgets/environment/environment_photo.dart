@@ -31,9 +31,14 @@ class EnvironmentPhoto extends StatelessWidget {
       }
     }
     final id = EnvironmentBuiltinPhotos.id(imageUrl);
-    final placeholder = const ColoredBox(
-      color: Color(0xfff5efE5),
-      child: Center(child: Icon(Icons.image_outlined)),
+    final placeholder = ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Center(
+        child: Icon(
+          Icons.image_outlined,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
     );
     if (id == null) {
       return Image.network(

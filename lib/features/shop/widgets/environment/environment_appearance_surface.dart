@@ -104,6 +104,7 @@ class _EnvironmentAppearanceSurfaceState
     final font = appearance.fontFamily;
     final scheme = oldTheme.colorScheme.copyWith(
       primary: resolved.primaryColor,
+      surface: resolved.cardColor,
       onSurface: resolved.textColor,
     );
     final local = oldTheme.copyWith(

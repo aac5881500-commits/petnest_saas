@@ -109,7 +109,7 @@ class BookingDateSection extends StatelessWidget {
         ),
       );
     }
-    if (style == 'cream' || style == 'house') {
+    if (style == 'cream' || style == 'house' || style == 'soft') {
       final cream = style == 'cream';
       Widget field(String label, DateTime? date) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,

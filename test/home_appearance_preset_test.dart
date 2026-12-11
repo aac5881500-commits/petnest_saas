@@ -142,8 +142,9 @@ void main() {
       expect(homeAppearancePresets.map((p) => p.id), [
         'creamOrange',
         'catDiary',
+        'warm',
       ]);
-      expect(legacyHomeAppearancePresets, hasLength(6));
+      expect(legacyHomeAppearancePresets, hasLength(5));
       expect(homeAppearancePresetById('missing'), isNull);
       expect(
         homeAppearancePresetStatus(presetId: null, draft: current),

@@ -44,6 +44,7 @@ void main() {
       expect(homeAppearancePresets.map((p) => p.id), [
         'creamOrange',
         'catDiary',
+        'warm',
       ]);
       expect(homeAppearancePresetById('storybookCottage')?.name, '繪本小屋');
     },

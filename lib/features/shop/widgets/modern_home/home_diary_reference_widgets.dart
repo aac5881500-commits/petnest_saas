@@ -1,3 +1,4 @@
+import 'home_diary_heading_scope.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/models/home_storybook_setting.dart';
 import '../../../../core/models/home_theme_model.dart';
@@ -117,16 +118,17 @@ class HomeDiaryDoor extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontFamily: theme.storybook.diary.fontFamily,
-                        fontFamilyFallback: const ['NotoSansTC'],
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: theme.textColor,
+                    if (!HomeDiaryHeadingScope.matches(context, title))
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: theme.storybook.diary.fontFamily,
+                          fontFamilyFallback: const ['NotoSansTC'],
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: theme.textColor,
+                        ),
                       ),
-                    ),
                     if (subtitle.isNotEmpty)
                       Text(
                         subtitle,

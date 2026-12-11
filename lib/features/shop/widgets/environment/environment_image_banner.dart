@@ -81,7 +81,7 @@ class EnvironmentImageBanner extends StatelessWidget {
               children: [
                 const ColoredBox(color: Colors.black),
                 imageUrl.trim().isEmpty
-                    ? _placeholder()
+                    ? _placeholder(context)
                     : EnvironmentPhoto(
                         imageUrl: imageUrl,
                         fit: imageFit,
@@ -127,13 +127,13 @@ class EnvironmentImageBanner extends StatelessWidget {
     );
   }
 
-  Widget _placeholder() {
-    return const ColoredBox(
-      color: Color(0xFFF5EBDD),
+  Widget _placeholder(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
       child: Center(
         child: Icon(
           Icons.image_not_supported_rounded,
-          color: Color(0xFFB87535),
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );

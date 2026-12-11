@@ -76,8 +76,8 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 1300));
     await tester.pumpAndSettle();
     expect(
-      tester.getTopLeft(find.text('本次住宿計畫')).dy,
-      lessThan(tester.getTopLeft(find.text('date-slot')).dy),
+      tester.getTopLeft(find.text('pets-slot')).dy,
+      lessThan(tester.getTopLeft(find.text('本次住宿計畫')).dy),
     );
     expect(tester.takeException(), isNull);
   });

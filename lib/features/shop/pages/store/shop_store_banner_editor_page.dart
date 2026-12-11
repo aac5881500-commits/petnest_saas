@@ -1425,6 +1425,7 @@ class _ImagePanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: <Widget>[
+        const Text('建議使用沒有文字的照片，文字可在下方欄位輸入'),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: const Text(

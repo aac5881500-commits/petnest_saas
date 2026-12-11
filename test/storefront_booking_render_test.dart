@@ -61,28 +61,32 @@ Widget stayStep(
   int step, {
   BookingPageAppearance activeAppearance = appearance,
   VoidCallback? onNext,
+  VoidCallback? onCalendar,
+  VoidCallback? onPet,
+  bool hasDates = true,
+  bool hasPet = true,
 }) {
   final content = step == 1
       ? BookingArrivalLayout(
           style: activeAppearance.style,
           shopName: shopName,
-          hasDates: true,
-          petCount: 1,
-          dateLabel: '2/15 → 2/17・2 晚',
+          hasDates: hasDates,
+          petCount: hasPet ? 1 : 0,
+          dateLabel: hasDates ? '2/15 → 2/17・2 晚' : '尚未選擇入住與退房日',
           dateSection: BookingDateSection(
             shopName: shopName,
             bookingEnabled: true,
             theme: theme,
-            startDate: arrival,
-            endDate: departure,
-            nights: 2,
-            onOpenCalendar: () {},
+            startDate: hasDates ? arrival : null,
+            endDate: hasDates ? departure : null,
+            nights: hasDates ? 2 : 0,
+            onOpenCalendar: onCalendar ?? () {},
           ),
           petsSection: BookingPetSection(
             shopId: 'example',
-            selectedPetIds: const ['mochi'],
+            selectedPetIds: hasPet ? const ['mochi'] : const [],
             onPetsLoaded: (_) {},
-            onTogglePet: (_, _) {},
+            onTogglePet: (_, _) => onPet?.call(),
             theme: theme,
             petsStream: Stream.value(pets),
             isLoggedIn: true,
@@ -137,6 +141,7 @@ Widget stayStep(
                   : step == 2
                   ? '下一步：確認費用'
                   : '下一步：填寫資料',
+              enabled: step != 1 || (hasDates && hasPet),
               onPressed: onNext ?? () {},
             ),
           ),

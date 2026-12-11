@@ -10,6 +10,7 @@ class BookingCalendarSettings extends StatefulWidget {
   const BookingCalendarSettings({
     super.key,
     required this.appearance,
+    this.allowedStyles,
     required this.enabled,
     required this.onStyle,
     required this.onPresentation,
@@ -18,6 +19,7 @@ class BookingCalendarSettings extends StatefulWidget {
     required this.onColors,
   });
   final BookingPageAppearance appearance;
+  final List<String>? allowedStyles;
   final HomeThemeModel pageTheme;
   final void Function(String, int, int) onColors;
   final bool enabled;
@@ -191,17 +193,18 @@ class _BookingCalendarSettingsState extends State<BookingCalendarSettings> {
         const SizedBox(height: 8),
         const Text('選擇整套日期介面：版面、資訊排列與操作方式一起切換。'),
         const SizedBox(height: 20),
-        choices(
-          '瀏覽分類',
-          const {'month': '整月', 'week': '週／分組'},
-          _category ??
-              (BookingPageAppearance.monthCalendarStyles.contains(
-                    a.calendarStyle,
-                  )
-                  ? 'month'
-                  : 'week'),
-          (value) => setState(() => _category = value),
-        ),
+        if (widget.allowedStyles == null)
+          choices(
+            '瀏覽分類',
+            const {'month': '整月', 'week': '週／分組'},
+            _category ??
+                (BookingPageAppearance.monthCalendarStyles.contains(
+                      a.calendarStyle,
+                    )
+                    ? 'month'
+                    : 'week'),
+            (value) => setState(() => _category = value),
+          ),
         Text(
           '目前使用：${BookingPageAppearance.calendarStyles[a.calendarStyle]}',
           style: Theme.of(context).textTheme.bodySmall,
@@ -275,6 +278,7 @@ class _BookingCalendarSettingsState extends State<BookingCalendarSettings> {
                     ),
                   }.entries.where(
                     (entry) =>
+                        widget.allowedStyles?.contains(entry.key) ??
                         (category == 'month'
                                 ? BookingPageAppearance.monthCalendarStyles
                                 : BookingPageAppearance.weekCalendarStyles)

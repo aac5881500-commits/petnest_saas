@@ -106,6 +106,66 @@ class _BookingPetSectionState extends State<BookingPetSection> {
     });
   }
 
+  Widget _petChoices(
+    BuildContext context,
+    List<Map<String, dynamic>> pets,
+    HomeThemeModel theme,
+  ) {
+    final style = BookingAppearanceScope.of(context).style;
+    final choices = pets.map((Map<String, dynamic> pet) {
+      final String petId = (pet['petId'] ?? '').toString();
+      final bool selected = widget.selectedPetIds.contains(petId);
+
+      if (const ['soft', 'editorial'].contains(style)) {
+        return BookingPetChoice(
+          pet: pet,
+          selected: selected,
+          theme: theme,
+          portrait: style == 'soft',
+          onSelected: (value) => widget.onTogglePet(petId, value),
+        );
+      }
+      return FilterChip(
+        avatar: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+          backgroundImage:
+              (pet['photoUrl'] != null && pet['photoUrl'].toString().isNotEmpty)
+              ? NetworkImage(pet['photoUrl'])
+              : null,
+          child: (pet['photoUrl'] == null || pet['photoUrl'].toString().isEmpty)
+              ? const Icon(Icons.pets, size: 16)
+              : null,
+        ),
+        label: Text(
+          pet['name'] ?? '未命名',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            color: theme.textColor,
+          ),
+        ),
+        selected: selected,
+        selectedColor: Theme.of(context).colorScheme.primaryContainer,
+        checkmarkColor: Theme.of(context).colorScheme.primary,
+        side: BorderSide(
+          color: selected
+              ? Theme.of(context).colorScheme.primary
+              : theme.cardBorderColor,
+        ),
+        onSelected: (bool value) {
+          widget.onTogglePet(petId, value);
+        },
+      );
+    }).toList();
+    if (style == 'soft') {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(spacing: 8, children: choices),
+      );
+    }
+    return Wrap(spacing: 8, runSpacing: 8, children: choices);
+  }
+
   @override
   Widget build(BuildContext context) {
     final HomeThemeModel theme = widget.theme;
@@ -257,75 +317,7 @@ class _BookingPetSectionState extends State<BookingPetSection> {
                               onToggle: widget.onTogglePet,
                             )
                           else
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: pets.map((Map<String, dynamic> pet) {
-                                final String petId = (pet['petId'] ?? '')
-                                    .toString();
-                                final bool selected = widget.selectedPetIds
-                                    .contains(petId);
-
-                                if (const ['soft', 'editorial'].contains(
-                                  BookingAppearanceScope.of(context).style,
-                                )) {
-                                  return BookingPetChoice(
-                                    pet: pet,
-                                    selected: selected,
-                                    theme: theme,
-                                    portrait:
-                                        BookingAppearanceScope.of(
-                                          context,
-                                        ).style ==
-                                        'soft',
-                                    onSelected: (value) =>
-                                        widget.onTogglePet(petId, value),
-                                  );
-                                }
-                                return FilterChip(
-                                  avatar: CircleAvatar(
-                                    backgroundColor: Theme.of(
-                                      context,
-                                    ).colorScheme.outlineVariant,
-                                    backgroundImage:
-                                        (pet['photoUrl'] != null &&
-                                            pet['photoUrl']
-                                                .toString()
-                                                .isNotEmpty)
-                                        ? NetworkImage(pet['photoUrl'])
-                                        : null,
-                                    child:
-                                        (pet['photoUrl'] == null ||
-                                            pet['photoUrl'].toString().isEmpty)
-                                        ? const Icon(Icons.pets, size: 16)
-                                        : null,
-                                  ),
-                                  label: Text(
-                                    pet['name'] ?? '未命名',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      color: theme.textColor,
-                                    ),
-                                  ),
-                                  selected: selected,
-                                  selectedColor: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                  checkmarkColor: Theme.of(
-                                    context,
-                                  ).colorScheme.primary,
-                                  side: BorderSide(
-                                    color: selected
-                                        ? Theme.of(context).colorScheme.primary
-                                        : theme.cardBorderColor,
-                                  ),
-                                  onSelected: (bool value) {
-                                    widget.onTogglePet(petId, value);
-                                  },
-                                );
-                              }).toList(),
-                            ),
+                            _petChoices(context, pets, theme),
                         ],
                       );
                     },

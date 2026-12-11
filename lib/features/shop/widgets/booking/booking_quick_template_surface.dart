@@ -23,6 +23,10 @@ class BookingQuickTemplateSurface extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        dates,
+        const SizedBox(height: 12),
+        pets,
+        const SizedBox(height: 18),
         if (cream) ...[
           const BookingCreamHeader(step: 1),
         ] else ...[
@@ -50,12 +54,7 @@ class BookingQuickTemplateSurface extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 22),
-        const SizedBox(height: 12),
-        pets,
-        const SizedBox(height: 20),
-        dates,
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Container(
           padding: EdgeInsets.all(cream ? 10 : 4),
           decoration: BoxDecoration(

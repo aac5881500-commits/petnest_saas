@@ -301,7 +301,9 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
                               color: PreArrivalAppearanceScope.of(context).card,
                               borderRadius: BorderRadius.circular(24),
                               border: Border.all(
-                                color: const Color(0xFFD5E8DF),
+                                color: PreArrivalAppearanceScope.of(
+                                  context,
+                                ).border,
                               ),
                             ),
                             child: Column(
@@ -356,7 +358,10 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
                                       color: PreArrivalAppearanceScope.of(
                                         context,
                                       ).accent,
-                                      backgroundColor: Colors.white,
+                                      backgroundColor:
+                                          PreArrivalAppearanceScope.of(
+                                            context,
+                                          ).card,
                                     ),
                                   ),
                                   const SizedBox(height: 10),
@@ -499,7 +504,7 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
           side: BorderSide(
             color: checked
                 ? PreArrivalAppearanceScope.of(context).accent
-                : const Color(0xFFE5E8E1),
+                : PreArrivalAppearanceScope.of(context).border,
             width: checked ? 2 : 1,
           ),
         ),
@@ -523,7 +528,7 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
                         '$number',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white,
+                          color: PreArrivalAppearanceScope.of(context).onAccent,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -534,7 +539,9 @@ class _PreArrivalGuidePageState extends State<PreArrivalGuidePage> {
                           : Icons.radio_button_unchecked_rounded,
                       color: checked
                           ? PreArrivalAppearanceScope.of(context).accent
-                          : const Color(0xFFADB9B0),
+                          : PreArrivalAppearanceScope.of(
+                              context,
+                            ).ink.withValues(alpha: .45),
                       size: 24,
                     ),
                   ],

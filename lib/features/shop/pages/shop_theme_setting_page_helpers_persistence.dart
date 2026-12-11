@@ -301,7 +301,16 @@ extension _ShopThemeSettingPagePersistence on _ShopThemeSettingPageState {
 
             ..._modernBannerFrame.toMap(),
 
-            'themeColors': _modernTheme.toMap(),
+            'themeColors': {
+              ..._modernTheme.toMap(),
+              // Firestore merges nested leaves. Remove old explicit overrides
+              // when the shop switches to linked button colors.
+              if (_modernTheme.buttonFollowsPrimary)
+                'buttonBackgroundColor': FieldValue.delete(),
+              'buttonTextMode': _modernTheme.buttonTextMode,
+              if (_modernTheme.buttonTextMode != 'custom')
+                'buttonTextColor': FieldValue.delete(),
+            },
 
             ..._brandStyle.toMap(),
             'homeSectionOrder': _homeSectionOrder,

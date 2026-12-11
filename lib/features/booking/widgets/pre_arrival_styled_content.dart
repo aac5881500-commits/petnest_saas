@@ -518,9 +518,11 @@ class PreArrivalStyledContent extends StatelessWidget {
                 ? accent.withValues(alpha: .22)
                 : const Color(0xFFEBD8C4)),
           ),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Color(0x146E482A),
+              color: palette?.overridden == true
+                  ? Colors.black.withAlpha(20)
+                  : const Color(0x146E482A),
               blurRadius: 8,
               offset: Offset(0, 3),
             ),
@@ -544,7 +546,13 @@ class PreArrivalStyledContent extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Icon(Icons.circle, color: Color(0xFFC9996B), size: 8),
+                  child: Icon(
+                    Icons.circle,
+                    color: palette?.overridden == true
+                        ? accent
+                        : const Color(0xFFC9996B),
+                    size: 8,
+                  ),
                 ),
                 Expanded(
                   child: Container(

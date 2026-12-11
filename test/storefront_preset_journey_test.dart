@@ -13,6 +13,8 @@ import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/booking/pages/booking_success_page.dart';
 import 'package:petnest_saas/features/booking/widgets/booking_success_content.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_arrival_layout.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_date_section.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_pet_choice.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_entry_service_card.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_room_type_options.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_step_widgets.dart';
@@ -24,7 +26,11 @@ import 'home_storybook_test.dart' show fixture;
 import 'storefront_booking_render_test.dart' as booking;
 
 // Real storefront widgets, with local room, pet and date fixtures in place of Firebase.
-Widget storefront(String presetId) {
+Widget storefront(
+  String presetId, {
+  required VoidCallback onCalendar,
+  required VoidCallback onPet,
+}) {
   final preset = homeAppearancePresetById(presetId)!;
   final draft = preset.apply(fixture());
   final suite = StorefrontTemplateSuite.suites[presetId]!;
@@ -41,30 +47,46 @@ Widget storefront(String presetId) {
   void open(BuildContext context, WidgetBuilder builder) => Navigator.of(
     context,
   ).push(storefrontPageRoute<void>(context, builder: builder));
-  Widget stay(BuildContext context, int step) => booking.stayStep(
-    tokens.home,
-    step,
-    activeAppearance: look,
-    onNext: () {
-      if (step < 3) {
-        open(context, (c) => stay(c, step + 1));
-      } else {
-        open(
-          context,
-          (_) => BookingSuccessPage(
-            shopId: 'example',
-            shopName: booking.shopName,
-            appearance: look,
-            roomTypeName: '森林套房',
-            startDate: booking.arrival,
-            endDate: booking.departure,
-            petCount: 1,
-            totalPrice: 2400,
-          ),
-        );
-      }
-    },
-  );
+  Widget stay(BuildContext context, int step) {
+    var hasDates = false, hasPet = false;
+    return StatefulBuilder(
+      builder: (context, change) => booking.stayStep(
+        tokens.home,
+        step,
+        activeAppearance: look,
+        hasDates: hasDates,
+        hasPet: hasPet,
+        onCalendar: () {
+          onCalendar();
+          change(() => hasDates = true);
+        },
+        onPet: () {
+          onPet();
+          change(() => hasPet = !hasPet);
+        },
+        onNext: () {
+          if (step < 3) {
+            open(context, (c) => stay(c, step + 1));
+          } else {
+            open(
+              context,
+              (_) => BookingSuccessPage(
+                shopId: 'example',
+                shopName: booking.shopName,
+                appearance: look,
+                roomTypeName: '森林套房',
+                startDate: booking.arrival,
+                endDate: booking.departure,
+                petCount: 1,
+                totalPrice: 2400,
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   Widget details(BuildContext context) => Scaffold(
     body: RoomTypeDetailContent(
       roomType: booking.room,
@@ -115,7 +137,8 @@ Widget storefront(String presetId) {
 }
 
 void main() {
-  for (final id in ['catDiary', 'creamOrange']) {
+  for (final preset in homeAppearancePresets) {
+    final id = preset.id;
     testWidgets(
       '$id follows the published preset through room, stay and daycare screens',
       (tester) async {
@@ -138,10 +161,15 @@ void main() {
             }
           });
         }
+        var dateTaps = 0, petTaps = 0;
         final app = MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: ThemeData(fontFamily: 'jfOpenHuninn'),
-          home: storefront(id),
+          home: storefront(
+            id,
+            onCalendar: () => dateTaps++,
+            onPet: () => petTaps++,
+          ),
         );
         await tester.pumpWidget(RepaintBoundary(key: boundary, child: app));
         await tester.pumpAndSettle();
@@ -211,6 +239,54 @@ void main() {
         await tap(find.text('我要預約'));
         final arrival = find.byType(BookingArrivalLayout);
         await check('stay-1', arrival);
+        for (final size in [const Size(390, 700), const Size(360, 640)]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          final initial = tester.widget<BookingArrivalLayout>(arrival);
+          expect(initial.hasDates, isFalse);
+          expect(initial.petCount, 0);
+          await check(
+            'stay-1-empty-${size.width.toInt()}x${size.height.toInt()}',
+            arrival,
+          );
+          final specificDate = find.byKey(
+            const ValueKey('template-date-control'),
+          );
+          final date = specificDate.evaluate().isNotEmpty
+              ? specificDate
+              : find.descendant(
+                  of: find.byType(BookingDateSection),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is ButtonStyleButton && w.onPressed != null,
+                  ),
+                );
+          final petTile = find.byKey(const ValueKey('template-pet-mochi'));
+          final pet = petTile.evaluate().isNotEmpty
+              ? petTile
+              : find.byType(BookingPetChoice);
+
+          expect(
+            date.hitTestable(),
+            findsAtLeastNWidgets(1),
+            reason: '$id date at $size',
+          );
+          expect(pet.hitTestable(), findsOneWidget, reason: '$id pet at $size');
+          final previousDates = dateTaps, previousPets = petTaps;
+          await tester.tap(date.hitTestable().first);
+          await tester.tap(pet.hitTestable());
+          expect(dateTaps, previousDates + 1);
+          expect(petTaps, previousPets + 1);
+          await tester.pumpAndSettle();
+          expect(tester.widget<BookingArrivalLayout>(arrival).hasDates, isTrue);
+          expect(tester.widget<BookingArrivalLayout>(arrival).petCount, 1);
+          if (size.width == 390) {
+            await tester.pageBack();
+            await tester.pumpAndSettle();
+            await tap(find.text('我要預約'));
+          }
+        }
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
         expect(
           tester.widget<BookingArrivalLayout>(arrival).style,
           suite.bookingStyle,

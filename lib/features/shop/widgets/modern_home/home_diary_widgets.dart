@@ -80,8 +80,12 @@ class HomeDiaryCover extends StatelessWidget {
             ? 2
             : setting.coverPhotoAspect,
         child: imageProvider != null
-            ? Image(image: imageProvider!, fit: BoxFit.cover)
-            : sectionPhoto(imageUrl),
+            ? Image(
+                image: imageProvider!,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+              )
+            : sectionPhoto(imageUrl, alignment: Alignment.center),
       ),
     );
     final photo =
@@ -242,7 +246,7 @@ class HomeDiaryChapter extends StatelessWidget {
       inset: surface == 'plain' ? 0 : theme.storybook.padding,
       children: [
         heading,
-        HomeDiaryHeadingScope(child: child),
+        HomeDiaryHeadingScope(title: title, child: child),
       ],
     );
   }

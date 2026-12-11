@@ -49,7 +49,8 @@ import 'package:petnest_saas/core/services/daycare_settings_service.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
 import 'package:petnest_saas/core/models/home_quick_action_setting.dart';
 import 'package:petnest_saas/core/models/home_shortcut_gate.dart';
-import 'package:petnest_saas/core/services/storefront_access.dart';
+import 'package:petnest_saas/features/shop/widgets/modern_home/home_store_catalog.dart';
+import 'package:petnest_saas/core/services/shop_chat_service.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/home_quick_action_bar.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/home_layout_canvas.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/modern_home_about_section.dart';
@@ -210,8 +211,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
   late final StreamSubscription<DaycareSettingsModel> _daycareSettingsSub;
   DaycareSettingsModel? _daycareSettings;
   final ScrollController _homeScroll = ScrollController();
-  final ValueNotifier<Rect?> _menuRect = ValueNotifier<Rect?>(null);
-  final ValueNotifier<Rect?> _contactRect = ValueNotifier<Rect?>(null);
   bool _canOpenAdmin = false;
   String _selectedNavId = FrontendNavigationRegistry.homeId;
 
@@ -456,8 +455,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     _reviewsSub.cancel();
     _daycareSettingsSub.cancel();
     _homeScroll.dispose();
-    _menuRect.dispose();
-    _contactRect.dispose();
     super.dispose();
   }
 
@@ -602,8 +599,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
       visible: _canOpenAdmin || embeddedPreview,
       persistPosition: allowNavigation && userId.isNotEmpty,
       allowNavigation: allowNavigation,
-      peerRect: _contactRect,
-      ownRect: _menuRect,
       onPlatform: () {
         if (!allowNavigation) {
           return;
@@ -706,9 +701,11 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Map<String, dynamic>?>(
+    return HomeStoreCatalogBuilder(
+      key: ValueKey(widget.shopId),
+      shopId: widget.shopId,
       stream: _shopStream,
-      builder: (context, snapshot) {
+      builder: (context, snapshot, catalog) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -917,11 +914,11 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           hasContent: faqItems.isNotEmpty,
         );
         final HomeInfoSectionPhase reviewPhase = resolveHomeInfoPhase(
-          showOnHome: true,
+          showOnHome: informationSections.reviews.showOnHome,
           editorPreview: editorPreview,
           ready: _reviewsReady,
           failed: _reviewsFailed,
-          hasContent: true,
+          hasContent: reviewItems.isNotEmpty,
         );
         final HomeQuickBookingSectionSetting quickBookingSection =
             HomeQuickBookingSectionSetting.fromMap(
@@ -942,7 +939,18 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             modernTheme.storybook.enabled &&
             modernTheme.storybook.diary.enabled &&
             modernTheme.storybook.diary.refFlag('careServices');
-        final bool storeModuleEnabled = StorefrontAccess.isModuleEnabled(shop);
+        final unavailable = <String>{
+          if (newsItems.isEmpty || shop['showAnnouncementSection'] == false)
+            'announcements',
+          if (faqItems.isEmpty || shop['showFaqSection'] == false) 'faq',
+          if (reviewItems.isEmpty) 'reviews',
+          if (!catalog.hasEntries) 'storeEntrance',
+          if (!catalog.hasFeatured) 'featured',
+        };
+        final sharedCards = sharedEntryJoinedIds(
+          section: sharedEntry,
+          rooms: roomSection,
+        ).where((id) => editorPreview || !unavailable.contains(id)).toList();
         final HomeQuickActionSetting quickActions =
             HomeQuickActionSetting.fromMap(
               modernAppearance[HomeQuickActionSetting.mapKey],
@@ -972,9 +980,9 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               (editorPreview || faqItems.isNotEmpty) &&
               homeInfoOccupiesSection(faqPhase) &&
               visibility.shows(HomeSharedEntrySources.faq),
-          showReviews: !informationSections.reviews.overlaysBanner(
-            banners.isNotEmpty,
-          ),
+          showReviews:
+              homeInfoOccupiesSection(reviewPhase) &&
+              !informationSections.reviews.overlaysBanner(banners.isNotEmpty),
           showQuickBooking:
               visibility.shows(HomeSharedEntrySources.quickBooking) &&
               homeQuickBookingVisible(
@@ -985,16 +993,18 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               ),
           showServices: showStayServiceStrip,
           showFeatured:
-              storeModuleEnabled && storeHomeSetting.showFeaturedProducts,
+              (catalog.hasFeatured || (editorPreview && catalog.entitled)) &&
+              storeHomeSetting.showFeaturedProducts,
           showStoreEntrance:
-              storeModuleEnabled && storeHomeSetting.showStoreBanner,
+              (catalog.hasEntries || (editorPreview && catalog.entitled)) &&
+              storeHomeSetting.showStoreBanner,
           showRooms: visibility.shows(HomeSharedEntrySources.rooms),
           showFacilities:
               environmentVisible &&
               visibility.shows(HomeSharedEntrySources.facilities),
           showAbout:
               aboutVisible && visibility.shows(HomeSharedEntrySources.about),
-          showSharedEntries: sharedEntry.enabled,
+          showSharedEntries: sharedEntry.enabled && sharedCards.isNotEmpty,
         );
         if (!editorPreview && visibleSections.remove('dailyCare')) {
           visibleSections.insert(
@@ -1023,7 +1033,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                 )) &&
             (target != 'faq' || faqPhase == HomeInfoSectionPhase.ready) &&
             (target != 'policy' || policyPhase == HomeInfoSectionPhase.ready);
-        final effectiveStoreSetting = attached
+        final effectiveStoreSetting = attached && catalog.hasEntries
             ? storeHomeSetting
             : storeHomeSetting.copyWith(
                 storeEntryPlacement: HomeStorePlacement.standalone,
@@ -1047,45 +1057,59 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
         if (combineStore) visibleSections.remove('storeEntrance');
 
         Widget sectionBody(String sectionId) {
-          Widget module(String id) => _homeSection(
-            sectionId: id,
-            shop: shop,
-            shopName: shopName,
-            headerSubtitle: headerSubtitle,
-            brandStyle: brandStyle,
-            logoUrl: logoUrl,
-            theme: modernTheme,
-            facilityKeys: facilityKeys,
-            banners: banners,
-            storeHomeSetting: effectiveStoreSetting,
-            frameSetting: bannerFrameSetting,
-            useBottomBar: useBottomBar,
-            roomSection: roomSection,
-            environmentIntro: environmentIntro,
-            environmentSection: environmentSection,
-            aboutSection: aboutSection,
-            displayStyles: HomeDisplayStyleSetting.fromMap(
-              modernAppearance[HomeDisplayStyleSetting.mapKey],
-            ),
-            newsSection: newsSection,
-            newsItems: newsItems,
-            newsPhase: newsPhase,
-            informationSections: informationSections,
-            policySnapshot: policySnapshot,
-            faqItems: faqItems,
-            reviewItems: reviewItems,
-            policyPhase: policyPhase,
-            faqPhase: faqPhase,
-            reviewPhase: reviewPhase,
-            showEnvironmentService: false,
-            showAboutService: stayServiceShowsAbout(aboutSection),
-            quickBookingSection: quickBookingSection,
-            accommodationAvailable: accommodationAvailable,
-            daycareAvailable: daycareAvailable,
-            quickActionBar: quickActionBar,
-            quickActionsAtStart: quickActions.atStart,
-            sharedEntry: sharedEntry,
-          );
+          Widget module(String id) {
+            if (editorPreview && unavailable.contains(id)) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  '此區塊目前不會顯示給客人',
+                  style: TextStyle(color: modernTheme.secondaryTextColor),
+                ),
+              );
+            }
+            return _homeSection(
+              sectionId: id,
+              shop: shop,
+              shopName: shopName,
+              headerSubtitle: headerSubtitle,
+              brandStyle: brandStyle,
+              logoUrl: logoUrl,
+              theme: modernTheme,
+              facilityKeys: facilityKeys,
+              banners: banners,
+              storeHomeSetting: effectiveStoreSetting,
+              frameSetting: bannerFrameSetting,
+              useBottomBar: useBottomBar,
+              roomSection: roomSection,
+              environmentIntro: environmentIntro,
+              environmentSection: environmentSection,
+              aboutSection: aboutSection,
+              displayStyles: HomeDisplayStyleSetting.fromMap(
+                modernAppearance[HomeDisplayStyleSetting.mapKey],
+              ),
+              newsSection: newsSection,
+              newsItems: newsItems,
+              newsPhase: newsPhase,
+              informationSections: informationSections,
+              policySnapshot: policySnapshot,
+              faqItems: faqItems,
+              reviewItems: reviewItems,
+              policyPhase: policyPhase,
+              faqPhase: faqPhase,
+              reviewPhase: reviewPhase,
+              showEnvironmentService: false,
+              showAboutService: stayServiceShowsAbout(aboutSection),
+              quickBookingSection: quickBookingSection,
+              accommodationAvailable: accommodationAvailable,
+              daycareAvailable: daycareAvailable,
+              quickActionBar: quickActionBar,
+              quickActionsAtStart: quickActions.atStart,
+              sharedEntry: sharedEntry,
+              sharedCards: sharedCards,
+              catalog: catalog,
+            );
+          }
+
           Widget content = module(sectionId);
           if (sectionId == 'policy' && combinePreparation) {
             content = HomeDiaryPreparation(
@@ -1093,9 +1117,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               faq: module('faq'),
             );
           }
-          if (sectionId == 'featured' && combineStore) {
+          if (sectionId == 'featured' && combineStore && catalog.hasEntries) {
             final products = content;
             content = StoreEntranceBanner(
+              catalog: catalog,
               shopId: widget.shopId,
               shop: shop,
               theme: modernTheme,
@@ -1181,6 +1206,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           final side =
               HomeStorePlacement.mode(placement) == HomeStorePlacement.side;
           return StoreEntranceBanner(
+            catalog: catalog,
             shopId: widget.shopId,
             shop: shop,
             theme: modernTheme,
@@ -1240,6 +1266,28 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           theme: ShopFrontendTheme.fromHome(modernTheme),
           child: content,
         );
+        final showFloatingMenu =
+            useBottomBar &&
+            _canOpenAdmin &&
+            !embeddedPreview &&
+            showHomeShopMenu(
+              layoutCanvas: widget.layoutCanvas,
+              isPreview: widget.isPreview,
+            );
+        final extendsOverNavigation =
+            useBottomBar && !_shopInfoSetting.isFixed(useBottomBar);
+        final bottomBarHeight = extendsOverNavigation
+            ? ModernBottomNavigation.slotHeight(
+                navigation.bottomAppearance,
+                MediaQuery.paddingOf(context).bottom,
+                textScaler: MediaQuery.textScalerOf(context),
+              )
+            : 0.0;
+        final bottomInset =
+            bottomBarHeight +
+            (showFloatingMenu || ShopChatService.isFloatingEnabled(shop)
+                ? 84.0
+                : 12.0);
         if (widget.layoutCanvas) {
           final canvas = HomeDesktopLayoutFrame(
             setting: desktopLayout,
@@ -1254,6 +1302,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               useBottomBar: useBottomBar,
               sectionOrder: sectionOrder,
               visibleSectionIds: visibleSections,
+              bottomInset: bottomInset,
               spanOf: spanOf,
               buildSection: sectionBody,
             ),
@@ -1318,39 +1367,15 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, constraints) {
-                              final screenHeight = constraints.maxHeight;
-
-                              // 含精選商品與賣場 Banner 後的首頁估算高度
-                              const estimatedContentHeight = 1120.0;
-
-                              final canScroll =
-                                  estimatedContentHeight > screenHeight;
-
                               return ListView(
                                 controller: _homeScroll,
                                 primary: false,
-                                physics:
-                                    canScroll ||
-                                        useBottomBar ||
-                                        _shopInfoSetting.enabled
-                                    ? const BouncingScrollPhysics()
-                                    : const NeverScrollableScrollPhysics(),
+
                                 padding: EdgeInsets.fromLTRB(
                                   12,
                                   5,
                                   12,
-                                  useBottomBar &&
-                                          !_shopInfoSetting.isFixed(
-                                            useBottomBar,
-                                          )
-                                      ? ModernBottomNavigation.contentClearance(
-                                          navigation.bottomAppearance,
-                                          MediaQuery.paddingOf(context).bottom,
-                                          textScaler: MediaQuery.textScalerOf(
-                                            context,
-                                          ),
-                                        )
-                                      : 12,
+                                  bottomInset,
                                 ),
                                 children: <Widget>[
                                   ...buildHomeSectionRows(
@@ -1382,26 +1407,14 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                     ),
                   ),
 
-                  FloatingContactButton(
-                    shop: shop,
-                    shopId: widget.shopId,
-                    isPreview: widget.isPreview || widget.layoutCanvas,
-                    bottomBarHeight:
-                        useBottomBar && !_shopInfoSetting.isFixed(useBottomBar)
-                        ? ModernBottomNavigation.slotHeight(
-                            navigation.bottomAppearance,
-                            MediaQuery.paddingOf(context).bottom,
-                            textScaler: MediaQuery.textScalerOf(context),
-                          )
-                        : 0,
-                    peerRect: _menuRect,
-                    ownRect: _contactRect,
-                  ),
-                  if (useBottomBar &&
-                      showHomeShopMenu(
-                        layoutCanvas: widget.layoutCanvas,
-                        isPreview: widget.isPreview,
-                      ))
+                  if (!showFloatingMenu)
+                    FloatingContactButton(
+                      shop: shop,
+                      shopId: widget.shopId,
+                      isPreview: widget.isPreview || widget.layoutCanvas,
+                      bottomBarHeight: bottomBarHeight,
+                    )
+                  else
                     _shopMenuButton(
                       shop: shop,
                       shopName: shopName,
@@ -1489,7 +1502,8 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             );
           },
         },
-      if (showReviewServiceEntry(information.reviews))
+      if (_publicReviews.isNotEmpty &&
+          showReviewServiceEntry(information.reviews))
         {
           'icon': Icons.star_border_rounded,
           'title': '評價專區',
@@ -1502,7 +1516,8 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
         },
       if (showFaqServiceEntry(
         information.faq,
-        featureEnabled: shop['showFaqSection'] != false,
+        featureEnabled:
+            shop['showFaqSection'] != false && _publishedFaqs.isNotEmpty,
       ))
         {
           'icon': Icons.help_outline_rounded,
@@ -1602,17 +1617,14 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     required HomeThemeModel theme,
     required HomeRoomSectionSetting roomSection,
     required HomeSharedEntrySectionSetting sharedEntry,
+    required List<String> sharedCards,
   }) {
-    final List<String> ids = sharedEntryJoinedIds(
-      section: sharedEntry,
-      rooms: roomSection,
-    );
     final bool preview = widget.layoutCanvas || widget.isPreview;
     return ModernHomeSharedEntrySection(
       key: const Key('home-shared-entries'),
       theme: theme,
       setting: sharedEntry,
-      cardIds: ids,
+      cardIds: sharedCards,
       cardBuilder: (String id) {
         final HomeSharedEntryCardSetting card = _sharedCard(
           sharedEntry,
@@ -1816,6 +1828,8 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     required Widget quickActionBar,
     required bool quickActionsAtStart,
     required HomeSharedEntrySectionSetting sharedEntry,
+    required List<String> sharedCards,
+    required HomeStoreCatalog catalog,
   }) {
     switch (sectionId) {
       case 'header':
@@ -1899,7 +1913,8 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           frameSetting: frameSetting,
         );
         final hero =
-            !informationSections.reviews.overlaysBanner(banners.isNotEmpty)
+            !informationSections.reviews.overlaysBanner(banners.isNotEmpty) ||
+                reviewItems.isEmpty
             ? banner
             : Stack(
                 children: [
@@ -1922,11 +1937,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                         theme: theme,
                         setting: informationSections.reviews,
                         reviews: reviewItems,
-                        phase: _reviewsFailed
-                            ? HomeInfoSectionPhase.unavailable
-                            : !_reviewsReady
-                            ? HomeInfoSectionPhase.loading
-                            : HomeInfoSectionPhase.ready,
+                        phase: reviewPhase,
                         onOpen: () => _openPage(
                           theme,
                           ShopReviewListPage(
@@ -2017,6 +2028,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             newsSection.layout == HomeNewsLayouts.feature &&
             newsItems.isNotEmpty) {
           return StoreEntranceBanner(
+            catalog: catalog,
             shopId: widget.shopId,
             shop: shop,
             theme: theme,
@@ -2045,6 +2057,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             roomSection.layout != HomeRoomSectionLayouts.simpleEntry &&
             HomeRoomSectionSetting.hasPublishedRooms(_roomTypes ?? const [])) {
           return StoreEntranceBanner(
+            catalog: catalog,
             shopId: widget.shopId,
             shop: shop,
             theme: theme,
@@ -2074,9 +2087,11 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           theme: theme,
           roomSection: roomSection,
           sharedEntry: sharedEntry,
+          sharedCards: sharedCards,
         );
       case 'featured':
         return FeaturedStoreProductsSection(
+          catalog: catalog,
           shopId: widget.shopId,
           shop: shop,
           theme: theme,
@@ -2084,6 +2099,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
         );
       case 'storeEntrance':
         return StoreEntranceBanner(
+          catalog: catalog,
           shopId: widget.shopId,
           shop: shop,
           theme: theme,
@@ -2180,11 +2196,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                   layout: HomeReviewLayouts.mini,
                 ),
           reviews: reviewItems,
-          phase: _reviewsFailed
-              ? HomeInfoSectionPhase.unavailable
-              : !_reviewsReady
-              ? HomeInfoSectionPhase.loading
-              : HomeInfoSectionPhase.ready,
+          phase: reviewPhase,
           onOpen: () {
             _openPage(
               theme,
@@ -2209,6 +2221,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     required bool useBottomBar,
     required List<String> sectionOrder,
     required List<String> visibleSectionIds,
+    required double bottomInset,
     required HomeSectionSpan Function(String sectionId) spanOf,
     required Widget Function(String sectionId) buildSection,
   }) {
@@ -2253,13 +2266,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                     !_shopInfoSetting.isFixed(useBottomBar)
                 ? buildSection('shopInfo')
                 : null,
-            bottomInset: useBottomBar && !_shopInfoSetting.isFixed(useBottomBar)
-                ? ModernBottomNavigation.contentClearance(
-                    navigation.bottomAppearance,
-                    MediaQuery.paddingOf(context).bottom,
-                    textScaler: MediaQuery.textScalerOf(context),
-                  )
-                : 12,
+            bottomInset: bottomInset,
             selectedSectionId: widget.selectedSectionId,
             onSelectSection: widget.onSelectSection,
             onSectionOrderChanged: widget.onHomeSectionOrderChanged,
@@ -2279,8 +2286,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                     textScaler: MediaQuery.textScalerOf(context),
                   )
                 : 0,
-            peerRect: _menuRect,
-            ownRect: _contactRect,
           ),
         ],
       ),

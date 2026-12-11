@@ -274,7 +274,7 @@ Widget environmentIntroNetworkImage({
           return Container(
             width: width,
             height: height,
-            color: const Color(0xFFF5EBDD),
+            color: Theme.of(context).colorScheme.surface,
             child: const Center(
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
@@ -284,10 +284,10 @@ Widget environmentIntroNetworkImage({
       return Container(
         width: width,
         height: height,
-        color: const Color(0xFFF5EBDD),
-        child: const Icon(
+        color: Theme.of(context).colorScheme.surface,
+        child: Icon(
           Icons.image_not_supported_rounded,
-          color: Color(0xFFB87535),
+          color: Theme.of(context).colorScheme.primary,
         ),
       );
     },

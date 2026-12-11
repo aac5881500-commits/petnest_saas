@@ -173,6 +173,13 @@ const List<HomeAppearancePreset> homeAppearancePresets = <HomeAppearancePreset>[
     navigationLabel: '中央預約',
     apply: _applyCatDiary,
   ),
+  HomeAppearancePreset(
+    id: 'warm',
+    name: '溫暖日常',
+    description: '米杏底色、柔和綠意與圖文交錯。',
+    navigationLabel: '底部選單',
+    apply: _applyWarm,
+  ),
 ];
 
 // 舊設定仍可辨識來源，不再列於快速套用選單。
@@ -212,13 +219,6 @@ const List<HomeAppearancePreset> legacyHomeAppearancePresets =
         description: '超大房型圖片，像精品旅館官網。',
         navigationLabel: '左側導覽',
         apply: _applyBrand,
-      ),
-      HomeAppearancePreset(
-        id: 'warm',
-        name: '溫暖日常',
-        description: '米杏底色、柔和綠意與圖文交錯。',
-        navigationLabel: '底部選單',
-        apply: _applyWarm,
       ),
     ];
 
@@ -636,7 +636,7 @@ HomeAppearanceDraft _applyWarm(HomeAppearanceDraft current) {
       primary: 0xFF5A765F,
       text: 0xFF3B362F,
       secondary: 0xFF777368,
-      button: 0xFF5A765F,
+      button: null,
     ),
     rooms: _featuredRooms,
     environment: (HomeEnvironmentSectionSetting environment) =>
@@ -805,7 +805,7 @@ HomeThemeModel _theme(
   required int primary,
   required int text,
   required int secondary,
-  required int button,
+  required int? button,
 }) {
   return theme.copyWith(
     backgroundColorValue: background,
@@ -815,8 +815,8 @@ HomeThemeModel _theme(
     textColorValue: text,
     secondaryTextColorValue: secondary,
     buttonBackgroundColorValue: button,
-    buttonTextMode: 'light',
-    buttonTextColorValue: 0xFFFFFFFF,
+    buttonTextMode: button == null ? 'auto' : 'light',
+    buttonTextColorValue: button == null ? null : 0xFFFFFFFF,
     appBackgroundMode: ShopAppBackground.modeColor,
   );
 }
@@ -1099,9 +1099,9 @@ HomeAppearanceDraft _applyCreamOrange(HomeAppearanceDraft current) {
       textColorValue: 0xFF56321F,
       secondaryTextColorValue: 0xFF725643,
       appBackgroundMode: 'color',
-      buttonBackgroundColorValue: 0xFFFF8B23,
-      buttonTextMode: 'light',
-      buttonTextColorValue: 0xFFFFFFFF,
+      buttonBackgroundColorValue: null,
+      buttonTextMode: 'auto',
+      buttonTextColorValue: null,
     ),
     sectionOrder: [
       ...front,
@@ -1340,6 +1340,9 @@ HomeAppearanceDraft _applyCatDiary(HomeAppearanceDraft current) {
       actionIds: const ['phone', 'line', 'map'],
     ),
     theme: base.theme.copyWith(
+      buttonBackgroundColorValue: null,
+      buttonTextMode: 'auto',
+      buttonTextColorValue: null,
       storybook: const HomeStorybookSetting(
         enabled: true,
         heroSource: 'shop',

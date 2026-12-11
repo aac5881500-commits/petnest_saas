@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'home_desktop_layout.dart';
 import 'editorial_section_widgets.dart';
 import 'package:flutter/material.dart';
@@ -24,26 +25,55 @@ class StoreBrandBlock extends StatelessWidget {
   final String logoUrl;
   final HomeThemeModel theme;
 
-  Widget _subtitle(Color color, {double? fontSize}) => Transform.rotate(
-    key: const ValueKey('brand-subtitle-rotation'),
-    angle: style.subtitleRadians,
-    child: Text(
-      subtitle.trim(),
-      textAlign: style.flutterTextAlign,
-      maxLines: 2,
-      softWrap: true,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: style.subtitleFontFamily.isEmpty
-            ? null
-            : style.subtitleFontFamily,
-        fontSize: fontSize ?? style.subtitleFontSize,
-        height: 1.2,
-        color: style.subtitleColor(color),
-        shadows: style.textShadows,
+  Widget _subtitle(Color color, {double? fontSize}) {
+    final home = contextKind == StoreBrandDisplayContext.home;
+    final caption = subtitle.trim();
+    final textStyle = TextStyle(
+      fontFamily: style.subtitleFontFamily.isEmpty
+          ? null
+          : style.subtitleFontFamily,
+      fontSize: fontSize ?? style.subtitleFontSize,
+      height: 1.2,
+      color: style.subtitleColor(color),
+      shadows: style.textShadows,
+    );
+    final text = Transform.rotate(
+      key: const ValueKey('brand-subtitle-rotation'),
+      angle: style.subtitleRadians,
+      child: Text(
+        caption,
+        textAlign: style.flutterTextAlign,
+        maxLines: home ? 1 : 2,
+        softWrap: !home,
+        overflow: home ? TextOverflow.clip : TextOverflow.ellipsis,
+        style: textStyle,
       ),
-    ),
-  );
+    );
+    if (!home) return text;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final measurement = TextPainter(
+          text: TextSpan(
+            text: caption,
+            style: DefaultTextStyle.of(context).style.merge(textStyle),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final width = measurement.width;
+        final rotatedWidth =
+            width * math.cos(style.subtitleRadians).abs() +
+            measurement.height * math.sin(style.subtitleRadians).abs();
+        final fits =
+            !measurement.didExceedMaxLines &&
+            width <= constraints.maxWidth &&
+            rotatedWidth <= constraints.maxWidth;
+        measurement.dispose();
+        return fits ? text : const SizedBox.shrink();
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

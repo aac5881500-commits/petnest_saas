@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/environment_layout_settings.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
 import 'environment_photo.dart';
+import 'environment_appearance_surface.dart';
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 
 class EnvironmentSplitPhoto extends StatelessWidget {
   const EnvironmentSplitPhoto({
@@ -34,13 +36,16 @@ class EnvironmentSplitPhoto extends StatelessWidget {
       final minHeight = hero
           ? settings.number('heroHeight', 240, 140, 420) * (desktop ? 1.125 : 1)
           : settings.number('bannerHeight', 92, 72, 220) * (desktop ? 1.26 : 1);
-      final ink = settings.color(
-        hero ? 'heroTextColor' : 'bannerTextColor',
-        Colors.white,
-      );
+      final scope = EnvironmentAppearanceScope.of(context);
+      final pageTheme = scope?.appearance.resolve(scope.baseTheme);
       final fill = settings.color(
         hero ? 'heroFill' : 'bannerFill',
-        hero ? const Color(0xff58452e) : const Color(0xff718064),
+        pageTheme?.primaryColor ??
+            (hero ? const Color(0xff58452e) : const Color(0xff718064)),
+      );
+      final ink = settings.color(
+        hero ? 'heroTextColor' : 'bannerTextColor',
+        pageTheme == null ? Colors.white : ShopFrontendTheme.contrastOn(fill),
       );
       final text = Column(
         mainAxisSize: MainAxisSize.min,
@@ -331,7 +336,7 @@ class EnvironmentMediaStrip extends StatelessWidget {
       );
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: settings.color('equipmentFill', const Color(0xffeff0e5)),
+          color: settings.color('equipmentFill', theme.cardColor),
           borderRadius: BorderRadius.circular(settings.cardRadius),
         ),
         child: desktop
