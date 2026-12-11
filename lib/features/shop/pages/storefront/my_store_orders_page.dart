@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/my_store_orders_page.dart
 // 功能說明：會員商城訂單（與住宿訂單分開）
 
@@ -103,7 +104,8 @@ class _MyStoreOrdersPageState extends State<MyStoreOrdersPage> {
                                 onTap: () {
                                   Navigator.push(
                                     context,
-                                    MaterialPageRoute<void>(
+                                    storefrontPageRoute<void>(
+                                      context,
                                       builder: (_) => MyStoreOrderDetailPage(
                                         shopId: order.shopId,
                                         orderId: order.id,

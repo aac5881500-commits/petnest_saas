@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_editorial_design.dart';
 import 'booking_editorial_arrival.dart';
 import 'booking_appearance_scope.dart';
@@ -552,16 +553,17 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
         );
     }
     return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: ColorScheme.fromSeed(seedColor: t.primaryColor),
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.style == 'editorial'
-              ? BookingEditorial.serif
-              : BookingAppearanceScope.of(context).look.font.isEmpty
-              ? null
-              : BookingAppearanceScope.of(context).look.font,
-        ),
-      ),
+      data: ShopFrontendTheme.fromHome(t)
+          .toMaterialTheme(Theme.of(context))
+          .copyWith(
+            textTheme: Theme.of(context).textTheme.apply(
+              fontFamily: widget.style == 'editorial'
+                  ? BookingEditorial.serif
+                  : BookingAppearanceScope.of(context).look.font.isEmpty
+                  ? null
+                  : BookingAppearanceScope.of(context).look.font,
+            ),
+          ),
       child: DefaultTextStyle.merge(
         style: TextStyle(
           color: t.textColor,
@@ -578,7 +580,8 @@ class _BookingArrivalLayoutState extends State<BookingArrivalLayout> {
               ? Colors.transparent
               : t.backgroundColor,
           padding: EdgeInsets.all(widget.style == 'original' ? 0 : 8),
-          child: widget.pointsRules == null ||
+          child:
+              widget.pointsRules == null ||
                   const ['cream', 'house'].contains(widget.style)
               ? body
               : Column(

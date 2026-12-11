@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_cart_page.dart
 // 功能說明：每店獨立購物車。不扣除 currentStock。
 
@@ -404,7 +405,8 @@ class StoreCartPage extends StatelessWidget {
                                               : () {
                                                   Navigator.push(
                                                     context,
-                                                    MaterialPageRoute<void>(
+                                                    storefrontPageRoute<void>(
+                                                      context,
                                                       builder: (_) =>
                                                           StoreCheckoutPage(
                                                             shopId: shopId,

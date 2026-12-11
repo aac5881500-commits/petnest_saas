@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'booking_room_type_options.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_room_type_section.dart
 // 功能說明：前台預約房型選擇區：顯示可預約房型、剩餘房數、價格與選取狀態
@@ -134,7 +135,8 @@ class _BookingRoomTypeSectionState extends State<BookingRoomTypeSection> {
                 if (!widget.openDetailsOnSelect) return;
                 Navigator.push(
                   context,
-                  MaterialPageRoute<void>(
+                  storefrontPageRoute<void>(
+                    context,
                     builder: (_) => RoomTypeDetailPage(
                       shopId: widget.shopId,
                       roomType: type,

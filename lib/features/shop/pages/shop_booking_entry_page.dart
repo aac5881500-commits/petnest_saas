@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/services/inspection_owner_context.dart';
 import 'package:petnest_saas/core/models/pet_service_module.dart';
 import 'package:petnest_saas/features/shop/pages/services/shop_pet_service_booking_page.dart';
@@ -115,7 +116,9 @@ class ShopBookingEntryPage extends StatelessWidget {
     }
     final bool? result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute<bool>(
+      storefrontPageRoute<bool>(
+        context,
+        shopId: shopId,
         builder: (_) => ShopPolicyViewPage(
           shopId: shopId,
           theme: theme,
@@ -142,7 +145,9 @@ class ShopBookingEntryPage extends StatelessWidget {
     if (!accepted || !context.mounted) {
       return;
     }
-    final MaterialPageRoute<void> route = MaterialPageRoute<void>(
+    final MaterialPageRoute<void> route = storefrontPageRoute<void>(
+      context,
+      shopId: shopId,
       builder: (_) => ShopBookingPage(
         shopId: shopId,
         preSelectedRoomType: preSelectedRoomType,
@@ -233,7 +238,9 @@ class ShopBookingEntryPage extends StatelessWidget {
                                 fallbackIcon: Icons.nights_stay,
                                 onTap: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(
+                                  storefrontPageRoute<void>(
+                                    context,
+                                    shopId: shopId,
                                     builder: (_) => ShopBookingEntryPage(
                                       shopId: shopId,
                                       theme: theme,
@@ -252,7 +259,9 @@ class ShopBookingEntryPage extends StatelessWidget {
                                 fallbackIcon: Icons.wb_sunny_outlined,
                                 onTap: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(
+                                  storefrontPageRoute<void>(
+                                    context,
+                                    shopId: shopId,
                                     builder: (_) => ShopDaycareBookingPage(
                                       shopId: shopId,
                                       settings: settings,
@@ -269,7 +278,9 @@ class ShopBookingEntryPage extends StatelessWidget {
                                 fallbackIcon: module.icon,
                                 onTap: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(
+                                  storefrontPageRoute<void>(
+                                    context,
+                                    shopId: shopId,
                                     builder: (_) => ShopPetServiceBookingPage(
                                       shopId: shopId,
                                       module: module,
@@ -363,7 +374,9 @@ class ShopBookingEntryPage extends StatelessWidget {
                             onTap: () {
                               Navigator.push(
                                 context,
-                                MaterialPageRoute<void>(
+                                storefrontPageRoute<void>(
+                                  context,
+                                  shopId: shopId,
                                   builder: (_) => ShopDaycareBookingPage(
                                     shopId: shopId,
                                     settings: settings,

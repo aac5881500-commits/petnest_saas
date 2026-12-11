@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_checkout_page.dart
 // 功能說明：結帳：店內自取 + 共用綠界付款
 
@@ -266,7 +267,8 @@ class _StoreCheckoutPageState extends State<StoreCheckoutPage> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute<void>(
+        storefrontPageRoute<void>(
+          context,
           builder: (_) => EcpayPaymentPage(
             paymentHtml: paymentResult.paymentHtml,
             paymentUrl: paymentResult.paymentUrl,
@@ -294,7 +296,8 @@ class _StoreCheckoutPageState extends State<StoreCheckoutPage> {
   void _openOrder(String orderId, {String? preferredPaymentMethod}) {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => MyStoreOrderDetailPage(
           shopId: widget.shopId,
           orderId: orderId,

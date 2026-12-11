@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/floating_contact_button.dart
 // 功能說明：讀取店家的浮動聯絡設定，自動顯示電話、LINE、Facebook
 // 📞 前台共用浮動聯絡按鈕
@@ -610,7 +611,8 @@ class _FloatingContactButtonState extends State<FloatingContactButton> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => ShopCustomerChatPage(
           shopId: widget.shopId,
           shopName: (widget.shop['name'] ?? '').toString(),

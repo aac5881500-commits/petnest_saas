@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../../../core/models/daily_care_journal_snapshot.dart';
 import '../../../core/models/care_photo_category.dart';
 // 檔案名稱：lib/features/booking/pages/customer_daily_care_page.dart
@@ -694,7 +695,8 @@ class _CustomerDailyCarePageState extends State<CustomerDailyCarePage> {
             onPressed: () {
               Navigator.push<void>(
                 context,
-                MaterialPageRoute<void>(
+                storefrontPageRoute<void>(
+                  context,
                   builder: (_) => CustomerDailyCarePhotoPage(
                     initialCategory: CarePhotoCategory.reports,
                     shopId: widget.shopId,

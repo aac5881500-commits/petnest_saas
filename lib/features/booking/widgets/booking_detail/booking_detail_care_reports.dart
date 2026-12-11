@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/models/daily_care_date_helper.dart';
 import '../../../../core/models/daily_care_entitlement.dart';
@@ -139,7 +140,8 @@ class BookingDetailCareReports extends StatelessWidget {
                 side: BorderSide(color: theme.border),
               ),
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
+                storefrontPageRoute<void>(
+                  context,
                   builder: (_) => CustomerDailyCarePhotoPage(
                     shopId: view.shopId,
                     bookingId: bookingId,
@@ -221,7 +223,8 @@ class BookingDetailCareReports extends StatelessWidget {
                                         child: InkWell(
                                           onTap: done
                                               ? () => Navigator.of(context).push(
-                                                  MaterialPageRoute<void>(
+                                                  storefrontPageRoute<void>(
+                                                    context,
                                                     builder: (_) =>
                                                         CustomerDailyCarePage(
                                                           shopId: view.shopId,

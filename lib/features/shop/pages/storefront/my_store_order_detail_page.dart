@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../../../../core/services/line_pay_service.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/my_store_order_detail_page.dart
 // 功能說明：會員商城訂單詳情
@@ -248,7 +249,8 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
   }) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => EcpayPaymentPage(
           paymentHtml: paymentHtml,
           paymentUrl: paymentUrl,

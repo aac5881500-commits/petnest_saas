@@ -164,7 +164,11 @@ class _AdminMemberListPageState extends State<AdminMemberListPage> {
         child: Builder(builder: body),
       );
     }
-    return ShopFrontendThemeScope(shopId: widget.shopId, builder: body);
+    return ShopFrontendThemeScope(
+      applyMaterial: false,
+      shopId: widget.shopId,
+      builder: body,
+    );
   }
 }
 

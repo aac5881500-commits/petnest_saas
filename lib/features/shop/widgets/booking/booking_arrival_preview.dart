@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'booking_editorial_design.dart';
 import 'booking_calendar_dialog.dart';
 import 'booking_background_surface.dart';
@@ -83,9 +84,7 @@ class _BookingArrivalPreviewState extends State<BookingArrivalPreview> {
       appearance: a,
       frontendTheme: widget.frontendTheme,
       child: Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.fromSeed(seedColor: t.primaryColor),
-        ),
+        data: ShopFrontendTheme.fromHome(t).toMaterialTheme(Theme.of(context)),
         child: BookingBackgroundSurface(
           theme: t,
           child: Column(

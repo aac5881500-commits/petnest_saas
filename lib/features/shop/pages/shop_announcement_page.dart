@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/services/shop_intro_content_status.dart';
 // 檔案名稱：lib/features/shop/pages/shop_announcement_page.dart
 // 功能說明：客戶端最新公告：店家公告、優惠活動與點數規則
@@ -87,7 +88,8 @@ class ShopAnnouncementPage extends StatelessWidget {
                   return;
                 }
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  storefrontPageRoute<void>(
+                    context,
                     builder: (_) =>
                         ShopBookingEntryPage(shopId: shopId, theme: theme),
                   ),
@@ -230,7 +232,8 @@ class _AnnouncementList extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      storefrontPageRoute(
+                        context,
                         builder: (_) => ShopAnnouncementDetailPage(
                           data: data,
                           theme: theme,

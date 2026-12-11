@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/store/store_entrance_banner.dart
 // 功能說明：新版 Beta 首頁賣場入口：是否顯示走賣場模組；外觀走 homeAppearance。
 
@@ -91,7 +92,8 @@ class StoreEntranceBanner extends StatelessWidget {
 
   void _openStore(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreHomePage(shopId: shopId, shop: shop, theme: theme),
       ),
     );

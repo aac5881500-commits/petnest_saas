@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/booking_page_appearance.dart';
@@ -40,14 +41,7 @@ class BookingSuccessContent extends StatelessWidget {
     HomeThemeModel? fallback,
     HomeThemeModel? frontend,
   ) => a == null
-      ? (fallback ??
-            const HomeThemeModel(
-              backgroundColorValue: 0xFFF5F6FA,
-              cardColorValue: 0xFFFFFFFF,
-              cardBorderColorValue: 0xFFE0E5EF,
-              primaryColorValue: 0xFF4F6099,
-              textColorValue: 0xFF253247,
-            ))
+      ? (frontend ?? fallback ?? HomeThemeModel.modernDefault)
       : BookingArrivalLayout.themeFor(
           a.style,
           appearance: a,
@@ -64,7 +58,17 @@ class BookingSuccessContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = appearance,
-        t = resolveTheme(a, theme, frontendTheme),
+        t = resolveTheme(
+          a,
+          theme,
+          frontendTheme ??
+              context
+                  .dependOnInheritedWidgetOfExactType<
+                    ShopFrontendThemeInherited
+                  >()
+                  ?.theme
+                  .home,
+        ),
         cream = a?.style == 'cream',
         editorial = a?.style == 'editorial';
     TextStyle text(double size, {bool bold = false}) => TextStyle(
@@ -263,12 +267,15 @@ class BookingSuccessContent extends StatelessWidget {
                   icon: const Icon(Icons.receipt_long_outlined, size: 20),
                   label: Text(
                     bookingId?.trim().isNotEmpty == true ? '查看此訂單' : '查看訂單',
-                    style: text(17, bold: true).copyWith(color: Colors.white),
+                    style: text(
+                      17,
+                      bold: true,
+                    ).copyWith(color: t.buttonForegroundColor),
                   ),
                   style: ElevatedButton.styleFrom(
                     elevation: 0,
-                    backgroundColor: t.primaryColor,
-                    foregroundColor: Colors.white,
+                    backgroundColor: t.buttonBackgroundColor,
+                    foregroundColor: t.buttonForegroundColor,
                     minimumSize: const Size.fromHeight(50),
                     padding: const EdgeInsets.symmetric(
                       vertical: 14,

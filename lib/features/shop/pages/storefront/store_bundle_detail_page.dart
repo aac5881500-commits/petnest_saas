@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_bundle_detail_page.dart
 // 功能說明：套裝優惠內容與加入購物車
 
@@ -60,7 +61,8 @@ class _StoreBundleDetailPageState extends State<StoreBundleDetailPage> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute<void>(
+                storefrontPageRoute<void>(
+                  context,
                   builder: (_) => StoreCartPage(
                     shopId: widget.shopId,
                     shop: widget.shop,

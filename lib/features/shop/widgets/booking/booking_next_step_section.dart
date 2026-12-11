@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'booking_appearance_scope.dart';
 import 'booking_editorial_design.dart';
 // 檔案名稱：lib/features/shop/widgets/booking/booking_next_step_section.dart
@@ -223,7 +224,8 @@ class BookingNextStepSection extends StatelessWidget {
                   if (!context.mounted) return;
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    storefrontPageRoute(
+                      context,
                       builder: (_) => BookingFormPage(
                         shopId: shopId,
                         appearance: appearance,

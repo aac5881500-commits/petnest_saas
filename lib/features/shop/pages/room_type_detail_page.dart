@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../widgets/room/room_intro_typography.dart';
 import 'package:petnest_saas/core/models/room_intro_look.dart';
 import '../widgets/room/room_intro_facts.dart';
@@ -93,7 +94,8 @@ class RoomTypeDetailPage extends StatelessWidget {
                 label: const Text('比較房型'),
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute<void>(
+                  storefrontPageRoute<void>(
+                    context,
                     builder: (_) => ShopRoomComparisonPage(
                       shopId: shopId,
                       theme: theme,
@@ -114,7 +116,8 @@ class RoomTypeDetailPage extends StatelessWidget {
   VoidCallback _openBooking(BuildContext context) => () {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => ShopBookingPage(
           shopId: shopId,
           theme: theme,

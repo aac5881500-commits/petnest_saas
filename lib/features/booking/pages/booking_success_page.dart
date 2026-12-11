@@ -1,3 +1,5 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import '../widgets/booking_detail/booking_detail_view_data.dart';
 import '../widgets/booking_success_content.dart';
 import 'package:petnest_saas/core/models/booking_page_appearance.dart';
@@ -43,11 +45,13 @@ class BookingSuccessPage extends StatelessWidget {
   final Map<String, dynamic>? bookingSnapshot;
   @override
   Widget build(BuildContext context) {
-    final t = BookingSuccessContent.resolveTheme(
-      appearance,
-      theme,
-      frontendTheme,
-    );
+    final store =
+        frontendTheme ??
+        context
+            .dependOnInheritedWidgetOfExactType<ShopFrontendThemeInherited>()
+            ?.theme
+            .home;
+    final t = BookingSuccessContent.resolveTheme(appearance, theme, store);
     final snapshot = bookingSnapshot;
     final id = bookingId;
     final paymentView = snapshot == null || id == null || id.trim().isEmpty
@@ -70,7 +74,8 @@ class BookingSuccessPage extends StatelessWidget {
         if (booking != null) {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
               builder: (_) => BookingDetailPage(
                 data: booking,
                 docId: id,
@@ -87,19 +92,24 @@ class BookingSuccessPage extends StatelessWidget {
       }
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => MyBookingsPage(returnShopId: shopId)),
+        storefrontPageRoute(
+          context,
+          builder: (_) => MyBookingsPage(returnShopId: shopId),
+        ),
         (route) => false,
       );
     }
 
     return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: BookingSuccessContent.font(appearance),
-          bodyColor: t.textColor,
-          displayColor: t.textColor,
-        ),
-      ),
+      data: ShopFrontendTheme.fromHome(t)
+          .toMaterialTheme(Theme.of(context))
+          .copyWith(
+            textTheme: Theme.of(context).textTheme.apply(
+              fontFamily: BookingSuccessContent.font(appearance),
+              bodyColor: t.textColor,
+              displayColor: t.textColor,
+            ),
+          ),
       child: Scaffold(
         backgroundColor: t.backgroundColor,
         appBar: AppBar(
@@ -119,7 +129,7 @@ class BookingSuccessPage extends StatelessWidget {
           bookingId: bookingId,
           appearance: appearance,
           theme: theme,
-          frontendTheme: frontendTheme,
+          frontendTheme: store,
           startDate: startDate,
           endDate: endDate,
           petCount: petCount,
@@ -128,7 +138,10 @@ class BookingSuccessPage extends StatelessWidget {
           onReturnToShop: () {
             Navigator.pushAndRemoveUntil(
               context,
-              MaterialPageRoute(builder: (_) => ShopPublicPage(shopId: shopId)),
+              storefrontPageRoute(
+                context,
+                builder: (_) => ShopPublicPage(shopId: shopId),
+              ),
               (route) => false,
             );
           },

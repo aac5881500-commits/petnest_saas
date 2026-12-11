@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_product_detail_page.dart
 // 功能說明：商品詳情
 
@@ -56,7 +57,8 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
   void _openCart() {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreCartPage(
           shopId: widget.shopId,
           shop: widget.shop,
@@ -460,7 +462,10 @@ class _StoreProductDetailPageState extends State<StoreProductDetailPage> {
                                                       }
                                                       await Navigator.push(
                                                         context,
-                                                        MaterialPageRoute<void>(
+                                                        storefrontPageRoute<
+                                                          void
+                                                        >(
+                                                          context,
                                                           builder: (_) =>
                                                               StoreCheckoutPage(
                                                                 shopId: widget

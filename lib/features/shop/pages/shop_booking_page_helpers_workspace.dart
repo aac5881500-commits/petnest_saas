@@ -219,56 +219,65 @@ extension _ShopBookingPageWorkspace on _ShopBookingPageState {
                 fallback: widget.theme,
               ),
             );
-            return BookingAppearanceScope(
-              appearance: BookingPageAppearance.fromShop(shop),
-              frontendTheme: BookingPageAppearance.frontendThemeFromShop(
-                shop,
-                fallback: widget.theme,
-              ),
-              child: BookingBackgroundSurface(
-                theme: activeTheme,
-                child: Column(
-                  children: <Widget>[
-                    BookingStepIndicator(
-                      currentStep: _currentStep,
-                      theme: activeTheme,
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: PageStorageKey<String>(
-                          'shop_booking_scroll_$_currentStep',
-                        ),
-                        controller: _scrollController,
-                        padding: EdgeInsets.fromLTRB(
-                          BookingPageAppearance.fromShop(shop).compact ? 8 : 16,
-                          8,
-                          BookingPageAppearance.fromShop(shop).compact ? 8 : 16,
-                          16,
-                        ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth:
-                                  BookingPageAppearance.fromShop(shop).narrow
-                                  ? 600
-                                  : 760,
-                            ),
-                            child: _buildStepContent(
-                              shop: shop,
-                              bookingEnabled: bookingEnabled,
+            return Theme(
+              data: ShopFrontendTheme.fromHome(
+                activeTheme,
+              ).toMaterialTheme(Theme.of(context)),
+              child: BookingAppearanceScope(
+                appearance: appearance,
+                frontendTheme: BookingPageAppearance.frontendThemeFromShop(
+                  shop,
+                  fallback: widget.theme,
+                ),
+                child: BookingBackgroundSurface(
+                  theme: activeTheme,
+                  child: Column(
+                    children: <Widget>[
+                      BookingStepIndicator(
+                        currentStep: _currentStep,
+                        theme: activeTheme,
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          key: PageStorageKey<String>(
+                            'shop_booking_scroll_$_currentStep',
+                          ),
+                          controller: _scrollController,
+                          padding: EdgeInsets.fromLTRB(
+                            BookingPageAppearance.fromShop(shop).compact
+                                ? 8
+                                : 16,
+                            8,
+                            BookingPageAppearance.fromShop(shop).compact
+                                ? 8
+                                : 16,
+                            16,
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    BookingPageAppearance.fromShop(shop).narrow
+                                    ? 600
+                                    : 760,
+                              ),
+                              child: _buildStepContent(
+                                shop: shop,
+                                bookingEnabled: bookingEnabled,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    BookingStickyBar(
-                      theme: activeTheme,
-                      child: _buildStepBottomBar(
-                        shop: shop,
-                        serviceTypes: serviceTypes,
+                      BookingStickyBar(
+                        theme: activeTheme,
+                        child: _buildStepBottomBar(
+                          shop: shop,
+                          serviceTypes: serviceTypes,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

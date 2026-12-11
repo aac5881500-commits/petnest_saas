@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/booking/widgets/booking_detail/booking_detail_message_preview.dart
 // 功能說明：訂單留言精簡卡：最新摘要、未讀數，點擊進入完整留言頁。
 
@@ -33,7 +34,8 @@ class BookingDetailMessagePreview extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
               builder: (_) => BookingMessagePage(
                 bookingId: bookingId,
                 bookingStatus: view.status,

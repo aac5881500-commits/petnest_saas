@@ -1,3 +1,5 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/services/favorite_shops_service.dart';
 import 'package:petnest_saas/features/platform/widgets/dense_explore.dart';
 import 'package:petnest_saas/features/platform/widgets/public_shop_entry_gate.dart';
@@ -169,8 +171,13 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   void _bookAgain(String shopId) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => ShopBookingEntryPage(shopId: shopId),
+      storefrontPageRoute<void>(
+        context,
+        shopId: shopId,
+        builder: (context) => ShopBookingEntryPage(
+          shopId: shopId,
+          theme: ShopFrontendTheme.of(context).home,
+        ),
       ),
     );
   }

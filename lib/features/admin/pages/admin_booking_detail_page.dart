@@ -119,6 +119,7 @@ class AdminBookingDetailPage extends StatelessWidget {
             .trim();
 
         return ShopFrontendThemeScope(
+          applyMaterial: false,
           shopId: shopId,
           builder: (BuildContext context) {
             return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(

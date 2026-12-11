@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../widgets/room/room_intro_data_stream.dart';
 import '../widgets/room/room_intro_typography.dart';
 import '../widgets/room/room_intro_surface.dart';
@@ -56,7 +57,8 @@ class _ShopRoomIntroPageState extends State<ShopRoomIntroPage> {
   }
 
   void _open(Map<String, dynamic> room) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    storefrontPageRoute<void>(
+      context,
       builder: (_) => RoomTypeDetailPage(
         shopId: widget.shopId,
         roomType: room,
@@ -135,7 +137,8 @@ class _ShopRoomIntroPageState extends State<ShopRoomIntroPage> {
                       onOpen: _open,
                       onCompare: () => Navigator.push(
                         context,
-                        MaterialPageRoute<void>(
+                        storefrontPageRoute<void>(
+                          context,
                           builder: (_) => ShopRoomComparisonPage(
                             shopId: widget.shopId,
                             theme: widget.theme,

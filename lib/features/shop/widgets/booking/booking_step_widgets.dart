@@ -223,11 +223,13 @@ class BookingPrimaryButton extends StatelessWidget {
         style: ButtonStyle(
           elevation: const WidgetStatePropertyAll<double>(0),
           backgroundColor: WidgetStatePropertyAll<Color>(
-            visuallyEnabled ? theme.primaryColor : theme.cardBorderColor,
+            visuallyEnabled
+                ? theme.buttonBackgroundColor
+                : theme.cardBorderColor,
           ),
           foregroundColor: WidgetStatePropertyAll<Color>(
             visuallyEnabled
-                ? Colors.white
+                ? theme.buttonForegroundColor
                 : theme.textColor.withValues(alpha: 0.38),
           ),
           shape: WidgetStatePropertyAll<RoundedRectangleBorder>(

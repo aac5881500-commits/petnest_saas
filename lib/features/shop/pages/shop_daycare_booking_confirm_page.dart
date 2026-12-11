@@ -1,9 +1,11 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/shop_daycare_booking_confirm_page.dart
 // 功能說明：安親預約確認 → 填寫資料／付款 → 確認訂單
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/models/booking_page_appearance.dart';
 import 'package:petnest_saas/core/models/booking_fee_line_item.dart';
 import 'package:petnest_saas/core/models/booking_order_form_answers.dart';
 import 'package:petnest_saas/core/models/create_payment_request_model.dart';
@@ -317,7 +319,8 @@ class _ShopDaycareBookingConfirmPageState
     final List<BookingFeeLineItem> feeLines = _buildFeeLines(quote);
     await Navigator.push<void>(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => BookingFormPage(
           shopId: widget.shopId,
           totalPrice: quote.totalAmount,
@@ -345,6 +348,9 @@ class _ShopDaycareBookingConfirmPageState
           feeSummaryTitle: '安親費用摘要',
           feeRuleText: _ruleText(quote),
           theme: HomeBannerService.instance.themeFromShop(widget.shop),
+          frontendTheme: HomeBannerService.instance.themeFromShop(widget.shop),
+          appearance: BookingPageAppearance.fromShop(widget.shop),
+          shopName: (widget.shop['name'] ?? '').toString(),
           termsServiceType: PolicyApplicableService.daycare,
           showStepBackButton: true,
           feeLineItems: feeLines,
@@ -622,7 +628,8 @@ class _ShopDaycareBookingConfirmPageState
         if (paymentResult.hasPaymentPage) {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
               builder: (_) => EcpayPaymentPage(
                 paymentHtml: paymentResult.paymentHtml,
                 paymentUrl: paymentResult.paymentUrl,
@@ -638,8 +645,13 @@ class _ShopDaycareBookingConfirmPageState
       }
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute<void>(
+        storefrontPageRoute<void>(
+          context,
           builder: (_) => BookingSuccessPage(
+            appearance: BookingPageAppearance.fromShop(widget.shop),
+            frontendTheme: HomeBannerService.instance.themeFromShop(
+              widget.shop,
+            ),
             shopName: (widget.shop['name'] ?? '').toString(),
             shopId: widget.shopId,
             bookingId: bookingId,
@@ -670,6 +682,7 @@ class _ShopDaycareBookingConfirmPageState
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           DaycareBookingSummaryCard(
+            theme: HomeBannerService.instance.themeFromShop(widget.shop),
             dateText: DaycareTimeHelper.formatDate(widget.startAt),
             dropOffText: DaycareTimeHelper.formatHm(widget.startAt),
             pickUpText: DaycareTimeHelper.formatHm(widget.endAt),

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/booking/widgets/booking_detail/booking_detail_review_section.dart
 // 功能說明：完成訂單後顯示撰寫評價按鈕，已評論則顯示完成提示
 // ⭐ 客戶端訂單詳細頁：評價區塊
@@ -96,7 +97,8 @@ class BookingDetailReviewSection extends StatelessWidget {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    storefrontPageRoute(
+                      context,
                       builder: (_) => BookingReviewPage(
                         bookingId: bookingId,
                         review: review,
@@ -140,7 +142,8 @@ class BookingDetailReviewSection extends StatelessWidget {
             onPressed: () async {
               await Navigator.push(
                 context,
-                MaterialPageRoute(
+                storefrontPageRoute(
+                  context,
                   builder: (_) => BookingReviewPage(bookingId: bookingId),
                 ),
               );

@@ -34,6 +34,7 @@ class MemberCouponPage extends StatelessWidget {
         : '${shopName.trim()}・我的優惠券';
 
     return ShopFrontendThemeScope(
+      applyMaterial: false,
       shopId: normalizedShopId,
       builder: (BuildContext context) => user == null
           ? MemberPageScaffold(

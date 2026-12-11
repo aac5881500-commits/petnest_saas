@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../widgets/line_pay_payment_view.dart';
 import '../../../core/services/line_pay_service.dart';
 // 檔案名稱：lib/features/payment/pages/ecpay_payment_page.dart
@@ -253,7 +254,8 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
     _leavingPaymentPage = true;
 
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => MyStoreOrderDetailPage(
           shopId: widget.shopId,
           orderId: widget.storeOrderId,
@@ -298,7 +300,8 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
       }
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
+        storefrontPageRoute(
+          context,
           builder: (_) =>
               BookingDetailPage(docId: widget.bookingId, data: bookingData),
         ),

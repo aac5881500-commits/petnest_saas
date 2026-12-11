@@ -94,7 +94,7 @@ class BookingPageAppearance {
   }) {
     final home = shop?['homeAppearance'];
     if (home is! Map) return fallback;
-    if (home['layout'] == 'modern') {
+    if (home['layout'] != 'classic') {
       final modern = home['modern'];
       return HomeThemeModel.fromMap(
         modern is Map ? modern['themeColors'] : null,
@@ -110,7 +110,7 @@ class BookingPageAppearance {
   }) {
     final source = frontendTheme ?? base;
     if (suiteColorMode == 'frontend') {
-      return source.copyWith(cardColorValue: source.backgroundColorValue);
+      return source;
     }
     return base.copyWith(
       backgroundColorValue: look.followFrontend

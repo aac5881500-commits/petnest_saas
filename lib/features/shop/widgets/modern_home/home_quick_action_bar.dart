@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/modern_home/home_quick_action_bar.dart
 // 功能說明：新版首頁快捷功能列。預覽與正式前台共用這一顆。
 
@@ -575,7 +576,8 @@ class _HomeQuickActionHostState extends State<HomeQuickActionHost> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreCartPage(
           shopId: widget.shopId,
           shop: widget.shop,
@@ -594,7 +596,8 @@ class _HomeQuickActionHostState extends State<HomeQuickActionHost> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => ShopCustomerChatPage(
           shopId: widget.shopId,
           shopName: widget.shopName,
@@ -622,7 +625,8 @@ class _HomeQuickActionHostState extends State<HomeQuickActionHost> {
         return;
       case HomeQuickActionIds.promotions:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
             builder: (_) => ShopAnnouncementPage(
               shopId: widget.shopId,
               theme: widget.theme,

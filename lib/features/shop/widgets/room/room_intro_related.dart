@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 功能：旅宿詳情的真實相關資訊；公開資料只讀一次，缺資料不建立假內容。
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -84,7 +85,10 @@ class _PublishedInfoState extends State<_PublishedInfo> {
       _preview();
       return;
     }
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    Navigator.push(
+      context,
+      storefrontPageRoute<void>(context, builder: (_) => page),
+    );
   }
 
   @override

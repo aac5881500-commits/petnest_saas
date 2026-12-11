@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/core/services/home_banner_navigation.dart
 // 功能說明：首頁海報點擊：沿用現有前台頁面，不另開 routing。
 
@@ -53,14 +54,20 @@ class HomeBannerNavigation {
         return;
       case HomeBannerActionTypes.rooms:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
             builder: (_) => ShopRoomIntroPage(shopId: shopId, theme: theme),
           ),
         );
         return;
       case HomeBannerActionTypes.policy:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
             builder: (_) => ShopPolicyViewPage(
               shopId: shopId,
               theme: theme,
@@ -71,21 +78,30 @@ class HomeBannerNavigation {
         return;
       case HomeBannerActionTypes.about:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
             builder: (_) => ShopAboutPage(shopId: shopId, theme: theme),
           ),
         );
         return;
       case HomeBannerActionTypes.reviews:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
             builder: (_) => ShopReviewListPage(shopId: shopId, theme: theme),
           ),
         );
         return;
       case HomeBannerActionTypes.faq:
         await Navigator.of(context).push(
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
             builder: (_) => ShopFaqPage(shopId: shopId, theme: theme),
           ),
         );
@@ -133,7 +149,10 @@ class HomeBannerNavigation {
     }
 
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
+        shopId: shopId,
+        home: theme,
         builder: (_) => ShopBookingEntryPage(
           shopId: shopId,
           theme: theme,
@@ -156,7 +175,10 @@ class HomeBannerNavigation {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
+        shopId: shopId,
+        home: theme,
         builder: (_) => StoreHomePage(shopId: shopId, shop: shop, theme: theme),
       ),
     );
@@ -190,7 +212,10 @@ class HomeBannerNavigation {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
+        shopId: shopId,
+        home: theme,
         builder: (_) => StoreProductDetailPage(
           shopId: shopId,
           shop: shop,

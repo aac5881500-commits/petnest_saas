@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -119,7 +120,8 @@ class _StaysState extends State<_Stays> {
                         booking: stay.data(),
                         theme: widget.theme,
                         onOpen: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          storefrontPageRoute<void>(
+                            context,
                             builder: (_) => BookingDetailPage(
                               data: stay.data(),
                               docId: stay.id,
@@ -129,7 +131,8 @@ class _StaysState extends State<_Stays> {
                           ),
                         ),
                         onOpenAddons: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          storefrontPageRoute<void>(
+                            context,
                             builder: (_) => BookingDetailPage(
                               data: stay.data(),
                               docId: stay.id,
@@ -235,7 +238,8 @@ class _StayCardState extends State<_StayCard> {
             completed: done,
             ready: ready,
             onOpen: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
+              storefrontPageRoute<void>(
+                context,
                 builder: (_) => BookingDetailPage(
                   data: widget.booking,
                   docId: widget.bookingId,
@@ -381,7 +385,8 @@ class _StayCardState extends State<_StayCard> {
                       ),
                       label: const Text('查看回報'),
                       onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        storefrontPageRoute<void>(
+                          context,
                           builder: (_) => BookingDetailPage(
                             data: widget.booking,
                             docId: widget.bookingId,

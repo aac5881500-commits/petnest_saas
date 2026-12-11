@@ -244,7 +244,8 @@ class _MyReviewsPageState extends State<_MyReviewsBody> {
       onAction: () {
         Navigator.push(
           context,
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
             builder: (_) => MyBookingsPage(returnShopId: widget.shopId),
           ),
         );

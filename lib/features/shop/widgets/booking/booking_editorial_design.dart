@@ -209,10 +209,10 @@ class BookingEditorial {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: enabled
-              ? theme(context).primaryColor
+              ? theme(context).buttonBackgroundColor
               : theme(context).cardBorderColor,
           foregroundColor: enabled
-              ? Colors.white
+              ? theme(context).buttonForegroundColor
               : theme(context).textColor.withValues(alpha: .4),
           disabledBackgroundColor: theme(context).cardBorderColor,
           minimumSize: const Size.fromHeight(48),
@@ -233,7 +233,7 @@ class BookingEditorial {
               label,
               style: title(19, context).copyWith(
                 color: enabled
-                    ? Colors.white
+                    ? theme(context).buttonForegroundColor
                     : theme(context).textColor.withValues(alpha: .4),
               ),
             ),

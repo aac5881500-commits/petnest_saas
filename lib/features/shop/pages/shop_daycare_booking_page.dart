@@ -1,9 +1,11 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/shop_daycare_booking_page.dart
 // 功能說明：前台安親預約頁，負責日期、時段、寵物、方案與費用確認流程。
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/models/booking_page_appearance.dart';
 import 'package:petnest_saas/core/models/booking_fee_line_item.dart';
 import 'package:petnest_saas/core/models/booking_order_form_answers.dart';
 import 'package:petnest_saas/core/models/create_payment_request_model.dart';
@@ -1212,7 +1214,8 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
     }
     await Navigator.push<void>(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => BookingFormPage(
           shopId: widget.shopId,
           totalPrice: quote.totalAmount,
@@ -1250,6 +1253,9 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
                 : (_plan?.extraBillingPrice ?? 0),
           ),
           theme: HomeBannerService.instance.themeFromShop(widget.shop),
+          frontendTheme: HomeBannerService.instance.themeFromShop(widget.shop),
+          appearance: BookingPageAppearance.fromShop(widget.shop),
+          shopName: (widget.shop['name'] ?? '').toString(),
           termsServiceType: PolicyApplicableService.daycare,
           showStepBackButton: true,
           feeLineItems: _feeLines(quote, includePayable: false),
@@ -1448,7 +1454,8 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
         if (paymentResult.hasPaymentPage) {
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
               builder: (_) => EcpayPaymentPage(
                 paymentHtml: paymentResult.paymentHtml,
                 paymentUrl: paymentResult.paymentUrl,
@@ -1464,8 +1471,13 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
       }
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute<void>(
+        storefrontPageRoute<void>(
+          context,
           builder: (_) => BookingSuccessPage(
+            appearance: BookingPageAppearance.fromShop(widget.shop),
+            frontendTheme: HomeBannerService.instance.themeFromShop(
+              widget.shop,
+            ),
             shopName: (widget.shop['name'] ?? '').toString(),
             shopId: widget.shopId,
             bookingId: bookingId,

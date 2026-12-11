@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 功能：獨立房型比較，保留來源日期與既有詳細介紹路由，不參與選房或庫存。
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -47,7 +48,8 @@ class _ShopRoomComparisonPageState extends State<ShopRoomComparisonPage> {
                 initialId: widget.initialId,
                 onOpen: (room) => Navigator.push(
                   context,
-                  MaterialPageRoute<void>(
+                  storefrontPageRoute<void>(
+                    context,
                     builder: (_) => RoomTypeDetailPage(
                       shopId: widget.shopId,
                       roomType: room,

@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 // 檔案名稱：lib/core/widgets/app_drawer.dart
@@ -177,7 +178,8 @@ class AppDrawer extends StatelessWidget {
                                 Navigator.pop(context);
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(
+                                  storefrontPageRoute<void>(
+                                    context,
                                     builder: (_) => ShopCustomerChatPage(
                                       shopId: shopId,
                                       shopName: (shop?['name'] ?? '')
@@ -200,7 +202,8 @@ class AppDrawer extends StatelessWidget {
 
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        storefrontPageRoute(
+                          context,
                           builder: (_) => const MyReviewsPage(),
                         ),
                       );
@@ -215,7 +218,8 @@ class AppDrawer extends StatelessWidget {
 
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        storefrontPageRoute(
+                          context,
                           builder: (_) => MyBookingsPage(returnShopId: shopId),
                         ),
                       );
@@ -243,7 +247,8 @@ class AppDrawer extends StatelessWidget {
                               Navigator.pop(context);
                               Navigator.push(
                                 context,
-                                MaterialPageRoute<void>(
+                                storefrontPageRoute<void>(
+                                  context,
                                   builder: (_) => MyStoreOrdersPage(
                                     shopId: shopId,
                                     theme: theme,
@@ -311,7 +316,8 @@ class AppDrawer extends StatelessWidget {
                                 Navigator.pop(context);
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute<void>(
+                                  storefrontPageRoute<void>(
+                                    context,
                                     builder: (_) => StoreHomePage(
                                       shopId: shopId,
                                       shop: shop ?? const <String, dynamic>{},
@@ -329,7 +335,8 @@ class AppDrawer extends StatelessWidget {
 
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                storefrontPageRoute(
+                                  context,
                                   builder: (_) => ShopEnvironmentPage(
                                     shopId: shopId,
                                     theme: theme,
@@ -346,7 +353,8 @@ class AppDrawer extends StatelessWidget {
 
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                storefrontPageRoute(
+                                  context,
                                   builder: (_) => ShopRoomIntroPage(
                                     shopId: shopId,
                                     theme: theme,
@@ -363,7 +371,8 @@ class AppDrawer extends StatelessWidget {
 
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                storefrontPageRoute(
+                                  context,
                                   builder: (_) => ShopPolicyViewPage(
                                     shopId: shopId,
                                     theme: theme,
@@ -381,7 +390,8 @@ class AppDrawer extends StatelessWidget {
 
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                storefrontPageRoute(
+                                  context,
                                   builder: (_) => ShopAboutPage(
                                     shopId: shopId,
                                     theme: theme,
@@ -398,7 +408,8 @@ class AppDrawer extends StatelessWidget {
                                 Navigator.pop(context);
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(
+                                  storefrontPageRoute(
+                                    context,
                                     builder: (_) => ShopAnnouncementPage(
                                       shopId: shopId,
                                       theme: theme,
@@ -415,7 +426,8 @@ class AppDrawer extends StatelessWidget {
                                 Navigator.pop(context);
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(
+                                  storefrontPageRoute(
+                                    context,
                                     builder: (_) => ShopFaqPage(
                                       shopId: shopId,
                                       theme: theme,
@@ -655,7 +667,8 @@ class AppDrawer extends StatelessWidget {
 
                           Navigator.pushReplacement(
                             context,
-                            MaterialPageRoute(
+                            storefrontPageRoute(
+                              context,
                               builder: (_) => ShopPublicPage(shopId: shopId),
                             ),
                           );
@@ -811,7 +824,8 @@ class AppDrawer extends StatelessWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
+              storefrontPageRoute(
+                context,
                 builder: (_) => BookingDetailPage(docId: doc.id, data: data),
               ),
             );
@@ -1091,7 +1105,8 @@ class AppDrawer extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      storefrontPageRoute(
+                        context,
                         builder: (_) => MyBookingsPage(returnShopId: shopId),
                       ),
                     );
@@ -1215,7 +1230,8 @@ class AppDrawer extends StatelessWidget {
 
     Navigator.push(
       context,
-      MaterialPageRoute(
+      storefrontPageRoute(
+        context,
         builder: (_) => ShopBookingEntryPage(shopId: shopId, theme: theme),
       ),
     );

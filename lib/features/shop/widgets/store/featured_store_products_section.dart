@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/widgets/store/featured_store_products_section.dart
 // 功能說明：熱門房型之後顯示少量 featured 商品。模組未開、前台關閉或沒有商品時整區隱藏。
 // 🛒 新版 Beta 首頁精選商品
@@ -197,7 +198,8 @@ class FeaturedStoreProductsSection extends StatelessWidget {
 
   void _openStore(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreHomePage(shopId: shopId, shop: shop, theme: theme),
       ),
     );
@@ -205,7 +207,8 @@ class FeaturedStoreProductsSection extends StatelessWidget {
 
   void _openProduct(BuildContext context, StoreProductModel product) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreProductDetailPage(
           shopId: shopId,
           shop: shop,

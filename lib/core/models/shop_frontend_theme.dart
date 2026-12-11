@@ -61,6 +61,164 @@ class ShopFrontendTheme {
   Color get iconSoft => primarySoft;
   Color get dangerSoft => errorSoft;
 
+  ThemeData toMaterialTheme(ThemeData base) {
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: primaryColor,
+          brightness: ThemeData.estimateBrightnessForColor(pageBackgroundColor),
+        ).copyWith(
+          primary: buttonColor,
+          onPrimary: onPrimaryColor,
+          secondary: secondaryColor,
+          onSecondary: contrastOn(secondaryColor),
+          primaryContainer: primarySoft,
+          onPrimaryContainer: titleColor,
+          secondaryContainer: primarySoft,
+          onSecondaryContainer: titleColor,
+          surface: cardColor,
+          onSurface: titleColor,
+          onSurfaceVariant: subtitleColor,
+          outline: borderColor,
+          outlineVariant: borderColor,
+          error: errorColor,
+          surfaceTint: Colors.transparent,
+        );
+    final foreground = WidgetStateProperty.resolveWith<Color?>(
+      (states) =>
+          states.contains(WidgetState.disabled) ? disabledColor : buttonColor,
+    );
+    final fill = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.disabled)
+          ? disabledColor.withValues(alpha: .25)
+          : buttonColor,
+    );
+    final onFill = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.disabled)
+          ? disabledColor
+          : onPrimaryColor,
+    );
+    final selected = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.disabled)
+          ? disabledColor
+          : states.contains(WidgetState.selected)
+          ? buttonColor
+          : null,
+    );
+    final inputs = base.inputDecorationTheme;
+    return base.copyWith(
+      colorScheme: colors,
+      scaffoldBackgroundColor: pageBackgroundColor,
+      canvasColor: pageBackgroundColor,
+      cardColor: cardColor,
+      dividerColor: borderColor,
+      disabledColor: disabledColor,
+      textTheme: base.textTheme.apply(
+        bodyColor: bodyTextColor,
+        displayColor: titleColor,
+      ),
+      iconTheme: base.iconTheme.copyWith(color: titleColor),
+      listTileTheme: base.listTileTheme.copyWith(
+        iconColor: subtitleColor,
+        textColor: bodyTextColor,
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: cardColor,
+        foregroundColor: titleColor,
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          color: titleColor,
+        ),
+        shape: Border(bottom: BorderSide(color: borderColor)),
+      ),
+      cardTheme: base.cardTheme.copyWith(
+        color: cardColor,
+        shape: base.cardTheme.shape is OutlinedBorder
+            ? (base.cardTheme.shape! as OutlinedBorder).copyWith(
+                side: BorderSide(color: borderColor),
+              )
+            : base.cardTheme.shape,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+          backgroundColor: fill,
+          foregroundColor: onFill,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: (base.elevatedButtonTheme.style ?? const ButtonStyle()).copyWith(
+          backgroundColor: fill,
+          foregroundColor: onFill,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: (base.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(
+          foregroundColor: foreground,
+          side: WidgetStatePropertyAll(BorderSide(color: borderColor)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: (base.textButtonTheme.style ?? const ButtonStyle()).copyWith(
+          foregroundColor: foreground,
+        ),
+      ),
+      progressIndicatorTheme: base.progressIndicatorTheme.copyWith(
+        color: buttonColor,
+        linearTrackColor: primarySoft,
+      ),
+      checkboxTheme: base.checkboxTheme.copyWith(
+        fillColor: selected,
+        checkColor: onFill,
+      ),
+      radioTheme: base.radioTheme.copyWith(fillColor: selected),
+      switchTheme: base.switchTheme.copyWith(
+        trackColor: selected,
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? onPrimaryColor : null,
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: cardColor,
+        selectedColor: primarySoft,
+        secondarySelectedColor: primarySoft,
+        checkmarkColor: titleColor,
+        side: BorderSide(color: borderColor),
+      ),
+      inputDecorationTheme: inputs.copyWith(
+        fillColor: cardColor,
+        enabledBorder: inputs.enabledBorder?.copyWith(
+          borderSide: BorderSide(color: borderColor),
+        ),
+        focusedBorder: (inputs.focusedBorder ?? const OutlineInputBorder())
+            .copyWith(borderSide: BorderSide(color: buttonColor, width: 2)),
+      ),
+      datePickerTheme: base.datePickerTheme.copyWith(
+        backgroundColor: cardColor,
+        headerForegroundColor: titleColor,
+        dayBackgroundColor: selected,
+        dayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? onPrimaryColor
+              : states.contains(WidgetState.disabled)
+              ? disabledColor
+              : titleColor,
+        ),
+      ),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: cardColor,
+      ),
+      dialogTheme: base.dialogTheme.copyWith(backgroundColor: cardColor),
+      dividerTheme: base.dividerTheme.copyWith(color: borderColor),
+      navigationBarTheme: base.navigationBarTheme.copyWith(
+        backgroundColor: cardColor,
+        indicatorColor: primarySoft,
+      ),
+      floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
+        backgroundColor: buttonColor,
+        foregroundColor: onPrimaryColor,
+      ),
+    );
+  }
+
   factory ShopFrontendTheme.fromHome(HomeThemeModel home) {
     final Color primary = home.primaryColor;
     final Color background = home.backgroundColor;
@@ -157,18 +315,26 @@ class ShopFrontendTheme {
   }
 }
 
-class ShopFrontendThemeInherited extends InheritedWidget {
+class ShopFrontendThemeInherited extends InheritedTheme {
   const ShopFrontendThemeInherited({
     super.key,
     required this.theme,
+    this.shopId = '',
     required super.child,
   });
 
   final ShopFrontendTheme theme;
+  final String shopId;
+
+  @override
+  Widget wrap(BuildContext context, Widget child) =>
+      ShopFrontendThemeInherited(shopId: shopId, theme: theme, child: child);
 
   @override
   bool updateShouldNotify(ShopFrontendThemeInherited oldWidget) {
-    return oldWidget.theme.primaryColor != theme.primaryColor ||
+    return oldWidget.shopId != shopId ||
+        oldWidget.theme.home != theme.home ||
+        oldWidget.theme.primaryColor != theme.primaryColor ||
         oldWidget.theme.pageBackgroundColor != theme.pageBackgroundColor ||
         oldWidget.theme.cardColor != theme.cardColor ||
         oldWidget.theme.titleColor != theme.titleColor ||

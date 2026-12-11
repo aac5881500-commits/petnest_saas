@@ -27,6 +27,7 @@ class PointExchangeHistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ShopFrontendThemeScope(
+      applyMaterial: false,
       shopId: shopId,
       builder: (BuildContext context) {
         return _PointExchangeHistoryBody(shopId: shopId, shopName: shopName);

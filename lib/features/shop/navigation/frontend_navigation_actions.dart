@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/models/home_shop_info_setting.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -77,7 +78,10 @@ class FrontendNavigationLaunch {
           onScrollHomeToTop!.call();
         } else {
           navigator.pushReplacement(
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
+              shopId: shopId,
+              home: theme,
               builder: (_) => ShopPublicPage(shopId: shopId),
             ),
           );
@@ -153,7 +157,17 @@ class FrontendNavigationLaunch {
           await _openMainTab(context, item);
           return;
         }
-        await Navigator.push(context, _routeFor(item));
+        await Navigator.push(
+          context,
+          item.action == FrontendNavAction.member
+              ? MaterialPageRoute<void>(builder: (_) => _pageFor(item))
+              : storefrontPageRoute<void>(
+                  context,
+                  shopId: shopId,
+                  home: theme,
+                  builder: (_) => _pageFor(item),
+                ),
+        );
     }
   }
 
@@ -172,30 +186,38 @@ class FrontendNavigationLaunch {
     if (current == name) {
       return;
     }
-    final MaterialPageRoute<void> route = MaterialPageRoute<void>(
-      settings: RouteSettings(name: name),
-      builder: (BuildContext routeContext) {
-        return ShopMainTabFrame(
-          shopId: shopId,
-          selectedId: item.id,
-          slots: navigation!.resolvedBottomSlots(shopState!),
-          navigation: navigation!,
-          shop: shop,
-          theme: theme,
-          canOpenAdmin: canOpenAdmin,
-          previewOnly: previewOnly,
-          isEmbeddedAdminPreview: isEmbeddedAdminPreview,
-          onSelect: (FrontendNavigationItem next) {
-            open(routeContext, next);
-          },
-          onPlatform: () =>
-              open(routeContext, FrontendNavigationRegistry.find('platform')!),
-          onAdmin: () =>
-              open(routeContext, FrontendNavigationRegistry.find('admin')!),
-          child: _pageFor(item),
-        );
-      },
-    );
+    Widget tab(BuildContext routeContext) {
+      return ShopMainTabFrame(
+        shopId: shopId,
+        selectedId: item.id,
+        slots: navigation!.resolvedBottomSlots(shopState!),
+        navigation: navigation!,
+        shop: shop,
+        theme: theme,
+        canOpenAdmin: canOpenAdmin,
+        previewOnly: previewOnly,
+        isEmbeddedAdminPreview: isEmbeddedAdminPreview,
+        onSelect: (FrontendNavigationItem next) {
+          open(routeContext, next);
+        },
+        onPlatform: () =>
+            open(routeContext, FrontendNavigationRegistry.find('platform')!),
+        onAdmin: () =>
+            open(routeContext, FrontendNavigationRegistry.find('admin')!),
+        child: _pageFor(item),
+      );
+    }
+
+    final settings = RouteSettings(name: name);
+    final route = item.action == FrontendNavAction.member
+        ? MaterialPageRoute<void>(settings: settings, builder: tab)
+        : storefrontPageRoute<void>(
+            context,
+            shopId: shopId,
+            home: theme,
+            settings: settings,
+            builder: tab,
+          );
     if (current != null && current.startsWith(ShopMainTabRoute.prefix)) {
       await navigator.pushReplacement(route);
       return;
@@ -232,10 +254,6 @@ class FrontendNavigationLaunch {
       return;
     }
     await AuthService.instance.logout();
-  }
-
-  MaterialPageRoute<void> _routeFor(FrontendNavigationItem item) {
-    return MaterialPageRoute<void>(builder: (_) => _pageFor(item));
   }
 
   Widget _pageFor(FrontendNavigationItem item) {

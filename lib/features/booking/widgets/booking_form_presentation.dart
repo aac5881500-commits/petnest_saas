@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/booking_page_appearance.dart';
 import 'package:petnest_saas/core/models/home_theme_model.dart';
@@ -90,7 +91,9 @@ class BookingFormSurface extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context);
+    final base = ShopFrontendTheme.fromHome(
+      theme,
+    ).toMaterialTheme(Theme.of(context));
     final weight = appearance.look.fontWeight;
     var text = base.textTheme.apply(
       fontFamily: BookingFormPresentation.font(appearance),
@@ -109,23 +112,7 @@ class BookingFormSurface extends StatelessWidget {
       appearance: appearance,
       frontendTheme: frontendTheme,
       child: Theme(
-        data: base.copyWith(
-          scaffoldBackgroundColor: theme.backgroundColor,
-          textTheme: text,
-          colorScheme: base.colorScheme.copyWith(
-            primary: theme.primaryColor,
-            surface: theme.cardColor,
-            onSurface: theme.textColor,
-            onSurfaceVariant: theme.textColor.withValues(alpha: .75),
-          ),
-          dividerColor: theme.cardBorderColor,
-          switchTheme: SwitchThemeData(
-            thumbColor: WidgetStateProperty.resolveWith(
-              (s) =>
-                  s.contains(WidgetState.selected) ? theme.primaryColor : null,
-            ),
-          ),
-        ),
+        data: base.copyWith(textTheme: text),
         child: child,
       ),
     );

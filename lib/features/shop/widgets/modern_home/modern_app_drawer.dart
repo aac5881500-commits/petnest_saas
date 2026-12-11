@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 // 檔案名稱：lib/features/shop/widgets/modern_home/modern_app_drawer.dart
 // 功能說明：保留原本完整選單功能，後續可獨立重新設計，不影響 Classic
@@ -416,7 +417,8 @@ class ModernAppDrawer extends StatelessWidget {
 
                           Navigator.pushReplacement(
                             context,
-                            MaterialPageRoute(
+                            storefrontPageRoute(
+                              context,
                               builder: (_) => ShopPublicPage(shopId: shopId),
                             ),
                           );
@@ -588,7 +590,8 @@ class ModernAppDrawer extends StatelessWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
+              storefrontPageRoute(
+                context,
                 builder: (_) => BookingDetailPage(docId: doc.id, data: data),
               ),
             );
@@ -868,7 +871,8 @@ class ModernAppDrawer extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      storefrontPageRoute(
+                        context,
                         builder: (_) => MyBookingsPage(returnShopId: shopId),
                       ),
                     );

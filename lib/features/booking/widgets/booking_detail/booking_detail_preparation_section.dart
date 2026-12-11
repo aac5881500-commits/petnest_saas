@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/booking/models/pre_arrival_shortcut.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 // 檔案名稱：lib/features/booking/widgets/booking_detail/booking_detail_preparation_section.dart
@@ -102,7 +103,8 @@ class BookingDetailGuideEntry extends StatelessWidget {
         final shortcut = PreArrivalShortcut(uid, view.shopId, view.docId);
         Navigator.push(
           context,
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
             builder: (_) => PreArrivalGuidePage(
               guide: currentGuide,
               progressScope: uid.isEmpty ? null : shortcut.scope,

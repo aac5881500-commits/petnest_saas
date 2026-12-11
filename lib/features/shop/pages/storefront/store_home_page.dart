@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/store_home_page.dart
 // 功能說明：商城前台首頁
 
@@ -61,7 +62,8 @@ class _StoreHomePageState extends State<StoreHomePage> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreCartPage(
           shopId: widget.shopId,
           shop: widget.shop,
@@ -74,7 +76,8 @@ class _StoreHomePageState extends State<StoreHomePage> {
   void _openProduct(StoreProductModel product, HomeThemeModel theme) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => StoreProductDetailPage(
           shopId: widget.shopId,
           shop: widget.shop,
@@ -599,9 +602,10 @@ class _StoreHomePageState extends State<StoreHomePage> {
                                                                   onTap: () {
                                                                     Navigator.push(
                                                                       context,
-                                                                      MaterialPageRoute<
+                                                                      storefrontPageRoute<
                                                                         void
                                                                       >(
+                                                                        context,
                                                                         builder: (_) => StoreBundleDetailPage(
                                                                           shopId:
                                                                               widget.shopId,
@@ -840,7 +844,8 @@ class _StoreHomePageState extends State<StoreHomePage> {
               banner.actionType == StoreBannerActionTypes.bundle)) {
         Navigator.push(
           context,
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
             builder: (_) => StoreBundleDetailPage(
               shopId: widget.shopId,
               shop: widget.shop,

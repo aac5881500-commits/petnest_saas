@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/core/models/pet_species.dart';
 import 'package:petnest_saas/features/pet/pages/add_pet_page.dart';
 import 'package:petnest_saas/core/models/pet_service_workflow.dart';
@@ -217,7 +218,8 @@ class _ShopPetServiceBookingPageState extends State<ShopPetServiceBookingPage> {
                 ? null
                 : () => Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    storefrontPageRoute(
+                      context,
                       builder: (_) => _MyServiceRequests(
                         shopId: widget.shopId,
                         module: widget.module,

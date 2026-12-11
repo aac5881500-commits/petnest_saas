@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -330,7 +331,8 @@ class _BookingCardsState extends State<_BookingCards> {
                     FilledButton(
                       onPressed: () async {
                         await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                          storefrontPageRoute<void>(
+                            context,
                             builder: (_) => PreArrivalGuidePage(
                               guide: guide,
                               progressScope: shortcut.scope,

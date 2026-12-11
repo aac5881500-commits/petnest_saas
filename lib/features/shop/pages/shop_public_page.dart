@@ -1,3 +1,5 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_entry_access_error.dart';
@@ -329,7 +331,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
         });
 
         /// 🔥 正確：只保留一個 Scaffold
-        return Scaffold(
+        final storefront = Scaffold(
           backgroundColor: classicTheme.backgroundColor,
 
           drawer: AppDrawer(
@@ -525,7 +527,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
 
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                storefrontPageRoute(
+                                  context,
+                                  shopId: widget.shopId,
+                                  home: classicTheme,
                                   builder: (_) => ShopBookingEntryPage(
                                     shopId: widget.shopId,
                                     theme: classicTheme,
@@ -544,7 +549,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                               onTap: () {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(
+                                  storefrontPageRoute(
+                                    context,
+                                    shopId: widget.shopId,
+                                    home: classicTheme,
                                     builder: (_) => ShopAnnouncementPage(
                                       shopId: widget.shopId,
                                       theme: classicTheme,
@@ -581,7 +589,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                 onTap: () {
                                   Navigator.push(
                                     context,
-                                    MaterialPageRoute(
+                                    storefrontPageRoute(
+                                      context,
+                                      shopId: widget.shopId,
+                                      home: classicTheme,
                                       builder: (_) => ShopEnvironmentPage(
                                         shopId: widget.shopId,
                                         theme: classicTheme,
@@ -598,7 +609,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                 onTap: () {
                                   Navigator.push(
                                     context,
-                                    MaterialPageRoute(
+                                    storefrontPageRoute(
+                                      context,
+                                      shopId: widget.shopId,
+                                      home: classicTheme,
                                       builder: (_) => ShopRoomIntroPage(
                                         shopId: widget.shopId,
                                         theme: classicTheme,
@@ -615,7 +629,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                 onTap: () {
                                   Navigator.push(
                                     context,
-                                    MaterialPageRoute(
+                                    storefrontPageRoute(
+                                      context,
+                                      shopId: widget.shopId,
+                                      home: classicTheme,
                                       builder: (_) => ShopPolicyViewPage(
                                         shopId: widget.shopId,
                                         theme: classicTheme,
@@ -648,7 +665,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                   onTap: () {
                                     Navigator.push(
                                       context,
-                                      MaterialPageRoute(
+                                      storefrontPageRoute(
+                                        context,
+                                        shopId: widget.shopId,
+                                        home: classicTheme,
                                         builder: (_) => ShopAboutPage(
                                           shopId: widget.shopId,
                                           theme: classicTheme,
@@ -688,7 +708,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                     onTap: () {
                                       Navigator.push(
                                         context,
-                                        MaterialPageRoute(
+                                        storefrontPageRoute(
+                                          context,
+                                          shopId: widget.shopId,
+                                          home: classicTheme,
                                           builder: (_) => ShopReviewListPage(
                                             shopId: widget.shopId,
                                             theme: classicTheme,
@@ -708,7 +731,10 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
                                   onTap: () {
                                     Navigator.push(
                                       context,
-                                      MaterialPageRoute(
+                                      storefrontPageRoute(
+                                        context,
+                                        shopId: widget.shopId,
+                                        home: classicTheme,
                                         builder: (_) => ShopFaqPage(
                                           shopId: widget.shopId,
                                           theme: classicTheme,
@@ -864,6 +890,11 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
               FloatingContactButton(shop: shop, shopId: widget.shopId),
             ],
           ),
+        );
+        return StorefrontThemeFrame(
+          shopId: widget.shopId,
+          theme: ShopFrontendTheme.fromHome(classicTheme),
+          child: storefront,
         );
       },
     );

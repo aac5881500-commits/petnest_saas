@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 // 檔案名稱：lib/features/booking/pages/care_statistics_page.dart
 // 功能說明：整筆訂單照護統計頁。顧客端與店主端共用同一畫面，只讀既有回報。
 
@@ -24,7 +25,8 @@ void openCareStatisticsPage(
       ? 'bookings'
       : sourceCollection.trim();
   Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    storefrontPageRoute<void>(
+      context,
       builder: (BuildContext context) {
         return CareStatisticsPage(
           shopId: shopId,

@@ -32,6 +32,7 @@ class MemberPointRedemptionPage extends StatelessWidget {
         : '${shopName.trim()}・我的實體商品';
 
     return ShopFrontendThemeScope(
+      applyMaterial: false,
       shopId: normalizedShopId,
       builder: (BuildContext context) => normalizedShopId.isEmpty
           ? MemberPageScaffold(

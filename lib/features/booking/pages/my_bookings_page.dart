@@ -120,7 +120,9 @@ class _MyBookingsPageState extends State<_MyBookingsBody> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
+        shopId: shopId,
         builder: (_) => ShopBookingEntryPage(
           shopId: shopId,
           theme: ShopFrontendTheme.of(context).home,
@@ -139,7 +141,8 @@ class _MyBookingsPageState extends State<_MyBookingsBody> {
           icon: const Icon(Icons.home_outlined),
           label: const Text('回首頁'),
           onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute<void>(
+            storefrontPageRoute<void>(
+              context,
               builder: (_) => ShopPublicPage(shopId: returnShopId),
             ),
             (route) => false,

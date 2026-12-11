@@ -353,7 +353,8 @@ extension _ShopBookingPageSubmission on _ShopBookingPageState {
         /// 🌐 開啟綠界付款頁
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
+          storefrontPageRoute(
+            context,
             builder: (_) => EcpayPaymentPage(
               paymentHtml: paymentResult.paymentHtml,
               paymentUrl: paymentResult.paymentUrl,
@@ -374,7 +375,8 @@ extension _ShopBookingPageSubmission on _ShopBookingPageState {
       messenger?.removeCurrentSnackBar();
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
+        storefrontPageRoute(
+          context,
           builder: (_) => BookingSuccessPage(
             shopName: shop['name'] ?? '',
             shopId: widget.shopId,

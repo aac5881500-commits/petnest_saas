@@ -277,6 +277,7 @@ class _ShopPreArrivalGuideSettingPageState
         setState(() => _showSettings[false] = point == 0);
       },
       child: ShopFrontendThemeScope(
+        applyMaterial: false,
         shopId: widget.shopId,
         builder: (BuildContext context) {
           return StreamBuilder<Map<String, dynamic>?>(

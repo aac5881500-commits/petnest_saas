@@ -458,6 +458,7 @@ class _DaycareDetailBodyState extends State<_DaycareDetailBody> {
     );
 
     return ShopFrontendThemeScope(
+      applyMaterial: false,
       shopId: widget.shopId,
       builder: (BuildContext context) {
         AdminShopIdentityLog.logOnce(

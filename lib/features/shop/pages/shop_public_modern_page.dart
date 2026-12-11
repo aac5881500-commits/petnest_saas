@@ -1,3 +1,5 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import '../widgets/modern_home/home_store_action.dart';
@@ -690,11 +692,18 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     return HomeBannerService.instance.parseEnabledFrontBanners(shop);
   }
 
-  void _openPage(Widget page) {
+  void _openPage(HomeThemeModel theme, Widget page) {
     if (!mounted || widget.isPreview || widget.layoutCanvas) {
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    Navigator.of(context).push(
+      storefrontPageRoute<void>(
+        context,
+        shopId: widget.shopId,
+        home: theme,
+        builder: (_) => page,
+      ),
+    );
   }
 
   @override
@@ -1233,8 +1242,13 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
         final desktopLayout = HomeDesktopLayoutSetting.fromMap(
           modernAppearance[HomeDesktopLayoutSetting.mapKey],
         );
+        Widget scoped(Widget content) => StorefrontThemeFrame(
+          shopId: widget.shopId,
+          theme: ShopFrontendTheme.fromHome(modernTheme),
+          child: content,
+        );
         if (widget.layoutCanvas) {
-          return HomeDesktopLayoutFrame(
+          final canvas = HomeDesktopLayoutFrame(
             setting: desktopLayout,
             background: modernTheme.backgroundColor,
             child: _buildLayoutCanvas(
@@ -1251,9 +1265,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               buildSection: sectionBody,
             ),
           );
+          return scoped(canvas);
         }
 
-        return HomeDesktopLayoutFrame(
+        final storefront = HomeDesktopLayoutFrame(
           setting: desktopLayout,
           background: modernTheme.backgroundColor,
           child: Scaffold(
@@ -1406,6 +1421,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             ),
           ),
         );
+        return scoped(storefront);
       },
     );
   }
@@ -1428,14 +1444,20 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           'icon': Icons.home_outlined,
           'title': '環境介紹',
           'onTap': () {
-            _openPage(ShopEnvironmentPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopEnvironmentPage(shopId: widget.shopId, theme: theme),
+            );
           },
         },
       {
         'icon': Icons.bedroom_parent_outlined,
         'title': '全部房型',
         'onTap': () {
-          _openPage(ShopRoomIntroPage(shopId: widget.shopId, theme: theme));
+          _openPage(
+            theme,
+            ShopRoomIntroPage(shopId: widget.shopId, theme: theme),
+          );
         },
       },
       if (showPolicyServiceEntry(information.policy))
@@ -1444,6 +1466,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           'title': '入住須知',
           'onTap': () {
             _openPage(
+              theme,
               ShopPolicyViewPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -1467,7 +1490,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           'icon': Icons.favorite_border_rounded,
           'title': '關於我們',
           'onTap': () {
-            _openPage(ShopAboutPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopAboutPage(shopId: widget.shopId, theme: theme),
+            );
           },
         },
       if (showReviewServiceEntry(information.reviews))
@@ -1475,7 +1501,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           'icon': Icons.star_border_rounded,
           'title': '評價專區',
           'onTap': () {
-            _openPage(ShopReviewListPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopReviewListPage(shopId: widget.shopId, theme: theme),
+            );
           },
         },
       if (showFaqServiceEntry(
@@ -1486,7 +1515,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           'icon': Icons.help_outline_rounded,
           'title': '常見問題',
           'onTap': () {
-            _openPage(ShopFaqPage(shopId: widget.shopId, theme: theme));
+            _openPage(theme, ShopFaqPage(shopId: widget.shopId, theme: theme));
           },
         },
     ];
@@ -1651,15 +1680,25 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     }
     switch (id) {
       case HomeSharedEntrySources.rooms:
-        _openPage(ShopRoomIntroPage(shopId: widget.shopId, theme: theme));
+        _openPage(
+          theme,
+          ShopRoomIntroPage(shopId: widget.shopId, theme: theme),
+        );
       case HomeSharedEntrySources.facilities:
-        _openPage(ShopEnvironmentPage(shopId: widget.shopId, theme: theme));
+        _openPage(
+          theme,
+          ShopEnvironmentPage(shopId: widget.shopId, theme: theme),
+        );
       case HomeSharedEntrySources.about:
-        _openPage(ShopAboutPage(shopId: widget.shopId, theme: theme));
+        _openPage(theme, ShopAboutPage(shopId: widget.shopId, theme: theme));
       case HomeSharedEntrySources.announcements:
-        _openPage(ShopAnnouncementPage(shopId: widget.shopId, theme: theme));
+        _openPage(
+          theme,
+          ShopAnnouncementPage(shopId: widget.shopId, theme: theme),
+        );
       case HomeSharedEntrySources.quickBooking:
         _openPage(
+          theme,
           ShopBookingEntryPage(
             shopId: widget.shopId,
             theme: theme,
@@ -1668,6 +1707,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
         );
       case HomeSharedEntrySources.policy:
         _openPage(
+          theme,
           ShopPolicyViewPage(
             shopId: widget.shopId,
             theme: theme,
@@ -1675,9 +1715,12 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           ),
         );
       case HomeSharedEntrySources.faq:
-        _openPage(ShopFaqPage(shopId: widget.shopId, theme: theme));
+        _openPage(theme, ShopFaqPage(shopId: widget.shopId, theme: theme));
       case HomeSharedEntrySources.reviews:
-        _openPage(ShopReviewListPage(shopId: widget.shopId, theme: theme));
+        _openPage(
+          theme,
+          ShopReviewListPage(shopId: widget.shopId, theme: theme),
+        );
     }
   }
 
@@ -1712,6 +1755,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             ? null
             : (Map<String, dynamic> roomType) {
                 _openPage(
+                  theme,
                   RoomTypeDetailPage(
                     shopId: widget.shopId,
                     roomType: roomType,
@@ -1726,6 +1770,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             ? null
             : () {
                 _openPage(
+                  theme,
                   ShopRoomIntroPage(shopId: widget.shopId, theme: theme),
                 );
               },
@@ -1844,6 +1889,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                     !widget.layoutCanvas &&
                     !widget.platformPreview
                 ? () => _openPage(
+                    theme,
                     ShopBookingEntryPage(
                       shopId: widget.shopId,
                       theme: theme,
@@ -1889,6 +1935,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                             ? HomeInfoSectionPhase.loading
                             : HomeInfoSectionPhase.ready,
                         onOpen: () => _openPage(
+                          theme,
                           ShopReviewListPage(
                             shopId: widget.shopId,
                             theme: theme,
@@ -1928,7 +1975,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           logoUrl: logoUrl,
           preview: widget.layoutCanvas || widget.isPreview,
           onOpen: () {
-            _openPage(ShopAboutPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopAboutPage(shopId: widget.shopId, theme: theme),
+            );
           },
         );
       case 'facilities':
@@ -1939,7 +1989,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           facilityKeys: facilityKeys,
           preview: widget.layoutCanvas || widget.isPreview,
           onOpen: () {
-            _openPage(ShopEnvironmentPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopEnvironmentPage(shopId: widget.shopId, theme: theme),
+            );
           },
         );
       case 'announcements':
@@ -1958,6 +2011,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           preview: widget.layoutCanvas || widget.isPreview,
           onOpen: (ShopAnnouncementSection section) {
             _openPage(
+              theme,
               ShopAnnouncementPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -2058,6 +2112,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           phase: policyPhase,
           onOpen: (String serviceType) {
             _openPage(
+              theme,
               ShopPolicyViewPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -2074,7 +2129,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           items: faqItems,
           phase: faqPhase,
           onOpen: () {
-            _openPage(ShopFaqPage(shopId: widget.shopId, theme: theme));
+            _openPage(theme, ShopFaqPage(shopId: widget.shopId, theme: theme));
           },
         );
       case 'quickBooking':
@@ -2086,6 +2141,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           preview: widget.layoutCanvas || widget.isPreview,
           onOpenAutomatic: () {
             _openPage(
+              theme,
               ShopBookingEntryPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -2095,6 +2151,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           },
           onOpenAccommodation: () {
             _openPage(
+              theme,
               ShopBookingEntryPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -2105,6 +2162,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           },
           onOpenDaycare: () {
             _openPage(
+              theme,
               ShopBookingEntryPage(
                 shopId: widget.shopId,
                 theme: theme,
@@ -2135,7 +2193,10 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
               ? HomeInfoSectionPhase.loading
               : HomeInfoSectionPhase.ready,
           onOpen: () {
-            _openPage(ShopReviewListPage(shopId: widget.shopId, theme: theme));
+            _openPage(
+              theme,
+              ShopReviewListPage(shopId: widget.shopId, theme: theme),
+            );
           },
         );
       case 'shopInfo':

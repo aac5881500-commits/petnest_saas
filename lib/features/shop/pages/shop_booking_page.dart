@@ -1,3 +1,5 @@
+import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
+import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
 import '../../../core/models/customer_schedule_cutoff.dart';
 import '../widgets/booking/booking_cream_header.dart';
 import '../widgets/booking/booking_editorial_design.dart';

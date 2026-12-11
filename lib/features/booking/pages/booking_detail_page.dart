@@ -321,7 +321,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
                   tooltip: '回首頁',
                   onPressed: () {
                     Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
+                      storefrontPageRoute(
+                        context,
                         builder: (_) => ShopPublicPage(shopId: shopId),
                       ),
                       (Route<dynamic> route) => false,
@@ -689,7 +690,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
         _scrollToMessageSection();
         Navigator.push<void>(
           context,
-          MaterialPageRoute<void>(
+          storefrontPageRoute<void>(
+            context,
             builder: (_) => BookingMessagePage(
               bookingId: widget.docId,
               bookingStatus: view.status,
@@ -841,7 +843,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
     }
     Navigator.push(
       context,
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) =>
             PolicyVersionDetailPage(data: snapshot, serviceType: serviceType),
       ),
@@ -1253,7 +1256,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
       }
       await Navigator.push(
         context,
-        MaterialPageRoute<void>(
+        storefrontPageRoute<void>(
+          context,
           builder: (_) => EcpayPaymentPage(
             paymentHtml: paymentResult.paymentHtml,
             paymentUrl: paymentResult.paymentUrl,

@@ -78,7 +78,8 @@ extension _ShopBookingPageDiscounts on _ShopBookingPageState {
 
   void _openCampaignsPage(Map<String, dynamic> shop) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      storefrontPageRoute<void>(
+        context,
         builder: (_) => ShopAnnouncementPage(
           shopId: widget.shopId,
           theme: widget.theme,
