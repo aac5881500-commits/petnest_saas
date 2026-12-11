@@ -85,6 +85,9 @@ exports.exchangePointReward = onCall(
       const requestId = normalizeString(requestData.requestId);
       const userId = request.auth.uid;
 
+      if (![shopId, rewardId, requestId].every((id) => id && !id.includes('/') && id.length <= 1500)) {
+        throw new HttpsError('invalid-argument', '兌換識別碼無效');
+      }
       if (!shopId) {
         throw new HttpsError("invalid-argument", "缺少店家 ID");
       }
@@ -130,7 +133,18 @@ exports.exchangePointReward = onCall(
           const memberExchangeSnapshot = await transaction.get(
               memberExchangeRef,
           );
+          const couponRef = firestore.collection('shops').doc(shopId)
+              .collection('member_coupons').doc(requestId);
           const redemptionSnapshot = await transaction.get(redemptionRef);
+          const couponSnapshot = await transaction.get(couponRef);
+          if (couponSnapshot.exists) {
+            const existing = couponSnapshot.data() || {};
+            if (existing.userId !== userId || existing.pointRewardId !== rewardId ||
+                existing.source !== 'pointsExchange') {
+              throw new HttpsError('already-exists', '此兌換請求已被使用');
+            }
+            return {couponId: requestId, alreadyCompleted: true};
+          }
 
           if (redemptionSnapshot.exists) {
             const existing = redemptionSnapshot.data() || {};
@@ -161,19 +175,22 @@ exports.exchangePointReward = onCall(
             throw new Error("找不到此點數兌換商品");
           }
           const reward = rewardSnapshot.data() || {};
-          if (reward.enabled === false) {
+          if (reward.enabled !== true) {
             throw new Error("此兌換商品目前未開放");
           }
           const pointsCost = toInt(reward.pointsCost);
           if (pointsCost <= 0) {
             throw new Error("此兌換商品點數設定錯誤");
           }
-          if (normalizeString(reward.fulfillmentType) !== "physicalProduct") {
-            throw new Error("此兌換商品不是實體商品");
+          const fulfillment = normalizeString(reward.fulfillmentType) || 'coupon';
+          if (!['coupon', 'physicalProduct'].includes(fulfillment)) {
+            throw new HttpsError('failed-precondition', '此兌換商品類型目前尚未開放');
           }
+          const isCoupon = fulfillment === 'coupon';
           const inventoryItemId = normalizeString(reward.inventoryItemId);
-          if (reward.useCentralInventory !== true || !inventoryItemId) {
-            throw new Error("此商品未使用中央庫存，請使用原本兌換流程");
+          const central = !isCoupon && reward.useCentralInventory === true;
+          if (central && !inventoryItemId) {
+            throw new HttpsError('failed-precondition', '中央庫存設定不完整');
           }
 
           const exchangedCount = toInt(reward.exchangedCount);
@@ -182,6 +199,10 @@ exports.exchangePointReward = onCall(
             throw new Error("此兌換商品已兌換完畢");
           }
 
+          if (!central && toInt(reward.stockQuantity) > 0 &&
+              exchangedCount >= toInt(reward.stockQuantity)) {
+            throw new HttpsError('failed-precondition', '此商品目前已無庫存');
+          }
           const memberExchangedCount = toInt(
               (memberExchangeSnapshot.data() || {}).exchangedCount,
           );
@@ -194,7 +215,7 @@ exports.exchangePointReward = onCall(
           const memberPoint = memberPointSnapshot.exists ?
             (memberPointSnapshot.data() || {}) :
             {};
-          const balanceBefore = toInt(memberPoint.currentPoints);
+          const balanceBefore = toInt(memberPoint.currentPoints ?? memberPoint.points);
           const balanceAfter = balanceBefore - pointsCost;
           if (balanceAfter < 0) {
             throw new Error(
@@ -209,7 +230,7 @@ exports.exchangePointReward = onCall(
             inventoryQuantity = 1;
           }
 
-          const inventoryPlan = await preparePointRedemptionDeduct(
+          const inventoryPlan = central ? await preparePointRedemptionDeduct(
               transaction,
               {
                 shopId,
@@ -219,7 +240,7 @@ exports.exchangePointReward = onCall(
                 itemName: normalizeString(reward.name),
                 note: "點數兌換立即扣庫存",
               },
-          );
+          ) : {skip: true, lines: []};
 
           const contact = resolveMemberContact(
               shopMemberSnapshot.exists ?
@@ -246,6 +267,7 @@ exports.exchangePointReward = onCall(
             shopId,
             userId,
             currentPoints: balanceAfter,
+            points: balanceAfter,
             totalUsedPoints: toInt(memberPoint.totalUsedPoints) + pointsCost,
             lastUsedAt: now,
             updatedAt: now,
@@ -270,13 +292,36 @@ exports.exchangePointReward = onCall(
             sourceId: rewardId,
             bookingId: "",
             rewardId,
-            couponId: "",
-            redemptionId: requestId,
+            couponId: isCoupon ? requestId : "",
+            redemptionId: isCoupon ? "" : requestId,
+            expireAt: null,
             note: "",
             createdAt: now,
           });
 
-          transaction.set(redemptionRef, {
+          if (isCoupon) {
+            transaction.create(couponRef, {
+              shopId, userId, name: rewardName,
+              description: normalizeString(reward.description),
+              type: normalizeString(reward.couponType) || 'fixedAmount',
+              applyTarget: normalizeString(reward.applyTarget) || 'room',
+              source: 'pointsExchange', status: 'available',
+              discountValue: Number(reward.discountValue || 0),
+              minimumAmount: toInt(reward.minimumAmount),
+              maximumDiscountAmount: toInt(reward.maximumDiscountAmount),
+              freeStayNights: toInt(reward.freeStayNights),
+              serviceId: normalizeString(reward.serviceId),
+              serviceName: normalizeString(reward.serviceName),
+              serviceCategory: normalizeString(reward.serviceCategory) || 'value',
+              roomTypeIds: Array.isArray(reward.roomTypeIds) ? reward.roomTypeIds : [],
+              usageLimit: Math.max(1, toInt(reward.usageLimit)), usedCount: 0,
+              issuedBy: userId, issuedReason: '會員使用點數兌換',
+              pointsCost, pointRewardId: rewardId, usedBookingId: '',
+              usedAt: null, revokedBy: '', revokedReason: '', revokedAt: null,
+              templateId: '', startAt: now, expireAt, createdAt: now, updatedAt: now,
+            });
+          } else {
+          transaction.create(redemptionRef, {
             shopId,
             userId,
             rewardId,
@@ -295,12 +340,12 @@ exports.exchangePointReward = onCall(
             cancelReason: "",
             pointsRefunded: false,
             pointsRefundedBy: "",
-            useCentralInventory: true,
+            useCentralInventory: central,
             inventoryItemId,
             inventoryItemName,
             inventoryUnit: normalizeString(reward.inventoryUnit),
-            inventoryQuantity,
-            inventoryDeducted: true,
+            inventoryQuantity: central ? inventoryQuantity : 0,
+            inventoryDeducted: central,
             inventoryReturned: false,
             memberName: contact.name,
             memberPhone: contact.phone,
@@ -308,6 +353,8 @@ exports.exchangePointReward = onCall(
             createdAt: now,
             updatedAt: now,
           });
+
+          }
 
           transaction.update(rewardRef, {
             exchangedCount: exchangedCount + 1,
@@ -323,8 +370,8 @@ exports.exchangePointReward = onCall(
             rewardId,
             userId,
             exchangedCount: memberExchangedCount + 1,
-            lastCouponId: "",
-            lastRedemptionId: requestId,
+            lastCouponId: isCoupon ? requestId : "",
+            lastRedemptionId: isCoupon ? "" : requestId,
             lastExchangedAt: now,
             updatedAt: now,
           };
@@ -337,10 +384,10 @@ exports.exchangePointReward = onCall(
               {merge: true},
           );
 
-          commitPreparedConsumption(transaction, inventoryPlan, userId);
+          if (central) commitPreparedConsumption(transaction, inventoryPlan, userId);
 
           return {
-            redemptionId: requestId,
+            ...(isCoupon ? {couponId: requestId} : {redemptionId: requestId}),
             alreadyCompleted: false,
           };
         });

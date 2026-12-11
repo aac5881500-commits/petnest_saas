@@ -1,3 +1,4 @@
+import '../../../../core/services/line_pay_service.dart';
 // 檔案名稱：lib/features/shop/pages/storefront/my_store_order_detail_page.dart
 // 功能說明：會員商城訂單詳情
 
@@ -150,10 +151,19 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
           return;
         case StorePaymentRecoveryAction.showPayment:
           final payment = plan.payment!;
+          String hostedUrl = '';
+          if (payment.gateway == PaymentGateway.linePay) {
+            final resumed = await LinePayService.call('resumeLinePayPayment', {
+              'paymentId': payment.id,
+            });
+            hostedUrl = (resumed['paymentUrl'] ?? '').toString();
+            if (!context.mounted) return;
+          }
           _openPayment(
             context,
             order: order,
             paymentId: payment.id,
+            paymentUrl: hostedUrl,
             paymentHtml:
                 payment.hasOfflinePaymentInfo ||
                     payment.status == PaymentTransactionStatus.processing
@@ -208,6 +218,8 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
         context,
         order: order,
         paymentId: paymentResult.paymentId,
+        paymentUrl: paymentResult.paymentUrl,
+        paymentMethod: paymentResult.paymentMethod,
         paymentHtml:
             paymentResult.hasAtmPaymentInfo || paymentResult.hasCvsPaymentInfo
             ? ''
@@ -230,6 +242,8 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
     required StoreOrderModel order,
     required String paymentId,
     required String paymentHtml,
+    String paymentUrl = '',
+    String paymentMethod = '',
     PaymentModel? initialPayment,
   }) {
     Navigator.push(
@@ -237,6 +251,8 @@ class _MyStoreOrderDetailPageState extends State<MyStoreOrderDetailPage> {
       MaterialPageRoute<void>(
         builder: (_) => EcpayPaymentPage(
           paymentHtml: paymentHtml,
+          paymentUrl: paymentUrl,
+          paymentMethod: paymentMethod,
           paymentId: paymentId,
           shopId: shopId,
           storeOrderId: order.id,

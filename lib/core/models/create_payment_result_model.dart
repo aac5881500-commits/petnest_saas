@@ -93,6 +93,11 @@ class CreatePaymentResultModel {
     return paymentUrl.trim().isNotEmpty;
   }
 
+  bool get hasPaymentPage =>
+      hasPaymentUrl ||
+      hasPaymentHtml ||
+      (paymentMethod == 'line_pay' && paymentId.isNotEmpty);
+
   /// 是否有綠界付款表單
   bool get hasPaymentHtml {
     return paymentHtml.trim().isNotEmpty;

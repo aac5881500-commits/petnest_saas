@@ -1,3 +1,4 @@
+import '../models/stay_service_end.dart';
 import 'package:petnest_saas/core/models/room_status_palette.dart';
 // 檔案名稱：lib/core/presentation/room_day_status.dart
 // 功能說明：單一房間單一日期的顯示狀態與可否操作，桌機房務總覽左右兩側共用。
@@ -52,7 +53,13 @@ bool roomDayBookingCovers({
         day.day == service.day;
   }
   final DateTime? start = _asTaipeiDate(booking['startDate']);
-  final DateTime? end = _asTaipeiDate(booking['endDate']);
+  final DateTime? plannedEnd = _asTaipeiDate(booking['endDate']);
+  final actualEnd = StayServiceEnd.date(booking);
+  final end =
+      actualEnd != null &&
+          (plannedEnd == null || actualEnd.isBefore(plannedEnd))
+      ? actualEnd
+      : plannedEnd;
   if (start == null || end == null) {
     return false;
   }

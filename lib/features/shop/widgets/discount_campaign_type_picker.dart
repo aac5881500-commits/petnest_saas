@@ -2,6 +2,7 @@
 // 功能說明：建立優惠活動時以卡片網格選擇類型，不使用清單式 bottom sheet。
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_editor_layout.dart';
 import 'package:petnest_saas/core/models/discount_campaign_model.dart';
 import 'package:petnest_saas/core/services/daycare_settings_service.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
@@ -173,7 +174,7 @@ class DiscountCampaignTypePickerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: promotionCanvas,
       appBar: AppBar(
         title: const Text(
           '建立優惠活動',
@@ -187,41 +188,67 @@ class DiscountCampaignTypePickerPage extends StatelessWidget {
       ),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          final bool desktop = constraints.maxWidth >= 720;
-          final int columns = desktop ? 3 : 2;
-          final double cardHeight = desktop ? 158 : 150;
-          final double contentWidth = (constraints.maxWidth - 32)
-              .clamp(0, double.infinity)
-              .toDouble();
-          final double gridWidth = desktop && contentWidth > 960
-              ? 960
-              : contentWidth;
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  '選擇優惠類型',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          final bool desktop = constraints.maxWidth >= 900;
+          final bool narrow = constraints.maxWidth < 340;
+          final double scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final int columns = narrow ? 1 : (desktop ? 3 : 2);
+          final double cardHeight =
+              (desktop ? 174 : 174) + (scale > 1 ? (scale - 1) * 90 : 0);
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1060),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(desktop ? 28 : 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const PromotionSectionHeading(
+                      number: '01',
+                      title: '選擇優惠類型',
+                      subtitle: '依活動目的選擇，接著設定條件與優惠內容。',
+                    ),
+                    const SizedBox(height: 24),
+                    _TypeGrid(
+                      shopId: shopId,
+                      columns: columns,
+                      cardHeight: cardHeight,
+                      onSelect: (DiscountCampaignType type) =>
+                          _pick(context, type),
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE3E6EF)),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.lightbulb_outline_rounded,
+                            color: promotionAccent,
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '設定好條件後，會提供建議名稱與說明。你可以自由選用，或寫下自己的活動文案。',
+                              style: TextStyle(
+                                color: Color(0xFF596579),
+                                fontSize: 13,
+                                height: 1.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '選擇後只會顯示此類型需要設定的欄位。',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: gridWidth,
-                  child: _TypeGrid(
-                    shopId: shopId,
-                    columns: columns,
-                    cardHeight: cardHeight,
-                    onSelect: (DiscountCampaignType type) =>
-                        _pick(context, type),
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         },
@@ -278,8 +305,8 @@ class _TypeGrid extends StatelessWidget {
       itemCount: items.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
         mainAxisExtent: cardHeight,
       ),
       itemBuilder: (BuildContext context, int index) {
@@ -323,7 +350,7 @@ class _TypeCardState extends State<_TypeCard> {
           child: Container(
             width: double.infinity,
             height: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -333,7 +360,24 @@ class _TypeCardState extends State<_TypeCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(meta.icon, color: meta.accent, size: 22),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: meta.tint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(meta.icon, color: meta.accent, size: 21),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 18,
+                      color: active ? meta.accent : const Color(0xFFA6ADBC),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   meta.title,
@@ -342,7 +386,8 @@ class _TypeCardState extends State<_TypeCard> {
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
-                    height: 1.2,
+                    color: promotionInk,
+                    height: 1.3,
                   ),
                 ),
                 const SizedBox(height: 4),

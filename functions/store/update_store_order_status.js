@@ -42,7 +42,8 @@ async function getShopMember(shopId, uid) {
   if (!snapshot.exists) {
     return null;
   }
-  return snapshot.data() || {};
+  const data = snapshot.data() || {};
+  return data.shopId === shopId && data.uid === uid ? data : null;
 }
 
 /**

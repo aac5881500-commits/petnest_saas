@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import '../widgets/modern_home/home_store_action.dart';
 import 'package:petnest_saas/core/models/home_desktop_layout_setting.dart';
@@ -2233,7 +2234,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
     required HomeQuickActionSetting setting,
     required HomeShortcutGate gate,
   }) {
-    return HomeQuickActionHost(
+    final actions = HomeQuickActionHost(
       shopId: widget.shopId,
       shop: shop,
       shopName: shopName,
@@ -2242,6 +2243,16 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
       setting: setting,
       gate: gate,
       interactive: !widget.isPreview && !widget.layoutCanvas,
+    );
+    if (widget.isPreview || widget.layoutCanvas || widget.platformPreview) {
+      return actions;
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: actions),
+        const CustomerPlatformMenu(),
+      ],
     );
   }
 

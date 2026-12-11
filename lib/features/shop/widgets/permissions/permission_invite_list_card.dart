@@ -48,7 +48,7 @@ class PermissionInviteListCard extends StatelessWidget {
               return ListTile(
                 leading: const Icon(Icons.mail_outline),
                 title: Text(invite['email']?.toString() ?? '-'),
-                subtitle: Text('角色：${roleLabelBuilder(role)}｜待接受'),
+                subtitle: Text('${invite['nickname'] ?? '未設定名稱'}\n角色：${roleLabelBuilder(role)}｜待接受'),
                 trailing: canCancel
                     ? IconButton(
                         tooltip: '取消邀請',

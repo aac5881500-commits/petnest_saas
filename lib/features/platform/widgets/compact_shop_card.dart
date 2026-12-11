@@ -14,6 +14,7 @@ class CompactShopCard extends StatefulWidget {
     required this.isOpen,
     required this.onTap,
     required this.onFavorite,
+    this.favorite = false,
     this.hours = '',
     this.roomy = false,
     this.mobile = false,
@@ -30,6 +31,7 @@ class CompactShopCard extends StatefulWidget {
   final String hours;
   final bool roomy;
   final bool mobile;
+  final bool favorite;
 
   @override
   State<CompactShopCard> createState() => _CompactShopCardState();
@@ -133,9 +135,14 @@ class _CompactShopCardState extends State<CompactShopCard> {
                     width: 44,
                     height: 44,
                     child: IconButton(
-                      tooltip: '收藏店家',
+                      tooltip: widget.favorite ? '取消收藏' : '收藏店家',
                       onPressed: widget.onFavorite,
-                      icon: const Icon(Icons.favorite_border, size: 22),
+                      icon: Icon(
+                        widget.favorite
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        size: 22,
+                      ),
                     ),
                   ),
                 ],
@@ -256,6 +263,7 @@ class _CompactShopCardState extends State<CompactShopCard> {
                             top: 6,
                             child: _FavoriteButton(
                               onPressed: widget.onFavorite,
+                              favorite: widget.favorite,
                             ),
                           ),
                         ],
@@ -317,7 +325,8 @@ class _CompactShopCardState extends State<CompactShopCard> {
 }
 
 class _FavoriteButton extends StatelessWidget {
-  const _FavoriteButton({required this.onPressed});
+  const _FavoriteButton({required this.onPressed, this.favorite = false});
+  final bool favorite;
 
   final VoidCallback onPressed;
 
@@ -329,11 +338,11 @@ class _FavoriteButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onPressed,
-        child: const SizedBox(
+        child: SizedBox(
           width: 30,
           height: 30,
           child: Icon(
-            Icons.favorite_border,
+            favorite ? Icons.favorite : Icons.favorite_border,
             size: 16,
             color: Color(0xFF8C4A55),
           ),

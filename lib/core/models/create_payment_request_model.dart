@@ -79,7 +79,8 @@ class CreatePaymentRequestModel {
   bool get hasValidPaymentMethod {
     return paymentMethod == PaymentMethodType.creditCard ||
         paymentMethod == PaymentMethodType.atm ||
-        paymentMethod == PaymentMethodType.convenienceStoreCode;
+        paymentMethod == PaymentMethodType.convenienceStoreCode ||
+        paymentMethod == PaymentMethodType.linePay;
   }
 
   /// 是否為有效的收款類型

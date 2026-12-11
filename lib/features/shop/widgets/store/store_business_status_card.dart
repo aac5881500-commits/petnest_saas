@@ -137,7 +137,7 @@ class StoreBusinessControls extends StatelessWidget {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: status,
-            key: ValueKey(status),
+            key: ValueKey('$status:$saving'),
             isExpanded: true,
             decoration: const InputDecoration(
               labelText: '營業狀態',

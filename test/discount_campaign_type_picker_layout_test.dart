@@ -35,7 +35,7 @@ void main() {
     return tester.getSize(material).height;
   }
 
-  testWidgets('手機寬度使用固定高度雙欄小卡', (WidgetTester tester) async {
+  testWidgets('手機雙欄卡片保留完整圖示與說明', (WidgetTester tester) async {
     DiscountCampaignType? picked;
     await pumpPicker(
       tester,
@@ -46,7 +46,7 @@ void main() {
     for (final String title in titles) {
       expect(find.text(title), findsOneWidget);
       final double height = cardHeightOf(tester, title);
-      expect(height, inInclusiveRange(142, 156));
+      expect(height, inInclusiveRange(166, 190));
     }
     expect(find.text('選擇 →'), findsNothing);
     expect(find.text('安親不適用'), findsNothing);
@@ -57,15 +57,15 @@ void main() {
     expect(picked, DiscountCampaignType.longStay);
   });
 
-  testWidgets('較窄手機與桌機高度變化都不會拉長卡片', (WidgetTester tester) async {
+  testWidgets('手機與桌機不因視窗高度變成過長卡片', (WidgetTester tester) async {
     await pumpPicker(tester, size: const Size(500, 900), onPicked: (_) {});
-    expect(cardHeightOf(tester, '滿額優惠'), inInclusiveRange(142, 156));
+    expect(cardHeightOf(tester, '滿額優惠'), inInclusiveRange(166, 190));
 
     await pumpPicker(tester, size: const Size(1200, 900), onPicked: (_) {});
-    expect(cardHeightOf(tester, '新會員優惠'), inInclusiveRange(150, 165));
+    expect(cardHeightOf(tester, '新會員優惠'), inInclusiveRange(166, 190));
 
     await pumpPicker(tester, size: const Size(1400, 1600), onPicked: (_) {});
-    expect(cardHeightOf(tester, '限時下單優惠'), inInclusiveRange(150, 165));
+    expect(cardHeightOf(tester, '限時下單優惠'), inInclusiveRange(166, 190));
   });
 
   testWidgets('六種類型點擊都進入對應表單入口', (WidgetTester tester) async {

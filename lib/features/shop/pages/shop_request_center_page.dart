@@ -12,6 +12,8 @@ class ShopRequestCenterPage extends StatelessWidget {
 
   String _typeLabel(String type) {
     switch (type) {
+      case 'bank':
+        return '收款帳號修改';
       case 'name':
         return '店名修改';
       case 'phone':
@@ -72,7 +74,9 @@ class ShopRequestCenterPage extends StatelessWidget {
     final filtered = docs.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
       final status = data['status']?.toString() ?? 'pending';
-      return done ? status != 'pending' : status == 'pending';
+      return done
+          ? !['pending', 'supplement'].contains(status)
+          : ['pending', 'supplement'].contains(status);
     }).toList();
 
     if (filtered.isEmpty) {
@@ -82,7 +86,7 @@ class ShopRequestCenterPage extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: filtered.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final data = filtered[index].data() as Map<String, dynamic>;
 
@@ -124,7 +128,7 @@ class ShopRequestCenterPage extends StatelessWidget {
                 if (currentValue.isNotEmpty) Text('目前資料：$currentValue'),
                 if (newValue.isNotEmpty) Text('申請修改為：$newValue'),
                 if (reason.isNotEmpty) Text('申請原因：$reason'),
-                if (!done && status == 'pending') ...[
+                if (!done && ['pending', 'supplement'].contains(status)) ...[
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -139,7 +143,9 @@ class ShopRequestCenterPage extends StatelessWidget {
                               'reviewedAt': FieldValue.serverTimestamp(),
                             });
                       },
-                      child: const Text('取消申請'),
+                      child: Text(
+                        status == 'supplement' ? '取消後重新驗證送件' : '取消申請',
+                      ),
                     ),
                   ),
                 ],

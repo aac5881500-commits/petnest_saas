@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/models/stay_service_end.dart';
 import 'package:petnest_saas/core/models/room_status_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -150,7 +151,15 @@ class OperationsWorkbenchData {
   bool get isToday => DateUtils.isSameDay(date, today);
   List<DailyCareReportCenterItem> get careItems =>
       report?.items
-          .where((item) => DateUtils.isSameDay(item.recordDate, date))
+          .where(
+            (item) =>
+                DateUtils.isSameDay(item.recordDate, date) &&
+                !bookings.any(
+                  (booking) =>
+                      booking.id == item.bookingId &&
+                      StayServiceEnd.endedOnDay(booking.data, date),
+                ),
+          )
           .toList() ??
       [];
   List<OperationsTask> get tasks {
@@ -158,7 +167,10 @@ class OperationsWorkbenchData {
     for (final booking in bookings) {
       final data = booking.data;
       final status = data['status'];
-      if (!isActiveRoomDayBooking(data)) continue;
+      if (!isActiveRoomDayBooking(data) ||
+          StayServiceEnd.endedOnDay(data, date)) {
+        continue;
+      }
       final roomId = (data['roomId'] ?? '').toString();
       final matches = rooms.where((room) => room.id == roomId);
       final roomName = matches.isEmpty

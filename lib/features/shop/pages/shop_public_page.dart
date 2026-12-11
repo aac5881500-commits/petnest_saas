@@ -2,6 +2,7 @@ import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards
 import 'package:petnest_saas/core/services/member_identity.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_entry_access_error.dart';
 import 'dart:async';
+import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/core/services/shop_intro_content_status.dart';
 // 檔案名稱：lib/features/shop/pages/shop_public_page.dart
 // 功能說明：前台店家家頁（完整版 + Drawer版 + 修正錯誤）
@@ -379,6 +380,7 @@ class _ShopPublicPageState extends State<ShopPublicPage> {
               ],
             ),
             centerTitle: true,
+            actions: [CustomerPlatformMenu(enabled: !widget.platformPreview)],
           ),
 
           body: Stack(

@@ -59,6 +59,8 @@ Future<void> _load() async {
       await error.cancel();
     }
   }
-  await _importLibrary('maps'.toJS).toDart;
-  await _importLibrary('marker'.toJS).toDart;
+  await _importLibrary('maps'.toJS).toDart.timeout(const Duration(seconds: 15));
+  await _importLibrary(
+    'marker'.toJS,
+  ).toDart.timeout(const Duration(seconds: 15));
 }

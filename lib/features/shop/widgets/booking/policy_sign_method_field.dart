@@ -11,6 +11,11 @@ class PolicySignMethods {
   static const String staffWitness = 'staff_witness';
   static const String paper = 'paper';
 
+  static bool isAllowed(String? value, {bool allowMemberOnline = true}) =>
+      value == staffWitness ||
+      value == paper ||
+      (allowMemberOnline && value == memberOnline);
+
   static String label(String value) {
     switch (value) {
       case memberOnline:
@@ -34,6 +39,7 @@ class PolicySignMethodField extends StatelessWidget {
     this.serviceLabel = '條款',
     this.showError = false,
     this.theme,
+    this.allowMemberOnline = true,
   });
 
   final String? value;
@@ -41,6 +47,7 @@ class PolicySignMethodField extends StatelessWidget {
   final String title;
   final String serviceLabel;
   final bool showError;
+  final bool allowMemberOnline;
   final HomeThemeModel? theme;
 
   String get _errorText => '請先選擇$serviceLabel確認方式，才能繼續下一步。';
@@ -91,19 +98,26 @@ class PolicySignMethodField extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-            key: ValueKey<String>(value ?? 'unset'),
-            initialValue: value,
+            key: ValueKey((value, allowMemberOnline)),
+            initialValue:
+                PolicySignMethods.isAllowed(
+                  value,
+                  allowMemberOnline: allowMemberOnline,
+                )
+                ? value
+                : null,
             decoration: InputDecoration(
               labelText: title,
               border: const OutlineInputBorder(),
               errorText: showError ? _errorText : null,
               errorMaxLines: 2,
             ),
-            items: const <DropdownMenuItem<String>>[
-              DropdownMenuItem<String>(
-                value: PolicySignMethods.memberOnline,
-                child: Text('會員已於線上簽署'),
-              ),
+            items: <DropdownMenuItem<String>>[
+              if (allowMemberOnline)
+                const DropdownMenuItem<String>(
+                  value: PolicySignMethods.memberOnline,
+                  child: Text('會員已於線上簽署'),
+                ),
               DropdownMenuItem<String>(
                 value: PolicySignMethods.staffWitness,
                 child: Text('店員現場見證簽署'),

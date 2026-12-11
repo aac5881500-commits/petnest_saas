@@ -66,7 +66,8 @@ exports.manageShopSharing = onCall({...options,
       tx.get(configRef),
     ]);
     const shop = shopSnap.data();
-    if (!shop || !canManage(shop, memberSnap.data(), uid)) {
+    if (!shop || !canManage(shop, memberSnap.exists && memberSnap.get('shopId') === shopId &&
+        memberSnap.get('uid') === uid ? memberSnap.data() : null, uid)) {
       throw new HttpsError("permission-denied", "需要修改營業資訊的權限");
     }
     const old = configSnap.data() || {};

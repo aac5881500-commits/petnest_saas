@@ -19,7 +19,7 @@ class PermissionMemberListCard extends StatelessWidget {
   final void Function(Map<String, dynamic> member) onTapMember;
 
   static String displayName(Map<String, dynamic> member) {
-    for (final String key in <String>['name', 'displayName', 'staffName']) {
+    for (final String key in <String>['nickname', 'name', 'displayName', 'staffName']) {
       final String value = member[key]?.toString().trim() ?? '';
       if (value.isNotEmpty) return value;
     }

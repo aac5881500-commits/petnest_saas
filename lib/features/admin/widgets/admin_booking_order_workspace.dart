@@ -356,10 +356,7 @@ class AdminBookingOrderWorkspaceState
                     else
                       panel,
                   if (hasMedicationFees &&
-                      (BookingKind.isDaycare(schedule.booking) ||
-                          !BookingSettlementMath.isSettlementConfirmed(
-                            schedule.booking,
-                          )))
+                      BookingKind.isDaycare(schedule.booking))
                     AdminBookingMedicationFees(
                       booking: schedule.booking,
                       inFinance: true,

@@ -8,6 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_manual_booking_notice.dart';
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/shop_admin_workspace.dart';
+import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_layout.dart';
 import 'package:petnest_saas/core/widgets/app_state_panel.dart';
 import 'package:petnest_saas/core/models/booking_kind.dart';
 import 'package:petnest_saas/core/services/daycare_settings_service.dart';
@@ -143,6 +145,16 @@ class _AdminBookingListPageState extends State<AdminBookingListPage>
     final bool showDaycareTab = _daycareOn && _tabController != null;
     return Scaffold(
       appBar: AppBar(
+        // Modal routes hide chat, but the order action must keep its position.
+        actionsPadding: EdgeInsets.only(
+          right: ShopAdminWorkspaceScope.maybeOf(context)?.canUseChat == true
+              ? (ShopChatLayout.useFullScreenChat(
+                      MediaQuery.sizeOf(context).width,
+                    )
+                    ? 8
+                    : 128)
+              : 0,
+        ),
         automaticallyImplyLeading: !widget.embedded,
         title: Text(widget.embedded ? '訂單' : '訂單管理'),
         bottom: showDaycareTab

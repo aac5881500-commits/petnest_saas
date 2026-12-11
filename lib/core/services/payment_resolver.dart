@@ -41,6 +41,10 @@ class PaymentResolver {
 
     /// 平台暫停線上付款或綠界維護時，
     /// 保留已加入的現場付款，不再加入線上付款方式。
+    if (setting.linePayEnabled && resolvedPlatformSetting.canUseLinePay) {
+      methods.add(PaymentMethodType.linePay);
+    }
+
     if (!resolvedPlatformSetting.canUseEcpay) {
       return methods;
     }
@@ -89,6 +93,12 @@ class PaymentResolver {
     final PlatformPaymentSettingModel resolvedPlatformSetting =
         platformSetting ?? PlatformPaymentSettingModel.initial();
 
+    if (setting.linePayEnabled &&
+        resolvedPlatformSetting.canUseLinePay &&
+        _isAmountTypeEnabled(setting: setting, amountType: amountType)) {
+      return true;
+    }
+
     if (!resolvedPlatformSetting.canUseEcpay) {
       return false;
     }
@@ -131,6 +141,14 @@ class PaymentResolver {
   }) {
     final PlatformPaymentSettingModel resolvedPlatformSetting =
         platformSetting ?? PlatformPaymentSettingModel.initial();
+
+    if (canCreateOnlinePayment(
+      setting: setting,
+      amountType: amountType,
+      platformSetting: resolvedPlatformSetting,
+    )) {
+      return '';
+    }
 
     /// 先檢查平台總開關。
     if (!resolvedPlatformSetting.canUseEcpay) {
@@ -178,8 +196,8 @@ class PaymentResolver {
       return '店家的線上付款尚未通過平台審核。';
     }
 
-    if (!setting.productionEnabled) {
-      return '店家的正式金流環境尚未啟用。';
+    if (!setting.hasUsableEnvironment) {
+      return '店家的金流環境尚未設定完成。';
     }
 
     if (!setting.onlinePaymentEnabled) {
@@ -208,6 +226,8 @@ class PaymentResolver {
   /// 取得會員付款方式顯示名稱
   static String resolveMethodLabel(String paymentMethod) {
     switch (paymentMethod) {
+      case PaymentMethodType.linePay:
+        return 'LINE Pay';
       case PaymentMethodType.cash:
         return '現場付款';
 

@@ -24,6 +24,14 @@ class AdminPaymentDetailPage extends StatelessWidget {
             title: '交易紀錄',
             children: [
               _DetailRow(label: '付款狀態', value: _statusLabel(payment.status)),
+              _DetailRow(
+                label: '交易環境',
+                value: payment.isTestPayment
+                    ? '測試環境'
+                    : payment.environment == 'production'
+                    ? '正式環境'
+                    : '未記錄',
+              ),
               _DetailRow(label: '付款金額', value: 'NT\$ ${payment.amount}'),
               _DetailRow(
                 label: '付款用途',
@@ -60,7 +68,9 @@ class AdminPaymentDetailPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _DetailCard(
-            title: '綠界對帳資料',
+            title: payment.gateway == PaymentGateway.linePay
+                ? 'LINE Pay 對帳資料'
+                : '綠界對帳資料',
             children: [
               _DetailRow(
                 label: 'PetNest 付款單號',
@@ -69,7 +79,9 @@ class AdminPaymentDetailPage extends StatelessWidget {
                     : payment.merchantTradeNo,
               ),
               _DetailRow(
-                label: '綠界交易編號',
+                label: payment.gateway == PaymentGateway.linePay
+                    ? 'LINE Pay 交易編號'
+                    : '綠界交易編號',
                 value: payment.gatewayTradeNo.isEmpty
                     ? '尚未取得'
                     : payment.gatewayTradeNo,
@@ -87,6 +99,8 @@ class AdminPaymentDetailPage extends StatelessWidget {
 
   String _methodLabel(String value) {
     switch (value) {
+      case 'line_pay':
+        return 'LINE Pay';
       case 'credit_card':
         return '信用卡';
       case 'atm':

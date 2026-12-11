@@ -1416,7 +1416,8 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
       final bool isEcpay =
           paymentMethod == 'credit_card' ||
           paymentMethod == 'atm' ||
-          paymentMethod == 'cvs_code';
+          paymentMethod == 'cvs_code' ||
+          paymentMethod == 'line_pay';
       if (isEcpay) {
         final int amount = payAmountType == 'deposit'
             ? depositAmount
@@ -1444,12 +1445,14 @@ class _ShopDaycareBookingPageState extends State<ShopDaycareBookingPage> {
         if (!mounted) {
           return;
         }
-        if (paymentResult.hasPaymentHtml) {
+        if (paymentResult.hasPaymentPage) {
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute<void>(
               builder: (_) => EcpayPaymentPage(
                 paymentHtml: paymentResult.paymentHtml,
+                paymentUrl: paymentResult.paymentUrl,
+                paymentMethod: paymentResult.paymentMethod,
                 paymentId: paymentResult.paymentId,
                 bookingId: bookingId,
               ),

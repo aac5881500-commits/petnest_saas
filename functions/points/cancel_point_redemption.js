@@ -42,7 +42,8 @@ async function getShopMember(shopId, uid) {
   if (!snapshot.exists) {
     return null;
   }
-  return snapshot.data() || {};
+  const data = snapshot.data() || {};
+  return data.shopId === shopId && data.uid === uid ? data : null;
 }
 
 /**
@@ -86,7 +87,7 @@ exports.cancelPointRedemption = onCall(
       const refundPoints = requestData.refundPoints === true;
       const uid = request.auth.uid;
 
-      if (!shopId || !redemptionId) {
+      if (!shopId || !redemptionId || shopId.includes('/') || redemptionId.includes('/')) {
         throw new HttpsError("invalid-argument", "缺少兌換紀錄資料");
       }
       if (!reason) {
@@ -94,7 +95,9 @@ exports.cancelPointRedemption = onCall(
       }
 
       const member = await getShopMember(shopId, uid);
-      if (!canManagePointRedemptions(member)) {
+      const shop = await admin.firestore().collection('shops').doc(shopId).get();
+      if (uid !== '7FNrECQeqAca9Vu8lBBzTSdcJcg1' &&
+          shop.data()?.ownerUid !== uid && !canManagePointRedemptions(member)) {
         throw new HttpsError("permission-denied", "沒有權限取消兌換");
       }
 
@@ -111,6 +114,7 @@ exports.cancelPointRedemption = onCall(
             throw new Error("找不到此實體商品兌換紀錄");
           }
           const redemption = redemptionSnapshot.data() || {};
+          if (redemption.shopId !== shopId) throw new HttpsError('permission-denied', '兌換紀錄店家不符');
           const status = normalizeString(redemption.status);
 
           if (status === "pickedUp") {
@@ -222,7 +226,7 @@ exports.cancelPointRedemption = onCall(
               (memberPointSnapshot.data() || {}) :
               {};
             const pointsCost = toInt(redemption.pointsCost);
-            const balanceBefore = toInt(memberPoint.currentPoints);
+            const balanceBefore = toInt(memberPoint.currentPoints ?? memberPoint.points);
             const balanceAfter = balanceBefore + pointsCost;
             const nextTotalUsed = toInt(memberPoint.totalUsedPoints) -
               pointsCost;
@@ -231,6 +235,7 @@ exports.cancelPointRedemption = onCall(
               shopId,
               userId: memberUserId,
               currentPoints: balanceAfter,
+              points: balanceAfter,
               totalUsedPoints: nextTotalUsed < 0 ? 0 : nextTotalUsed,
               updatedAt: now,
             }, {merge: true});

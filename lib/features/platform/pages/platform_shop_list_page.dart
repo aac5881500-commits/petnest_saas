@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/services/favorite_shops_service.dart';
 import 'package:petnest_saas/features/platform/widgets/dense_explore.dart';
 import 'package:petnest_saas/features/platform/widgets/public_shop_entry_gate.dart';
 import 'package:petnest_saas/core/models/shop_map_location.dart';
@@ -38,6 +39,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
     '寵物賣場',
   ];
 
+  QuerySnapshot<Map<String, dynamic>>? _lastPublicSnapshot;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _shopStream;
 
   Stream<QuerySnapshot<Map<String, dynamic>>> _publicShops() =>
@@ -50,6 +52,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   void initState() {
     super.initState();
     _shopStream = _publicShops();
+    _favorites.addListener(_favoritesChanged);
   }
 
   void _resetFilters() {
@@ -70,6 +73,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   Stream<QuerySnapshot<Map<String, dynamic>>>? _stayStream;
   String _category = '全部';
   bool _openOnly = false;
+  final _favorites = FavoriteShopsService.instance;
+  bool _favoritesOnly = false;
   bool _grid = true;
   String _city = '', _sort = 'default';
   bool _memberOpen = false;
@@ -77,6 +82,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
   @override
   void dispose() {
+    _favorites.removeListener(_favoritesChanged);
     _search.dispose();
     _scroll.dispose();
     super.dispose();
@@ -89,7 +95,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   }
 
   Future<void> _requireLogin(VoidCallback next) async {
-    if (FirebaseAuth.instance.currentUser != null) {
+    if (FirebaseAuth.instance.currentUser != null &&
+        !FirebaseAuth.instance.currentUser!.isAnonymous) {
       next();
       return;
     }
@@ -97,7 +104,38 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
       context,
       MaterialPageRoute<void>(builder: (_) => const LoginPage()),
     );
+    if (mounted &&
+        FirebaseAuth.instance.currentUser != null &&
+        !FirebaseAuth.instance.currentUser!.isAnonymous) {
+      next();
+    }
   }
+
+  void _favoritesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _showAll() {
+    setState(() {
+      _favoritesOnly = false;
+      _memberOpen = false;
+    });
+  }
+
+  void _openFavorites() => _requireLogin(() {
+    _resetFilters();
+    setState(() {
+      _favoritesOnly = true;
+      _memberOpen = false;
+    });
+  });
+  void _toggleFavorite(String id) => _requireLogin(() async {
+    try {
+      await _favorites.toggle(id);
+    } catch (_) {
+      if (mounted) _toast('收藏更新失敗，請確認網路及登入狀態後重試。');
+    }
+  });
 
   bool _openingShop = false;
   Future<void> _openShop(String shopId) async {
@@ -148,6 +186,33 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
   void _showMap() {
     final selectedCity = _city;
+    List<PublicMapShop> mapShops(
+      QuerySnapshot<Map<String, dynamic>> snapshot,
+    ) => snapshot.docs
+        .where(
+          (doc) => selectedCity.isEmpty || doc.data()['city'] == selectedCity,
+        )
+        .map((doc) {
+          final shop = _ExploreShop.fromDoc(doc);
+          final data = doc.data();
+          final raw = data['mapLocation'];
+          final point = raw is Map && raw['addressSnapshot'] == shop.fullAddress
+              ? ShopMapLocation.fromMap(raw)
+              : null;
+          return PublicMapShop(
+            id: shop.id,
+            name: shop.name,
+            address: shop.fullAddress,
+            area: shop.area,
+            imageUrl: shop.coverUrl,
+            services: shop.services,
+            isOpen: shop.isOpen,
+            isPublic: data['isPublic'] == true,
+            location: point,
+          );
+        })
+        .toList();
+
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -156,35 +221,10 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
           initialCategory: _category,
           initialOpenOnly: _openOnly,
           onOpenShop: _openShop,
-          shops: _shopStream.map(
-            (snapshot) => snapshot.docs
-                .where(
-                  (doc) =>
-                      selectedCity.isEmpty ||
-                      doc.data()['city'] == selectedCity,
-                )
-                .map((doc) {
-                  final shop = _ExploreShop.fromDoc(doc);
-                  final data = doc.data();
-                  final raw = data['mapLocation'];
-                  final point =
-                      raw is Map && raw['addressSnapshot'] == shop.fullAddress
-                      ? ShopMapLocation.fromMap(raw)
-                      : null;
-                  return PublicMapShop(
-                    id: shop.id,
-                    name: shop.name,
-                    address: shop.fullAddress,
-                    area: shop.area,
-                    imageUrl: shop.coverUrl,
-                    services: shop.services,
-                    isOpen: shop.isOpen,
-                    isPublic: data['isPublic'] == true,
-                    location: point,
-                  );
-                })
-                .toList(),
-          ),
+          initialShops: _lastPublicSnapshot == null
+              ? null
+              : mapShops(_lastPublicSnapshot!),
+          shops: _publicShops().map(mapShops),
         ),
       ),
     );
@@ -241,7 +281,9 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
   List<_ExploreShop> _visible(List<_ExploreShop> shops) {
     final String keyword = _search.text.trim().toLowerCase();
+    final favoriteIds = _favorites.ids;
     final result = shops.where((_ExploreShop shop) {
+      if (_favoritesOnly && !favoriteIds.contains(shop.id)) return false;
       if (_city.isNotEmpty && shop.city != _city) return false;
       if (_openOnly && !shop.isOpen) {
         return false;
@@ -291,6 +333,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                   ),
                 );
               }
+              _lastPublicSnapshot = snapshot.data;
               final List<_ExploreShop> shops = (snapshot.data?.docs ?? [])
                   .map(_ExploreShop.fromDoc)
                   .toList();
@@ -300,6 +343,13 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                   final bool desktop = width >= 900;
                   final List<_ExploreShop> visible = _visible(shops);
                   final Widget content = _ExploreBody(
+                    favoritesOnly: _favoritesOnly,
+                    favoriteIds: _favorites.ids,
+                    favoritesLoading: _favorites.loading,
+                    favoritesError: _favorites.error,
+                    onToggleFavorite: _toggleFavorite,
+                    onAll: _showAll,
+                    onRetryFavorites: _favorites.retry,
                     desktop: desktop,
                     shops: shops,
                     visible: visible,
@@ -326,9 +376,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                     onMember: _toggleMember,
                     onReset: _resetFilters,
                     onOpenShop: _openShop,
-                    onFavorites: () {
-                      _requireLogin(() => _toast('收藏功能準備中'));
-                    },
+                    onFavorites: _openFavorites,
                     reviewFuture: _reviewFuture,
                   );
                   final double panelWidth = desktop
@@ -351,6 +399,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                             content: content,
                             onToggle: _toggleMember,
                             onClose: _closeMember,
+                            onExplore: _showAll,
+                            favoritesActive: _favoritesOnly,
                             onMap: _showMap,
                             onMyStays: () {
                               _requireLogin(() {
@@ -361,9 +411,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                               _closeMember();
                               _openBookings();
                             },
-                            onFavorites: () {
-                              _requireLogin(() => _toast('收藏功能準備中'));
-                            },
+                            onFavorites: _openFavorites,
                             onRecent: _openRecent,
                             onOpenStay: _openShop,
                           )
@@ -395,6 +443,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                                     content: content,
                                     onToggle: _toggleMember,
                                     onClose: _closeMember,
+                                    onExplore: _showAll,
+                                    favoritesActive: _favoritesOnly,
                                     onMap: _showMap,
                                     onMyStays: () {
                                       if (grouped.isEmpty) {
@@ -422,9 +472,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                                       _closeMember();
                                       _openBookings();
                                     },
-                                    onFavorites: () {
-                                      _requireLogin(() => _toast('收藏功能準備中'));
-                                    },
+                                    onFavorites: _openFavorites,
                                     onRecent: _openRecent,
                                     onOpenStay: _openShop,
                                   );
@@ -441,6 +489,13 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
 
 class _ExploreBody extends StatelessWidget {
   const _ExploreBody({
+    required this.favoritesOnly,
+    required this.favoriteIds,
+    required this.favoritesLoading,
+    required this.favoritesError,
+    required this.onToggleFavorite,
+    required this.onAll,
+    required this.onRetryFavorites,
     required this.city,
     required this.sort,
     required this.grid,
@@ -467,6 +522,11 @@ class _ExploreBody extends StatelessWidget {
     required this.reviewFuture,
   });
 
+  final bool favoritesOnly, favoritesLoading;
+  final Set<String> favoriteIds;
+  final String? favoritesError;
+  final ValueChanged<String> onToggleFavorite;
+  final VoidCallback onAll, onRetryFavorites;
   final String city, sort;
   final bool grid;
   final ValueChanged<String> onCity, onSort;
@@ -523,7 +583,8 @@ class _ExploreBody extends StatelessWidget {
               hours: shop.hoursLabel,
               list: !grid,
               onTap: () => onOpenShop(shop.id),
-              onFavorite: onFavorites,
+              onFavorite: () => onToggleFavorite(shop.id),
+              favorite: favoriteIds.contains(shop.id),
             );
           }
           final card = CompactShopCard(
@@ -536,7 +597,8 @@ class _ExploreBody extends StatelessWidget {
             mobile: gridWidth < 600 || (desktop && visible.length <= 2),
             services: compactServiceLine(shop.services),
             onTap: () => onOpenShop(shop.id),
-            onFavorite: onFavorites,
+            onFavorite: () => onToggleFavorite(shop.id),
+            favorite: favoriteIds.contains(shop.id),
             meta: _RatingLine(
               area: shop.area,
               future: reviewFuture(shop.id),
@@ -560,6 +622,48 @@ class _ExploreBody extends StatelessWidget {
               child: CustomScrollView(
                 controller: scroll,
                 slivers: <Widget>[
+                  if (favoritesOnly)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    '我的收藏',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: onAll,
+                                  child: const Text('返回探索'),
+                                ),
+                              ],
+                            ),
+                            if (favoritesLoading)
+                              const LinearProgressIndicator(),
+                            if (favoritesError != null)
+                              TextButton(
+                                onPressed: onRetryFavorites,
+                                child: Text(favoritesError!),
+                              ),
+                            if (!favoritesLoading &&
+                                favoritesError == null &&
+                                visible.isEmpty)
+                              const Text(
+                                '目前沒有符合條件的公開收藏店家；未公開或已下架店家不會顯示。',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (!desktop)
                     SliverToBoxAdapter(
                       child: DenseExploreHeader(
@@ -718,6 +822,8 @@ class _ExploreShell extends StatelessWidget {
     required this.content,
     required this.onToggle,
     required this.onClose,
+    required this.onExplore,
+    required this.favoritesActive,
     required this.onMap,
     required this.onMyStays,
     required this.onBookings,
@@ -736,6 +842,8 @@ class _ExploreShell extends StatelessWidget {
   final Widget content;
   final VoidCallback onToggle;
   final VoidCallback onClose;
+  final VoidCallback onExplore;
+  final bool favoritesActive;
   final VoidCallback onMap;
   final VoidCallback onMyStays;
   final VoidCallback onBookings;
@@ -829,7 +937,8 @@ class _ExploreShell extends StatelessWidget {
         ),
         if (!desktop)
           DenseExploreNav(
-            onExplore: onClose,
+            onExplore: onExplore,
+            selectedIndex: favoritesActive ? 2 : 0,
             onMap: onMap,
             onFavorites: onFavorites,
             onMember: onToggle,

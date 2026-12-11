@@ -235,3 +235,33 @@ test("daycare settlement cleaning payload is calendar-only", () => {
   assert.equal(fields.roomId, "r1");
   assert.equal(Object.prototype.hasOwnProperty.call(fields, "permanentStatus"), false);
 });
+
+test("unpaid holds remain reserved until explicitly released", () => {
+  const startAt = new Date("2099-12-08T00:00:00+08:00");
+  const endAt = new Date("2099-12-09T00:00:00+08:00");
+  const params = {
+    rooms: [{id: "r", roomTypeId: "t", enabled: true}],
+    roomTypeId: "t", startAt, endAt, dateKey: "2099-12-08",
+    holdEntries: [{bookingId: "b", startAt, endAt}],
+  };
+  assert.equal(remainingRoomsFromData(params).remaining, 0);
+  assert.equal(remainingRoomsFromData({...params, bookings: [{
+    id: "b", status: "pending", depositExpired: true,
+  }]}).remaining, 0);
+});
+
+test("disabled calendar and physical departure override stale booking status", () => {
+  const startAt = new Date("2099-12-08T00:00:00+08:00");
+  const endAt = new Date("2099-12-09T00:00:00+08:00");
+  const params = {
+    rooms: [{id: "r", roomTypeId: "t", enabled: true}],
+    roomTypeId: "t", startAt, endAt, dateKey: "2099-12-08",
+  };
+  assert.equal(remainingRoomsFromData({...params, calendarEntries: [{
+    roomId: "r", date: "2099-12-08", status: "disabled",
+  }]}).remaining, 0);
+  assert.equal(remainingRoomsFromData({...params, bookings: [{
+    id: "b", roomId: "r", status: "checked_in", bookingKind: "accommodation",
+    startDate: startAt, endDate: endAt, stayRoomReleased: true,
+  }]}).remaining, 1);
+});

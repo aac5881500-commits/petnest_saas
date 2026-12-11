@@ -30,6 +30,7 @@ class ShopMemberInvitePage extends StatefulWidget {
 }
 
 class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
+  final TextEditingController _nicknameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final Map<String, bool> _permissions = ShopPermissionCatalog.emptyGrantable();
   String _role = ShopRoles.staff;
@@ -38,6 +39,7 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
 
   bool get _dirty =>
       _emailController.text.trim().isNotEmpty ||
+      _nicknameController.text.trim().isNotEmpty ||
       _role != ShopRoles.staff ||
       _permissions.values.any((bool value) => value);
 
@@ -55,6 +57,7 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
   @override
   void dispose() {
     _emailController.dispose();
+    _nicknameController.dispose();
     super.dispose();
   }
 
@@ -96,6 +99,11 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
   Future<void> _send() async {
     final User? user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    final String nickname = _nicknameController.text.trim();
+    if (nickname.isEmpty || nickname.length > 40) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('請設定 1 至 40 字的員工名稱／暱稱')));
+      return;
+    }
     final String email = _emailController.text.trim().toLowerCase();
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(
@@ -130,6 +138,7 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
         return AlertDialog(
           title: const Text('送出邀請'),
           content: Text(
+            '名稱／暱稱：$nickname\n'
             'Email：$email\n'
             '角色：${ShopRoles.label(_role)}\n'
             '開啟：${opened.isEmpty ? '無' : opened}\n\n'
@@ -154,6 +163,7 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
       await ShopService.instance.upsertMemberPermissionByEmail(
         shopId: widget.shopId,
         email: email,
+        nickname: nickname,
         role: _role,
         permissions: permissions,
         operatorUid: user.uid,
@@ -189,6 +199,20 @@ class _ShopMemberInvitePageState extends State<ShopMemberInvitePage> {
         ),
         body: Column(
           children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: _nicknameController,
+                enabled: !_saving,
+                maxLength: 40,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: '員工名稱／暱稱（必填）',
+                  helperText: '客戶照護回報會顯示此名稱',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: TextField(

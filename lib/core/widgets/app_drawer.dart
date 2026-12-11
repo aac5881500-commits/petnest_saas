@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
 import 'package:petnest_saas/core/services/member_identity.dart';
 // 檔案名稱：lib/core/widgets/app_drawer.dart
 // 功能說明：店家前台共用左側選單 Drawer：會員資訊、前台功能、後台入口、系統功能
@@ -5,6 +6,7 @@ import 'package:petnest_saas/core/services/member_identity.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/services/account_security_service.dart';
 import 'package:petnest_saas/core/services/booking_payment_status.dart';
 import 'package:petnest_saas/core/services/shop_plan_access.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
@@ -451,11 +453,7 @@ class AppDrawer extends StatelessWidget {
                                 icon: Icons.home_work_outlined,
                                 title: '回平台首頁',
                                 onTap: () {
-                                  Navigator.pushNamedAndRemoveUntil(
-                                    context,
-                                    '/home',
-                                    (route) => false,
-                                  );
+                                  openCustomerPlatformHome(context);
                                 },
                               ),
                               _menuItem(
@@ -484,6 +482,15 @@ class AppDrawer extends StatelessWidget {
                       },
                     ),
 
+                  if (user != null && !user.isAnonymous)
+                    _menuItem(
+                      icon: Icons.shield_outlined,
+                      title: '帳號安全與緊急鎖定',
+                      onTap: () {
+                        Navigator.pop(context);
+                        AccountSecurityService.instance.openPanel();
+                      },
+                    ),
                   if (user != null)
                     _menuItem(
                       icon: Icons.logout,
@@ -492,7 +499,7 @@ class AppDrawer extends StatelessWidget {
                       textColor: Colors.red,
                       showArrow: false,
                       onTap: () async {
-                        await FirebaseAuth.instance.signOut();
+                        await AccountSecurityService.instance.leave();
                         if (context.mounted) {
                           Navigator.pop(context);
                         }

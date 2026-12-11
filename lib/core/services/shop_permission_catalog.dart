@@ -182,7 +182,7 @@ class ShopPermissionCatalog {
             ShopPermissionItem(
               key: ShopPermissionKeys.manageDaycareBookings,
               title: '填寫照護回報',
-              description: '填寫並處理照護、安親回報。',
+              description: '管理安親訂單與回報作業；每日照護日誌填寫另需「查看與更新房務」。',
             ),
             ShopPermissionItem(
               key: ShopPermissionKeys.manageDaycareSettings,

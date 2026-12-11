@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 檔案名稱：lib/features/shop/pages/shop_payment_setting_page.dart
 // 功能說明：使用 Tab 切換訂金設定、優惠設定與點數設定
@@ -37,7 +38,8 @@ class ShopPaymentSettingPage extends StatelessWidget {
               point,
             );
           },
-          child: Scaffold(
+          child: HotelAdminScaffold(
+            wide: false,
             appBar: AppBar(
               title: const Text('營運設定'),
               actions: showTaskCenterButton

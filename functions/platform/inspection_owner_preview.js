@@ -92,6 +92,8 @@ async function issueOwnerPreview({db, data, sessionRef, shopId, shop}) {
 /** Validate grant and parent root session on each preview heartbeat. */
 const inspectionPreviewHeartbeat = onCall({region: "asia-east1"},
     async (request) => {
+      await require("../security/account_security").requireAccountAccess(
+          request, admin.firestore(), HttpsError);
       const claims = (request.auth && request.auth.token) || {};
       if (claims.petnestInspection !== true ||
       !/^[a-f0-9]{48}$/.test(String(claims.inspectionGrant || ""))) {

@@ -32,7 +32,10 @@ class BookingDetailShopPaymentFlags {
       bookingAllowsOnlinePayment &&
       (catalog.isEnabled(PaymentMethodType.creditCard) ||
           catalog.isEnabled(PaymentMethodType.atm) ||
-          catalog.isEnabled(PaymentMethodType.convenienceStoreCode));
+          catalog.isEnabled(PaymentMethodType.convenienceStoreCode) ||
+          catalog.isEnabled(PaymentMethodType.linePay));
+
+  bool get linePayEnabled => catalog.isEnabled(PaymentMethodType.linePay);
 
   bool get creditCardEnabled => catalog.isEnabled(PaymentMethodType.creditCard);
 

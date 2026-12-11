@@ -209,6 +209,7 @@ class DaycareOccupancyService {
       return maintenanceLabel;
     }
     final String cal = calendarStatus.trim().toLowerCase();
+    if (cal == 'disabled') return disabledLabel;
     if (cal == 'closed') {
       return closedLabel;
     }
@@ -269,6 +270,8 @@ class DaycareOccupancyService {
   static const String selectTimesFirst = '請先選擇完整時間後確認空房';
   static const List<String> activeStatuses = <String>[
     'pending',
+    'pending_confirmation',
+    'unpaid',
     'confirmed',
     'checked_in',
   ];
@@ -280,6 +283,12 @@ class DaycareOccupancyService {
       return false;
     }
     if (!activeStatuses.contains(status)) {
+      return false;
+    }
+    if (!BookingKind.isDaycare(data) &&
+        (data['stayRoomReleased'] == true ||
+            data['checkOutAt'] != null ||
+            data['checkedOutAt'] != null)) {
       return false;
     }
     if (BookingKind.isDaycare(data)) {
@@ -347,9 +356,7 @@ class DaycareOccupancyService {
     } on DaycareAvailabilityException {
       rethrow;
     } catch (error) {
-      throw DaycareAvailabilityException(
-        DaycareFunctionException.from(error),
-      );
+      throw DaycareAvailabilityException(DaycareFunctionException.from(error));
     }
   }
 
@@ -627,7 +634,8 @@ class DaycareOccupancyService {
         status == 'cleaning' ||
         status == 'maintenance' ||
         status == 'closed' ||
-        status == 'unavailable';
+        status == 'unavailable' ||
+        status == 'disabled';
   }
 
   static bool roomMatchesType(

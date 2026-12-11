@@ -29,6 +29,7 @@ class PaymentModel {
     required this.merchantTradeNo,
     required this.createdAt,
     required this.updatedAt,
+    this.environment = '',
     this.gatewayTradeNo = '',
     this.currency = 'TWD',
     this.description = '',
@@ -85,6 +86,9 @@ class PaymentModel {
   ///
   /// 第一階段固定為 ecpay。
   final String gateway;
+
+  final String environment;
+  bool get isTestPayment => environment == 'test' || environment == 'sandbox';
 
   /// 付款方式
   ///
@@ -302,6 +306,7 @@ class PaymentModel {
       userId: (data['userId'] ?? '').toString(),
       customerName: (data['customerName'] ?? '').toString(),
       gateway: (data['gateway'] ?? PaymentGateway.ecpay).toString(),
+      environment: (data['environment'] ?? '').toString(),
       paymentMethod: (data['paymentMethod'] ?? '').toString(),
       amountType: (data['amountType'] ?? '').toString(),
       paymentPurpose: _resolvePaymentPurpose(data),
@@ -356,6 +361,7 @@ class PaymentModel {
       'userId': userId,
       'customerName': customerName,
       'gateway': gateway,
+      'environment': environment,
       'paymentMethod': paymentMethod,
       'amountType': amountType,
       'paymentPurpose': paymentPurpose,
@@ -400,6 +406,7 @@ class PaymentModel {
     String? userId,
     String? customerName,
     String? gateway,
+    String? environment,
     String? paymentMethod,
     String? amountType,
     String? paymentPurpose,
@@ -445,6 +452,7 @@ class PaymentModel {
       userId: userId ?? this.userId,
       customerName: customerName ?? this.customerName,
       gateway: gateway ?? this.gateway,
+      environment: environment ?? this.environment,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       amountType: amountType ?? this.amountType,
       paymentPurpose: paymentPurpose ?? this.paymentPurpose,

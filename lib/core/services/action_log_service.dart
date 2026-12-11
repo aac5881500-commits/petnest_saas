@@ -33,7 +33,7 @@ class ActionLogService {
     required String operatorRole,
     Map<String, dynamic>? payload,
   }) async {
-    final Map<String, dynamic> stamp = OperatorStamp.fields(role: operatorRole);
+    final Map<String, dynamic> stamp = await OperatorStamp.fields(shopId: shopId, role: operatorRole);
     stamp['operatorUid'] = operatorUid;
     await _actionLogs.add({
       'shopId': shopId,

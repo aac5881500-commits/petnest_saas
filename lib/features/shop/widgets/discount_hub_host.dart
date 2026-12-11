@@ -25,7 +25,7 @@ Future<T?> presentDiscountEditor<T>({
           ),
           clipBehavior: Clip.antiAlias,
           child: SizedBox(
-            width: dialogWidth.clamp(720, size.width - 48),
+            width: dialogWidth.clamp(0, size.width - 48),
             height: size.height * 0.92,
             child: child,
           ),

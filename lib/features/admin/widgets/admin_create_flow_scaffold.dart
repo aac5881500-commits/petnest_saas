@@ -23,6 +23,7 @@ class AdminCreateFlowScaffold extends StatelessWidget {
     this.primaryEnabled = true,
     this.busy = false,
     this.onBackStep,
+    this.onBack,
   });
 
   final String title;
@@ -39,167 +40,258 @@ class AdminCreateFlowScaffold extends StatelessWidget {
   final bool primaryEnabled;
   final bool busy;
   final VoidCallback? onBackStep;
+  final VoidCallback? onBack;
   final HomeThemeModel theme;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: theme.backgroundColor,
-      appBar: AppBar(
-        title: Text(
-          title,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: theme.textColor,
-          ),
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: base.colorScheme.copyWith(
+          primary: theme.primaryColor,
+          onPrimary: theme.buttonForegroundColor,
+          surface: theme.cardColor,
+          onSurface: theme.textColor,
+          outline: theme.cardBorderColor,
         ),
-        backgroundColor: theme.backgroundColor,
-        foregroundColor: theme.textColor,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
+        textTheme: base.textTheme.apply(
+          bodyColor: theme.textColor,
+          displayColor: theme.textColor,
+        ),
+        dividerColor: theme.cardBorderColor.withValues(alpha: .6),
+        iconTheme: IconThemeData(color: theme.primaryColor),
       ),
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final bool wide = constraints.maxWidth >= 980;
-          final Widget flow = Column(
-            children: <Widget>[
-              _AdminCreateStepBar(
-                theme: theme,
-                stepIndex: stepIndex,
-                titles: stepTitles,
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: body,
+      child: Scaffold(
+        backgroundColor: theme.backgroundColor,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            tooltip: '上一步',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: busy
+                ? null
+                : onBack ??
+                      onBackStep ??
+                      () => Navigator.of(context).maybePop(),
+          ),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: theme.textColor,
+            ),
+          ),
+          backgroundColor: theme.backgroundColor,
+          foregroundColor: theme.textColor,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+        ),
+        body: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool wide = constraints.maxWidth >= 980;
+            final Widget flow = Column(
+              children: <Widget>[
+                _AdminCreateStepBar(
+                  theme: theme,
+                  stepIndex: stepIndex,
+                  titles: stepTitles,
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 940),
+                      child: body,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-          final Widget actions = SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (!wide && summary != null) ...<Widget>[
-                    summary!,
-                    const SizedBox(height: 10),
-                  ],
-                  if (actionHint.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              actionHint,
-                              style: TextStyle(
-                                color: Colors.red.shade700,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
+              ],
+            );
+            final Widget actions = SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (!wide && summary != null) ...<Widget>[
+                      Material(
+                        color: theme.cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: theme.cardBorderColor.withValues(alpha: .7),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ExpansionTile(
+                          key: const PageStorageKey(
+                            'manual-booking-mobile-summary',
+                          ),
+                          dense: true,
+                          tilePadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            8,
+                            0,
+                            8,
+                            8,
+                          ),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          leading: Icon(
+                            Icons.receipt_long_outlined,
+                            color: theme.primaryColor,
+                            size: 20,
+                          ),
+                          title: const Text(
+                            '本次訂單摘要',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          TextButton(
-                            onPressed: onActionHint,
-                            child: Text(actionHintLabel),
+                          subtitle:
+                              summary is AdminCreateFeeSummaryCard &&
+                                  (summary! as AdminCreateFeeSummaryCard)
+                                      .totalAmount
+                                      .isNotEmpty
+                              ? Text(
+                                  (summary! as AdminCreateFeeSummaryCard)
+                                      .compactAmount,
+                                  style: TextStyle(
+                                    color: theme.primaryColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : null,
+                          children: [summary!],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (actionHint.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                actionHint,
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: onActionHint,
+                              child: Text(actionHintLabel),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (hint.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            hint,
+                            style: TextStyle(
+                              color: theme.primaryColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
                           ),
+                        ),
+                      ),
+                    Row(
+                      children: <Widget>[
+                        if (onBackStep != null) ...<Widget>[
+                          Expanded(
+                            child: BookingStepBackButton(
+                              theme: theme,
+                              onPressed: () {
+                                if (!busy) {
+                                  onBackStep!();
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
                         ],
-                      ),
-                    ),
-                  if (hint.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          hint,
-                          style: TextStyle(
-                            color: theme.primaryColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Row(
-                    children: <Widget>[
-                      if (onBackStep != null) ...<Widget>[
                         Expanded(
-                          child: BookingStepBackButton(
+                          child: BookingPrimaryButton(
                             theme: theme,
-                            onPressed: () {
-                              if (!busy) {
-                                onBackStep!();
-                              }
-                            },
+                            label: busy ? '處理中...' : primaryLabel,
+                            onPressed: primaryEnabled && !busy
+                                ? onPrimary
+                                : null,
                           ),
                         ),
-                        const SizedBox(width: 10),
                       ],
-                      Expanded(
-                        child: BookingPrimaryButton(
-                          theme: theme,
-                          label: busy ? '處理中...' : primaryLabel,
-                          onPressed: primaryEnabled && !busy ? onPrimary : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+            if (!wide) {
+              return Column(
+                children: <Widget>[
+                  Expanded(child: flow),
+                  actions,
+                ],
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1360),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: flow),
+                      const SizedBox(width: 24),
+                      SizedBox(
+                        width: 320,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ?summary,
+                              const SizedBox(height: 4),
+                              actions,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Text(
+                                  '確認每一步資料後再繼續，送出前仍可返回調整。',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.6,
+                                    color: theme.textColor.withValues(
+                                      alpha: .55,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          );
-          if (!wide) {
-            return Column(
-              children: <Widget>[
-                Expanded(child: flow),
-                actions,
-              ],
             );
-          }
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      children: <Widget>[
-                        Expanded(child: flow),
-                        actions,
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 320,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                      child:
-                          summary ??
-                          BookingThemedCard(
-                            theme: theme,
-                            child: Text(
-                              '選擇內容後，費用摘要會顯示在這裡',
-                              style: TextStyle(
-                                color: theme.textColor.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -212,12 +304,17 @@ class AdminCreateFeeSummaryCard extends StatelessWidget {
     required this.lines,
     required this.totalLabel,
     required this.totalAmount,
+    this.benefitText = '',
   });
 
   final HomeThemeModel theme;
   final List<String> lines;
   final String totalLabel;
   final String totalAmount;
+  final String benefitText;
+
+  String get compactAmount =>
+      benefitText.isEmpty ? totalAmount : '$totalAmount · $benefitText';
 
   @override
   Widget build(BuildContext context) {
@@ -288,14 +385,14 @@ class _AdminCreateStepBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: List<Widget>.generate(titles.length, (int index) {
           final bool completed = index < stepIndex;
           final bool active = index == stepIndex;
           final Color circleColor = completed || active
               ? theme.primaryColor
-              : theme.cardBorderColor;
+              : theme.primaryColor.withValues(alpha: .2);
           return Expanded(
             child: Column(
               children: <Widget>[
@@ -313,8 +410,8 @@ class _AdminCreateStepBar extends StatelessWidget {
                     else
                       const Expanded(child: SizedBox()),
                     Container(
-                      width: 22,
-                      height: 22,
+                      width: 28,
+                      height: 28,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: completed || active
@@ -358,7 +455,7 @@ class _AdminCreateStepBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: completed || active
                         ? theme.textColor

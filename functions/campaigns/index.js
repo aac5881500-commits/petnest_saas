@@ -21,7 +21,7 @@ function createCampaignFunctions({admin, customerPushAllowed}) {
     const shop = shopSnap.data();
     if (!shop || shop.deletionState === "deleting") throw new HttpsError("not-found", "找不到店家。");
     const member = memberSnap.data();
-    if (member && member.shopId !== shopId) throw new HttpsError("permission-denied", "店家身分不符。");
+    if (member && (member.shopId !== shopId || member.uid !== uid)) throw new HttpsError("permission-denied", "店家身分不符。");
     const can = policy.permissions(shop, member, uid);
     if (!can.view) throw new HttpsError("permission-denied", "沒有會員推廣與通知權限。");
     return {shopId, uid, shop, can};

@@ -7,8 +7,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../models/member_point_log_model.dart';
-import '../models/member_point_model.dart';
 import '../models/point_redemption_model.dart';
 
 class PointRedemptionService {
@@ -270,234 +268,18 @@ class PointRedemptionService {
       throw StateError('請先登入店員帳號');
     }
 
-    final PointRedemptionModel? existing = await getRedemption(
-      shopId: normalizedShopId,
-      redemptionId: normalizedRedemptionId,
-    );
-    if (existing != null &&
-        existing.useCentralInventory &&
-        existing.inventoryItemId.trim().isNotEmpty) {
-      try {
-        await FirebaseFunctions.instanceFor(
-          region: 'asia-east1',
-        ).httpsCallable('cancelPointRedemption').call(<String, dynamic>{
-          'shopId': normalizedShopId,
-          'redemptionId': normalizedRedemptionId,
-          'reason': normalizedReason,
-          'refundPoints': refundPoints,
-        });
-      } on FirebaseFunctionsException catch (error) {
-        throw StateError(error.message ?? '無法取消兌換');
-      }
-      return;
-    }
-
-    final DocumentReference<Map<String, dynamic>> redemptionReference =
-        _redemptionsReference(normalizedShopId).doc(normalizedRedemptionId);
-
-    await _firestore.runTransaction((Transaction transaction) async {
-      /*
-       * Firestore Transaction 規則：
-       * 所有 transaction.get() 必須先執行完，
-       * 才可以開始 transaction.update() 或 transaction.set()。
-       */
-
-      final DocumentSnapshot<Map<String, dynamic>> redemptionSnapshot =
-          await transaction.get(redemptionReference);
-
-      final Map<String, dynamic>? redemptionData = redemptionSnapshot.data();
-
-      if (!redemptionSnapshot.exists || redemptionData == null) {
-        throw StateError('找不到此實體商品兌換紀錄');
-      }
-
-      final PointRedemptionModel redemption = PointRedemptionModel.fromMap(
-        id: redemptionSnapshot.id,
-        data: redemptionData,
-      );
-
-      if (redemption.status == PointRedemptionStatus.pickedUp) {
-        throw StateError('商品已完成領取，無法取消');
-      }
-
-      if (redemption.status == PointRedemptionStatus.cancelled) {
-        throw StateError('此兌換紀錄已經取消');
-      }
-
-      if (redemption.status == PointRedemptionStatus.expired) {
-        throw StateError('此兌換紀錄已過期，無法直接取消');
-      }
-
-      if (redemption.status != PointRedemptionStatus.pendingPickup) {
-        throw StateError('只有待領取商品可以取消');
-      }
-
-      if (redemption.useCentralInventory &&
-          redemption.inventoryItemId.trim().isNotEmpty) {
-        throw StateError('此兌換需由後端取消，請再試一次');
-      }
-
-      if (refundPoints && redemption.pointsRefunded) {
-        throw StateError('此兌換紀錄已經退回點數');
-      }
-
-      if (redemption.userId.trim().isEmpty) {
-        throw StateError('兌換紀錄缺少會員 UID');
-      }
-
-      if (redemption.rewardId.trim().isEmpty) {
-        throw StateError('兌換紀錄缺少商品 ID');
-      }
-
-      final DocumentReference<Map<String, dynamic>> rewardReference = _firestore
-          .collection('shops')
-          .doc(normalizedShopId)
-          .collection('point_rewards')
-          .doc(redemption.rewardId);
-
-      final DocumentReference<Map<String, dynamic>> memberExchangeReference =
-          rewardReference.collection('member_exchanges').doc(redemption.userId);
-
-      final DocumentReference<Map<String, dynamic>> memberPointReference =
-          _firestore
-              .collection('shops')
-              .doc(normalizedShopId)
-              .collection('member_points')
-              .doc(redemption.userId);
-
-      final DocumentReference<Map<String, dynamic>> pointLogReference =
-          _firestore
-              .collection('shops')
-              .doc(normalizedShopId)
-              .collection('member_point_logs')
-              .doc();
-
-      /*
-       * 先完成所有可能需要的讀取。
-       */
-      final DocumentSnapshot<Map<String, dynamic>> rewardSnapshot =
-          await transaction.get(rewardReference);
-
-      final DocumentSnapshot<Map<String, dynamic>> memberExchangeSnapshot =
-          await transaction.get(memberExchangeReference);
-
-      DocumentSnapshot<Map<String, dynamic>>? memberPointSnapshot;
-
-      if (refundPoints) {
-        memberPointSnapshot = await transaction.get(memberPointReference);
-      }
-
-      final Map<String, dynamic>? rewardData = rewardSnapshot.data();
-
-      final Map<String, dynamic>? memberExchangeData = memberExchangeSnapshot
-          .data();
-
-      final int exchangedCount =
-          (rewardData?['exchangedCount'] as num?)?.toInt() ?? 0;
-
-      final int memberExchangedCount =
-          (memberExchangeData?['exchangedCount'] as num?)?.toInt() ?? 0;
-
-      MemberPointModel? nextMemberPoint;
-      MemberPointLogModel? refundLog;
-
-      if (refundPoints) {
-        final Map<String, dynamic>? memberPointData = memberPointSnapshot
-            ?.data();
-
-        final MemberPointModel currentMemberPoint =
-            memberPointSnapshot?.exists == true && memberPointData != null
-            ? MemberPointModel.fromMap(
-                shopId: normalizedShopId,
-                userId: redemption.userId,
-                data: memberPointData,
-              )
-            : MemberPointModel.empty(
-                shopId: normalizedShopId,
-                userId: redemption.userId,
-              );
-
-        final int balanceBefore = currentMemberPoint.currentPoints;
-
-        final int balanceAfter = balanceBefore + redemption.pointsCost;
-
-        final int calculatedTotalUsedPoints =
-            currentMemberPoint.totalUsedPoints - redemption.pointsCost;
-
-        final int nextTotalUsedPoints = calculatedTotalUsedPoints < 0
-            ? 0
-            : calculatedTotalUsedPoints;
-
-        final DateTime now = DateTime.now();
-
-        nextMemberPoint = currentMemberPoint.copyWith(
-          currentPoints: balanceAfter,
-          totalUsedPoints: nextTotalUsedPoints,
-          updatedAt: now,
-        );
-
-        refundLog = MemberPointLogModel(
-          id: pointLogReference.id,
-          shopId: normalizedShopId,
-          userId: redemption.userId,
-          type: MemberPointLogType.refunded,
-
-          // 退回點數屬於增加點數，所以使用正數。
-          points: redemption.pointsCost,
-
-          balanceBefore: balanceBefore,
-          balanceAfter: balanceAfter,
-          reason: '取消兌換「${redemption.rewardName}」退回點數',
-          operatorUid: operatorUid,
-          sourceId: redemption.id,
-          rewardId: redemption.rewardId,
-          redemptionId: redemption.id,
-          note: normalizedReason,
-          createdAt: now,
-        );
-      }
-
-      /*
-       * 所有讀取完成後，才開始寫入。
-       */
-
-      transaction.update(redemptionReference, <String, dynamic>{
-        'status': PointRedemptionStatus.cancelled.name,
-        'cancelledAt': FieldValue.serverTimestamp(),
-        'cancelledBy': operatorUid,
-        'cancelReason': normalizedReason,
-        'pointsRefunded': refundPoints,
-        'pointsRefundedAt': refundPoints ? FieldValue.serverTimestamp() : null,
-        'pointsRefundedBy': refundPoints ? operatorUid : '',
-        'updatedAt': FieldValue.serverTimestamp(),
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'asia-east1',
+      ).httpsCallable('cancelPointRedemption').call(<String, dynamic>{
+        'shopId': normalizedShopId,
+        'redemptionId': normalizedRedemptionId,
+        'reason': normalizedReason,
+        'refundPoints': refundPoints,
       });
-
-      if (rewardSnapshot.exists && rewardData != null) {
-        transaction.update(rewardReference, <String, dynamic>{
-          'exchangedCount': exchangedCount > 0 ? exchangedCount - 1 : 0,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      if (memberExchangeSnapshot.exists) {
-        transaction.set(memberExchangeReference, <String, dynamic>{
-          'exchangedCount': memberExchangedCount > 0
-              ? memberExchangedCount - 1
-              : 0,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      }
-
-      if (nextMemberPoint != null && refundLog != null) {
-        transaction.set(
-          memberPointReference,
-          nextMemberPoint.toMap(),
-          SetOptions(merge: true),
-        );
-
-        transaction.set(pointLogReference, refundLog.toMap());
-      }
-    });
+    } on FirebaseFunctionsException catch (error) {
+      throw StateError(error.message ?? '無法取消兌換');
+    }
   }
 
   /// 將已超過期限的待領取商品標記為過期

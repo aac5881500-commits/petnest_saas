@@ -9,9 +9,11 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/payment_model.dart';
+import '../models/payment_gateway_status.dart';
 import '../models/payment_setting_model.dart';
 import '../models/platform_payment_setting_model.dart';
 import 'payment_resolver.dart';
+import 'shop_payment_setting_mapper.dart';
 import 'platform_payment_setting_service.dart';
 
 class PaymentService {
@@ -27,15 +29,11 @@ class PaymentService {
   /// 店家綠界公開設定文件
   ///
   /// Firestore 路徑：
-  /// shops/{shopId}/payment_settings/ecpay
+  /// shops/{shopId}.paymentSetting
   DocumentReference<Map<String, dynamic>> _paymentSettingReference(
     String shopId,
   ) {
-    return _firestore
-        .collection('shops')
-        .doc(shopId)
-        .collection('payment_settings')
-        .doc('ecpay');
+    return _firestore.collection('shops').doc(shopId);
   }
 
   /// 全平台付款交易集合
@@ -68,7 +66,10 @@ class PaymentService {
         return PaymentSettingModel.initial(shopId: normalizedShopId);
       }
 
-      return PaymentSettingModel.fromMap(shopId: normalizedShopId, data: data);
+      return ShopPaymentSettingMapper.fromShop(
+        shopId: normalizedShopId,
+        shop: data,
+      );
     });
   }
 
@@ -91,7 +92,10 @@ class PaymentService {
       return PaymentSettingModel.initial(shopId: normalizedShopId);
     }
 
-    return PaymentSettingModel.fromMap(shopId: normalizedShopId, data: data);
+    return ShopPaymentSettingMapper.fromShop(
+      shopId: normalizedShopId,
+      shop: data,
+    );
   }
 
   /// 一次取得平台全域金流設定
@@ -387,7 +391,7 @@ class PaymentService {
 
   /// 即時監聽指定店家的付款紀錄
   ///
-  /// 供之後店家後台付款管理列表使用。
+  /// 金流中心僅列出平台線上付款；訂單交易仍使用 streamBookingPayments。
   Stream<List<PaymentModel>> streamShopPayments({
     required String shopId,
     int limit = 50,
@@ -401,6 +405,11 @@ class PaymentService {
 
     return _paymentsReference
         .where('shopId', isEqualTo: normalizedShopId)
+        .where(
+          'gateway',
+          whereIn: const [PaymentGateway.ecpay, PaymentGateway.linePay],
+        )
+        .where('paymentMethod', whereIn: PaymentMethodType.onlineMethods)
         .orderBy('createdAt', descending: true)
         .limit(normalizedLimit)
         .snapshots()

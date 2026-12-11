@@ -821,6 +821,10 @@ class BookingService {
       throw Exception('訂單已取消，無法入住');
     }
 
+    if (!StayBookingPreparation.arrivalDateReached(data)) {
+      throw StateError('尚未到入住日期，不能辦理入住；如需取消，請使用取消訂單');
+    }
+
     if (StayBookingPreparation.needsMedicationReview(data)) {
       throw StateError('請先完成用藥核對，再辦理入住');
     }

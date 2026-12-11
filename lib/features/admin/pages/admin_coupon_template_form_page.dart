@@ -5,6 +5,9 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_editor_layout.dart';
+import 'package:petnest_saas/core/services/promotion_copy_suggestions.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_copy_suggestion.dart';
 import 'package:flutter/services.dart';
 import 'package:petnest_saas/core/models/coupon_template_model.dart';
 import 'package:petnest_saas/core/models/member_coupon_model.dart';
@@ -319,7 +322,7 @@ class _AdminCouponTemplateFormPageState
 
     FocusScope.of(context).unfocus();
 
-    if (_formKey.currentState?.validate() != true) {
+    if (!validatePromotionForm(_formKey)) {
       return;
     }
 
@@ -455,56 +458,51 @@ class _AdminCouponTemplateFormPageState
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final bool desktop = constraints.maxWidth >= 720;
+      builder: (context, constraints) {
         final bool compact = constraints.maxWidth < 720;
         return Scaffold(
-          backgroundColor: Colors.grey.shade100,
-          appBar: desktop
-              ? null
-              : AppBar(title: Text(widget.isEditing ? '編輯優惠券' : '新增優惠券')),
-          body: Form(
-            key: _formKey,
-            child: Column(
-              children: <Widget>[
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 980),
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          compact ? 12 : 20,
-                          compact ? 12 : 20,
-                          compact ? 12 : 20,
-                          24,
-                        ),
-                        children: <Widget>[
-                          _buildHeader(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          _buildBasicSection(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          _buildTypeSection(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          _buildRuleSection(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          _buildScopeSection(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          _buildUsageSection(compact: compact),
-                          SizedBox(height: compact ? 10 : 14),
-                          DiscountPromoPreviewCard(
-                            heading: '客戶看到的優惠預覽',
-                            lines: _previewLines(),
-                          ),
-                        ],
-                      ),
+          backgroundColor: promotionCanvas,
+          appBar: compact
+              ? AppBar(
+                  backgroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  title: Text(
+                    widget.isEditing ? '編輯優惠券' : '新增優惠券',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                )
+              : null,
+          body: Form(
+            key: _formKey,
+            child: PromotionEditorLayout(
+              header: _buildHeader(compact: compact),
+              preview: DiscountPromoPreviewCard(
+                heading: '優惠券使用示意',
+                lines: _previewLines(),
+              ),
+              children: <Widget>[
+                const PromotionSectionHeading(
+                  number: '01',
+                  title: '設定優惠內容',
+                  subtitle: '選擇券型、折抵方式與適用範圍。',
                 ),
-                _buildActionBar(desktop: desktop),
+                _buildTypeSection(compact: compact),
+                _buildRuleSection(compact: compact),
+                _buildScopeSection(compact: compact),
+                _buildUsageSection(compact: compact),
+                const PromotionSectionHeading(
+                  number: '02',
+                  title: '名稱與說明',
+                  subtitle: '條件完成後，可選用系統提供的建議。',
+                ),
+                _buildBasicSection(compact: compact),
               ],
             ),
           ),
+          bottomNavigationBar: _buildActionBar(desktop: !compact),
         );
       },
     );
@@ -583,40 +581,12 @@ class _AdminCouponTemplateFormPageState
   }
 
   Widget _buildActionBar({required bool desktop}) {
-    final Widget saveButton = FilledButton(
-      onPressed: _isSaving ? null : _save,
-      child: _isSaving
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Text('儲存優惠券'),
-    );
-    return Material(
-      color: Colors.white,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: desktop
-              ? Row(
-                  children: <Widget>[
-                    const Spacer(),
-                    OutlinedButton(
-                      onPressed: _isSaving
-                          ? null
-                          : () => Navigator.of(context).pop(false),
-                      child: const Text('取消'),
-                    ),
-                    const SizedBox(width: 12),
-                    saveButton,
-                  ],
-                )
-              : SizedBox(width: double.infinity, height: 46, child: saveButton),
-        ),
-      ),
+    return PromotionSaveBar(
+      summary: '製作模板後，須先發放給會員才能使用；請確認優惠內容與有效期限。',
+      label: '儲存優惠券',
+      onSave: _save,
+      saving: _isSaving,
+      onCancel: desktop ? () => Navigator.of(context).pop(false) : null,
     );
   }
 
@@ -637,11 +607,30 @@ class _AdminCouponTemplateFormPageState
   }
 
   Widget _buildBasicSection({required bool compact}) {
+    final PromotionCopy copy = PromotionCopySuggestions.coupon(
+      type: _type,
+      value: num.tryParse(_discountValueController.text.trim()) ?? 0,
+      minimum: int.tryParse(_minimumAmountController.text.trim()) ?? 0,
+      maximum: int.tryParse(_maximumDiscountController.text.trim()) ?? 0,
+      nights: int.tryParse(_freeStayNightsController.text.trim()) ?? 0,
+      service: _selectedServiceName,
+      validDays: int.tryParse(_validDaysController.text.trim()) ?? 0,
+      usageLimit: int.tryParse(_usageLimitController.text.trim()) ?? 0,
+      target: _applyTarget,
+      roomLimited: _specifyRoomTypes,
+    );
     return _SectionCard(
       title: '基本資料',
       icon: Icons.confirmation_number_outlined,
       compact: compact,
       children: <Widget>[
+        PromotionCopySuggestion(
+          name: copy.name,
+          description: copy.description,
+          nameController: _nameController,
+          descriptionController: _descriptionController,
+          enabled: !_isSaving,
+        ),
         TextFormField(
           controller: _nameController,
           textInputAction: TextInputAction.next,

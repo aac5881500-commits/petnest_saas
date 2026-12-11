@@ -1,3 +1,6 @@
+import 'package:petnest_saas/core/web/open_shop_map.dart';
+import 'package:petnest_saas/core/services/initial_event_timeout.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,12 +12,14 @@ class PlatformShopMapPage extends StatefulWidget {
     super.key,
     required this.shops,
     required this.onOpenShop,
+    this.initialShops,
     this.initialSearch = '',
     this.initialCategory = '全部',
     this.initialOpenOnly = false,
     this.mapPreviewBuilder,
   });
   final Stream<List<PublicMapShop>> shops;
+  final List<PublicMapShop>? initialShops;
   final Future<void> Function(String) onOpenShop;
   final String initialSearch, initialCategory;
   final bool initialOpenOnly;
@@ -32,6 +37,10 @@ class _MapPageState extends State<PlatformShopMapPage> {
   late String _category;
   late bool _openOnly;
   Future<void>? _loading;
+  late Stream<List<PublicMapShop>> _shops;
+  Stream<List<PublicMapShop>> _bounded() =>
+      withInitialEventTimeout(widget.shops, const Duration(seconds: 15));
+
   GoogleMapController? _controller;
   List<double>? _bounds;
   String? _selected;
@@ -42,6 +51,7 @@ class _MapPageState extends State<PlatformShopMapPage> {
     _search = TextEditingController(text: widget.initialSearch);
     _category = widget.initialCategory;
     _openOnly = widget.initialOpenOnly;
+    _shops = _bounded();
   }
 
   @override
@@ -123,13 +133,23 @@ class _MapPageState extends State<PlatformShopMapPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('地圖找店')),
     body: StreamBuilder<List<PublicMapShop>>(
-      stream: widget.shops,
+      stream: _shops,
+      initialData: widget.initialShops,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('公開店家暫時無法載入，請返回找店頁重試。'),
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('公開店家暫時無法載入，請確認網路後重試。'),
+                ),
+                FilledButton(
+                  onPressed: () => setState(() => _shops = _bounded()),
+                  child: const Text('重新載入店家'),
+                ),
+              ],
             ),
           );
         }
@@ -331,15 +351,31 @@ class _MapPageState extends State<PlatformShopMapPage> {
       );
     }
     if (!shopMapsConfigured) {
+      if (openShopMapAvailable) {
+        return OpenShopMapCanvas(
+          shops: shops,
+          selected: _selected,
+          onSelect: (id) => setState(() => _selected = id),
+        );
+      }
       return _message('地圖服務尚未啟用', '店家列表仍可使用；平台設定地圖服務後即可顯示位置。');
     }
     if (shops.isEmpty && _loading == null) {
       return _message('目前沒有可標示的位置', '符合條件的公開店家尚未確認位置，仍可從列表進店。');
     }
     return FutureBuilder<void>(
-      future: _loading ??= ensureShopMapsLoaded(),
+      future: _loading ??= ensureShopMapsLoaded().timeout(
+        const Duration(seconds: 25),
+      ),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
+          if (openShopMapAvailable) {
+            return OpenShopMapCanvas(
+              shops: shops,
+              selected: _selected,
+              onSelect: (id) => setState(() => _selected = id),
+            );
+          }
           return _message(
             '地圖暫時無法載入',
             '請確認網路或稍後重試。',

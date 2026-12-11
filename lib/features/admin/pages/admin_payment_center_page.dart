@@ -85,7 +85,9 @@ class _AdminPaymentCenterPageState extends State<AdminPaymentCenterPage> {
                   snapshot.data ?? const <PaymentModel>[];
 
               if (payments.isEmpty) {
-                return const Center(child: Text('目前沒有交易紀錄'));
+                return Center(
+                  child: Text(_isBookingMode ? '目前沒有交易紀錄' : '目前沒有平台線上付款紀錄'),
+                );
               }
 
               final String keyword = _searchText.trim().toLowerCase();
@@ -275,7 +277,7 @@ class _AdminPaymentCenterPageState extends State<AdminPaymentCenterPage> {
         },
         leading: Icon(_paymentStatusIcon(payment.status)),
         title: Text(
-          'NT\$ ${payment.amount}',
+          '${payment.isTestPayment ? '測試交易 · ' : ''}NT\$ ${payment.amount}',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Padding(
@@ -297,7 +299,7 @@ class _AdminPaymentCenterPageState extends State<AdminPaymentCenterPage> {
             '${_formatDateTime(payment.paidAt)}\n'
             'PetNest 付款單號：'
             '${payment.merchantTradeNo.isEmpty ? '尚未取得' : payment.merchantTradeNo}\n'
-            '綠界交易編號：'
+            '${payment.gateway == PaymentGateway.linePay ? 'LINE Pay 交易編號' : '綠界交易編號'}：'
             '${payment.gatewayTradeNo.isEmpty ? '尚未取得' : payment.gatewayTradeNo}',
           ),
         ),
@@ -331,6 +333,8 @@ class _AdminPaymentCenterPageState extends State<AdminPaymentCenterPage> {
 
   String _methodLabel(String value) {
     switch (value) {
+      case 'line_pay':
+        return 'LINE Pay';
       case 'credit_card':
         return '信用卡';
 

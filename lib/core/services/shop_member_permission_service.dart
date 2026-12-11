@@ -206,12 +206,16 @@ class ShopMemberPermissionService {
   Future<void> upsertMemberPermissionByEmail({
     required String shopId,
     required String email,
+    String? nickname,
     required String role,
     required Map<String, bool> permissions,
     required String operatorUid,
     required String operatorRole,
   }) async {
     final normalizedEmail = normalizeEmail(email);
+    if (nickname != null && (nickname.trim().isEmpty || nickname.trim().length > 40)) {
+      throw Exception('請設定 1 至 40 字的員工名稱／暱稱');
+    }
 
     if (normalizedEmail.isEmpty) {
       throw Exception('Email 不可為空');
@@ -270,6 +274,7 @@ class ShopMemberPermissionService {
 
         await _shopMembers.doc(doc.id).update({
           'role': role,
+          if (nickname != null) 'nickname': nickname.trim(),
           'permissions': newPermissions,
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -305,6 +310,7 @@ class ShopMemberPermissionService {
       'shopId': shopId,
       'email': normalizedEmail,
       'emailKey': normalizedEmail,
+      if (nickname != null) 'nickname': nickname.trim(),
       'role': role,
       'permissions': mergeSavedPermissions(
         stored: existingInvite.data()?['permissions'],
@@ -333,7 +339,11 @@ class ShopMemberPermissionService {
     required String operatorUid,
     required String operatorRole,
     Map<String, bool>? baseline,
+    String? nickname,
   }) async {
+    if (nickname != null && (nickname.trim().isEmpty || nickname.trim().length > 40)) {
+      throw Exception('請設定 1 至 40 字的員工名稱／暱稱');
+    }
     final oldDoc = await _shopMembers.doc(memberDocId).get();
     final oldData = oldDoc.data() ?? {};
 
@@ -389,6 +399,7 @@ class ShopMemberPermissionService {
 
     await _shopMembers.doc(memberDocId).update({
       'role': role,
+      if (nickname != null) 'nickname': nickname.trim(),
       'permissions': newPermissions,
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -402,6 +413,8 @@ class ShopMemberPermissionService {
       operatorRole: operatorRole,
       payload: {
         'memberEmail': oldData['email'] ?? '',
+        'previousNickname': oldData['nickname'] ?? '',
+        if (nickname != null) 'memberNickname': nickname.trim(),
         'previousRole': currentRole,
         'memberRole': role,
         'changedPermissions': changedPermissions,
@@ -480,7 +493,7 @@ class ShopMemberPermissionService {
       shopId: shopId,
       targetType: 'shop_member_invite',
       targetId: inviteDocId,
-      action: 'delete_member_invite',
+      action: 'remove_member_invite',
       operatorUid: operatorUid,
       operatorRole: operatorRole,
     );
@@ -501,6 +514,7 @@ class ShopMemberPermissionService {
     for (final inviteDoc in invites.docs) {
       final invite = inviteDoc.data();
       final shopId = invite['shopId'];
+      if (shopId is! String || ![ShopRoles.manager, ShopRoles.staff].contains(invite['role']) || invite['permissions'] is! Map) continue;
 
       final memberDocId = '${shopId}_${user.uid}';
       final DocumentSnapshot<Map<String, dynamic>> existingMember =
@@ -510,31 +524,14 @@ class ShopMemberPermissionService {
         await inviteDoc.reference.update({'status': 'accepted'});
         continue;
       }
-      final QuerySnapshot<Map<String, dynamic>> sameEmail = await _shopMembers
-          .where('shopId', isEqualTo: shopId)
-          .where('emailKey', isEqualTo: email)
-          .limit(5)
-          .get();
-      final bool otherUid = sameEmail.docs.any((
-        QueryDocumentSnapshot<Map<String, dynamic>> doc,
-      ) {
-        return doc.id != memberDocId &&
-            doc.data()['uid']?.toString() != user.uid;
-      });
-      if (otherUid) {
-        continue;
-      }
-
       await _shopMembers.doc(memberDocId).set({
         'shopId': shopId,
         'uid': user.uid,
         'email': email,
         'emailKey': email,
+        'nickname': (invite['nickname'] ?? '').toString().trim(),
         'role': invite['role'],
-        'permissions': normalizePermissions(
-          invite['permissions'],
-          role: invite['role'],
-        ),
+        'permissions': Map<String, dynamic>.from(invite['permissions'] as Map),
         'status': 'active',
         'createdAt': FieldValue.serverTimestamp(),
       });

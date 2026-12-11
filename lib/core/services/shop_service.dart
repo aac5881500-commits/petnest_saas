@@ -666,6 +666,7 @@ class ShopService {
   Future<void> upsertMemberPermissionByEmail({
     required String shopId,
     required String email,
+    String? nickname,
     required String role,
     required Map<String, bool> permissions,
     required String operatorUid,
@@ -674,6 +675,7 @@ class ShopService {
     return ShopMemberPermissionService.instance.upsertMemberPermissionByEmail(
       shopId: shopId,
       email: email,
+      nickname: nickname,
       role: role,
       permissions: permissions,
       operatorUid: operatorUid,
@@ -689,6 +691,7 @@ class ShopService {
     required String operatorUid,
     required String operatorRole,
     Map<String, bool>? baseline,
+    String? nickname,
   }) async {
     return ShopMemberPermissionService.instance.updateMemberPermission(
       memberDocId: memberDocId,
@@ -698,6 +701,7 @@ class ShopService {
       operatorUid: operatorUid,
       operatorRole: operatorRole,
       baseline: baseline,
+      nickname: nickname,
     );
   }
 

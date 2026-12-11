@@ -1,7 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {onCall, rejectInspectionWrite} = require("./inspection_write_guard");
+const {createOnCall, rejectInspectionWrite} = require("./inspection_write_guard");
+const onCall = createOnCall(() => ({doc: () => ({get: async () => ({data: () => undefined})})}));
 test("inspection identity is rejected even when its uid claims root", async () => {
   let mutations = 0;
   const handler = onCall({region: "asia-east1"}, async () => ++mutations);

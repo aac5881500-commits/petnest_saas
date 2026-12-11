@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'package:petnest_saas/features/support/contact_case_labels.dart';
 
-enum ContactCaseViewer { shopOwner, platform }
+enum ContactCaseViewer { shopOwner, member, platform }
 
 class ContactCaseChat extends StatefulWidget {
   const ContactCaseChat({
@@ -86,7 +86,11 @@ class _ContactCaseChatState extends State<ContactCaseChat> {
         .collection('messages')
         .doc();
     final FieldValue now = FieldValue.serverTimestamp();
-    final String senderType = _platform ? 'platform' : 'shop_owner';
+    final String senderType = _platform
+        ? 'platform'
+        : widget.viewer == ContactCaseViewer.member
+        ? 'member'
+        : 'shop_owner';
     try {
       if (_platform) {
         await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -212,10 +216,19 @@ class _ContactCaseChatState extends State<ContactCaseChat> {
                 label: '店名',
                 value: (data['shopName'] ?? '').toString(),
               ),
-              _InfoLine(
-                label: '分類',
-                value: (data['category'] ?? '').toString(),
-              ),
+              _InfoLine(label: '分類', value: contactCaseCategoryLabel(data)),
+              if (data['source'] == 'shop_owner' && data['category'] == '排版建議')
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(contactLayoutNotice),
+                ),
+              if ((data['pageLocation'] ?? '').toString().isNotEmpty)
+                _InfoLine(
+                  label: '頁面／位置',
+                  value: data['pageLocation'].toString(),
+                ),
+              if ((data['device'] ?? '').toString().isNotEmpty)
+                _InfoLine(label: '使用裝置', value: data['device'].toString()),
               _InfoLine(label: '建立時間', value: created),
               _InfoLine(label: '更新時間', value: updated),
               _InfoLine(
@@ -285,7 +298,7 @@ class _ContactCaseChatState extends State<ContactCaseChat> {
             final Map<String, dynamic> data = snapshot.data!.data() ?? {};
             final String status = (data['status'] ?? 'open').toString();
             final String title = (data['title'] ?? '未填標題').toString();
-            final String category = (data['category'] ?? '未分類').toString();
+            final String category = contactCaseCategoryLabel(data);
             final bool closed = status == 'closed';
             return Column(
               children: <Widget>[
@@ -302,6 +315,7 @@ class _ContactCaseChatState extends State<ContactCaseChat> {
                   child: _Transcript(
                     requestId: widget.requestId,
                     platformViewer: _platform,
+                    memberViewer: widget.viewer == ContactCaseViewer.member,
                     request: data,
                   ),
                 ),
@@ -567,11 +581,13 @@ class _Transcript extends StatefulWidget {
   const _Transcript({
     required this.requestId,
     required this.platformViewer,
+    required this.memberViewer,
     required this.request,
   });
 
   final String requestId;
   final bool platformViewer;
+  final bool memberViewer;
   final Map<String, dynamic> request;
 
   @override
@@ -786,6 +802,7 @@ class _TranscriptState extends State<_Transcript> {
                     _Bubble(
                       mine: contactBubbleIsMine(
                         platformViewer: widget.platformViewer,
+                        memberViewer: widget.memberViewer,
                         senderType: contactOpeningSenderType(
                           (widget.request['source'] ?? '').toString(),
                         ),
@@ -862,6 +879,7 @@ class _TranscriptState extends State<_Transcript> {
       _Bubble(
         mine: contactBubbleIsMine(
           platformViewer: widget.platformViewer,
+          memberViewer: widget.memberViewer,
           senderType: senderType,
         ),
         sender: contactSenderLabel(senderType),

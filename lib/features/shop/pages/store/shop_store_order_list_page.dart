@@ -1,7 +1,9 @@
 // 檔案名稱：lib/features/shop/pages/store/shop_store_order_list_page.dart
 // 功能說明：後台商城訂單
 
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/services/store_admin_queries.dart';
 import 'package:petnest_saas/core/constants/store_constants.dart';
 import 'package:petnest_saas/core/models/store_order_model.dart';
 import 'package:petnest_saas/core/services/store_order_service.dart';
@@ -29,6 +31,52 @@ class _ShopStoreOrderListPageState extends State<ShopStoreOrderListPage> {
   String _filter = 'all';
   String _keyword = '';
   int _days = 0;
+  String _sort = 'newest';
+  final _search = TextEditingController();
+  late Stream<List<StoreOrderModel>> _orders;
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    _orders = widget.canView
+        ? StoreOrderService.instance.streamShopOrders(widget.shopId)
+        : const Stream.empty();
+  }
+
+  @override
+  void didUpdateWidget(covariant ShopStoreOrderListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shopId != oldWidget.shopId ||
+        widget.canView != oldWidget.canView) {
+      _orders = widget.canView
+          ? StoreOrderService.instance.streamShopOrders(widget.shopId)
+          : const Stream.empty();
+      _search.clear();
+      _keyword = '';
+      _days = 0;
+      _filter = 'all';
+      _sort = 'newest';
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _reset() => setState(() {
+    _search.clear();
+    _keyword = '';
+    _days = 0;
+    _filter = 'all';
+    _sort = 'newest';
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +93,23 @@ class _ShopStoreOrderListPageState extends State<ShopStoreOrderListPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: TextField(
+            controller: _search,
             onChanged: (value) => setState(() => _keyword = value),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
+              suffixIcon: _keyword.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '清除搜尋',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        _search.clear();
+                        _keyword = '';
+                      }),
+                    ),
               hintText: '搜尋訂單編號、客人、電話或商品',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search),
               isDense: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
         ),
@@ -80,18 +139,64 @@ class _ShopStoreOrderListPageState extends State<ShopStoreOrderListPage> {
           child: Row(
             children: <Widget>[
               _chip('全部', 'all'),
+              _chip('待處理／取貨', 'actionable'),
               _chip('待付款', StoreConstants.statusPendingPayment),
               _chip('待處理', StoreConstants.statusPaid),
               _chip('待備貨', StoreConstants.statusPreparing),
               _chip('可取貨', StoreConstants.statusReadyForPickup),
+              _chip('取貨滿 2 日', 'pickupAttention'),
               _chip('已完成', StoreConstants.statusCompleted),
               _chip('已取消', StoreConstants.statusCancelled),
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButton<String>(
+                  value: _sort,
+                  isExpanded: true,
+                  items: [
+                    for (final item in const {
+                      'newest': '最新訂單優先',
+                      'oldest': '最早訂單優先',
+                      'amountHigh': '金額高到低',
+                      'pickupLongest': '待取貨最久優先',
+                    }.entries)
+                      DropdownMenuItem(
+                        value: item.key,
+                        child: Text(item.value),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _sort = value);
+                  },
+                ),
+              ),
+              TextButton(
+                onPressed:
+                    _keyword.isNotEmpty ||
+                        _days != 0 ||
+                        _filter != 'all' ||
+                        _sort != 'newest'
+                    ? _reset
+                    : null,
+                child: const Text('重設條件'),
+              ),
+            ],
+          ),
+        ),
+        if (_filter == 'pickupAttention')
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('標記可取貨滿 48 小時的訂單；僅供店內追蹤，不會自動取消或發送通知。'),
+          ),
         Expanded(
           child: StreamBuilder<List<StoreOrderModel>>(
-            stream: StoreOrderService.instance.streamShopOrders(widget.shopId),
+            key: ValueKey(widget.shopId),
+            stream: _orders,
             builder:
                 (
                   BuildContext context,
@@ -117,30 +222,24 @@ class _ShopStoreOrderListPageState extends State<ShopStoreOrderListPage> {
                       icon: Icons.receipt_long_outlined,
                     );
                   }
-                  final List<StoreOrderModel> orders = all.where((
-                    StoreOrderModel order,
-                  ) {
-                    final key = _keyword.trim().toLowerCase();
-                    final now = DateTime.now();
-                    final start = DateTime(
-                      now.year,
-                      now.month,
-                      now.day,
-                    ).subtract(Duration(days: _days > 0 ? _days - 1 : 0));
-                    return (_filter == 'all' || order.status == _filter) &&
-                        (_days == 0 || !order.createdAt.isBefore(start)) &&
-                        (key.isEmpty ||
-                            [
-                              order.orderCode,
-                              order.customerName,
-                              order.customerPhone,
-                              ...order.items.map((item) => item.productName),
-                            ].any(
-                              (value) => value.toLowerCase().contains(key),
-                            ));
-                  }).toList();
+                  final now = DateTime.now();
+                  final List<StoreOrderModel> orders =
+                      StoreAdminOrderQuery.sort(
+                        all.where(
+                          (order) => StoreAdminOrderQuery.matches(
+                            order,
+                            status: _filter,
+                            keyword: _keyword,
+                            days: _days,
+                            now: now,
+                          ),
+                        ),
+                        _sort,
+                      );
                   if (orders.isEmpty) {
-                    return const StoreEmptyState(
+                    return StoreEmptyState(
+                      actionLabel: '重設條件',
+                      onAction: _reset,
                       title: '沒有符合條件的訂單',
                       subtitle: '請調整搜尋文字、日期或訂單狀態。',
                       icon: Icons.filter_alt_outlined,

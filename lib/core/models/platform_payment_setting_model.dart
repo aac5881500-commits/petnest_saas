@@ -14,6 +14,7 @@ class PlatformPaymentSettingModel {
     required this.bankTransferEnabled,
     required this.createdAt,
     required this.updatedAt,
+    this.linePayEnabled = true,
     this.maintenanceMessage = '',
     this.disabledReason = '',
     this.updatedBy = '',
@@ -32,6 +33,10 @@ class PlatformPaymentSettingModel {
 
   /// 是否進入金流維護模式
   final bool maintenanceMode;
+
+  final bool linePayEnabled;
+  bool get canUseLinePay =>
+      onlinePaymentEnabled && linePayEnabled && !maintenanceMode;
 
   /// 維護期間顯示給會員的訊息
   final String maintenanceMessage;
@@ -88,8 +93,13 @@ class PlatformPaymentSettingModel {
 
   factory PlatformPaymentSettingModel.fromMap(Map<String, dynamic> data) {
     return PlatformPaymentSettingModel(
-      onlinePaymentEnabled: data['onlinePaymentEnabled'] != false,
+      onlinePaymentEnabled:
+          (data['enabled'] ??
+              data['paymentEnabled'] ??
+              data['onlinePaymentEnabled']) ==
+          true,
       ecpayEnabled: data['ecpayEnabled'] != false,
+      linePayEnabled: data['linePayEnabled'] != false,
       maintenanceMode: data['maintenanceMode'] == true,
       maintenanceMessage: (data['maintenanceMessage'] ?? '').toString(),
       disabledReason: (data['disabledReason'] ?? '').toString(),
@@ -105,6 +115,7 @@ class PlatformPaymentSettingModel {
     return <String, dynamic>{
       'onlinePaymentEnabled': onlinePaymentEnabled,
       'ecpayEnabled': ecpayEnabled,
+      'linePayEnabled': linePayEnabled,
       'maintenanceMode': maintenanceMode,
       'maintenanceMessage': maintenanceMessage.trim(),
       'disabledReason': disabledReason.trim(),
@@ -119,6 +130,7 @@ class PlatformPaymentSettingModel {
   PlatformPaymentSettingModel copyWith({
     bool? onlinePaymentEnabled,
     bool? ecpayEnabled,
+    bool? linePayEnabled,
     bool? maintenanceMode,
     String? maintenanceMessage,
     String? disabledReason,
@@ -131,6 +143,7 @@ class PlatformPaymentSettingModel {
     return PlatformPaymentSettingModel(
       onlinePaymentEnabled: onlinePaymentEnabled ?? this.onlinePaymentEnabled,
       ecpayEnabled: ecpayEnabled ?? this.ecpayEnabled,
+      linePayEnabled: linePayEnabled ?? this.linePayEnabled,
       maintenanceMode: maintenanceMode ?? this.maintenanceMode,
       maintenanceMessage: maintenanceMessage ?? this.maintenanceMessage,
       disabledReason: disabledReason ?? this.disabledReason,

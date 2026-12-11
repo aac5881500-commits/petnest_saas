@@ -48,7 +48,8 @@ class BookingSubmitHelper {
   static bool isEcpayPayment(String paymentMethod) {
     return paymentMethod == 'credit_card' ||
         paymentMethod == 'atm' ||
-        paymentMethod == 'cvs_code';
+        paymentMethod == 'cvs_code' ||
+        paymentMethod == 'line_pay';
   }
 
   /// 與 firestore.rules 裡顧客更新 shops/{shopId}/members/{uid} 的 hasOnly 清單一致。

@@ -33,6 +33,7 @@ class DailyCareRecordModel {
     required this.updatedAt,
     this.createdByUid,
     this.createdByName,
+    this.reporterName = '',
     this.serviceType = DailyCareServiceTypes.accommodation,
     this.petIds = const <String>[],
     this.serviceDate = '',
@@ -124,6 +125,11 @@ class DailyCareRecordModel {
   /// 第一次建立紀錄的員工名稱快照
   final String? createdByName;
 
+  final String reporterName;
+
+  String get publicReporterName => reporterName.trim().isNotEmpty
+      ? reporterName.trim() : (createdByName ?? '').trim();
+
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -199,6 +205,7 @@ class DailyCareRecordModel {
       photoCount: _readInt(map['photoCount']),
       createdByUid: _readNullableString(map['createdByUid']),
       createdByName: _readNullableString(map['createdByName']),
+      reporterName: (map['reporterName'] ?? '').toString(),
       createdAt: _readDateTime(map['createdAt']),
       updatedAt: _readDateTime(map['updatedAt']),
       serviceType: DailyCareServiceTypes.parse(map['serviceType']),
@@ -239,6 +246,7 @@ class DailyCareRecordModel {
           : Timestamp.fromDate(completedAt!),
       'createdByUid': createdByUid,
       'createdByName': createdByName,
+      'reporterName': reporterName,
       'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
       'updatedAt': updatedAt == null ? null : Timestamp.fromDate(updatedAt!),
     };

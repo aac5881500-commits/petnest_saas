@@ -25,6 +25,8 @@ class PaymentSettingModel {
     required this.productionEnabled,
     required this.createdAt,
     required this.updatedAt,
+    this.linePayEnabled = false,
+    this.testEnvironmentEnabled = false,
     this.reviewMessage = '',
     this.updatedBy = '',
     this.approvedAt,
@@ -81,6 +83,12 @@ class PaymentSettingModel {
   /// false 代表尚未啟用正式收款。
   final bool productionEnabled;
 
+  /// 已核准測試環境可建立測試付款，不代表正式收款已開通。
+  final bool testEnvironmentEnabled;
+  final bool linePayEnabled;
+
+  bool get hasUsableEnvironment => productionEnabled || testEnvironmentEnabled;
+
   /// 平台審核或退回說明
   final String reviewMessage;
 
@@ -126,7 +134,7 @@ class PaymentSettingModel {
   bool get canCreateOnlinePayment {
     return onlinePaymentEnabled &&
         isApproved &&
-        productionEnabled &&
+        hasUsableEnvironment &&
         !shopDisabled &&
         !platformSuspended &&
         hasOnlinePaymentMethod &&
@@ -162,6 +170,8 @@ class PaymentSettingModel {
       'shopDisabled': shopDisabled,
       'platformSuspended': platformSuspended,
       'productionEnabled': productionEnabled,
+      'testEnvironmentEnabled': testEnvironmentEnabled,
+      'linePayEnabled': linePayEnabled,
       'reviewMessage': reviewMessage.trim(),
       'updatedBy': updatedBy,
       'approvedAt': approvedAt == null ? null : Timestamp.fromDate(approvedAt!),
@@ -194,6 +204,8 @@ class PaymentSettingModel {
       shopDisabled: data['shopDisabled'] == true,
       platformSuspended: data['platformSuspended'] == true,
       productionEnabled: data['productionEnabled'] == true,
+      testEnvironmentEnabled: data['testEnvironmentEnabled'] == true,
+      linePayEnabled: data['linePayEnabled'] == true,
       reviewMessage: (data['reviewMessage'] ?? '').toString(),
       updatedBy: (data['updatedBy'] ?? '').toString(),
       approvedAt: _dateTimeFromValue(data['approvedAt']),
@@ -218,6 +230,8 @@ class PaymentSettingModel {
     bool? shopDisabled,
     bool? platformSuspended,
     bool? productionEnabled,
+    bool? testEnvironmentEnabled,
+    bool? linePayEnabled,
     String? reviewMessage,
     String? updatedBy,
     DateTime? approvedAt,
@@ -243,6 +257,9 @@ class PaymentSettingModel {
       shopDisabled: shopDisabled ?? this.shopDisabled,
       platformSuspended: platformSuspended ?? this.platformSuspended,
       productionEnabled: productionEnabled ?? this.productionEnabled,
+      linePayEnabled: linePayEnabled ?? this.linePayEnabled,
+      testEnvironmentEnabled:
+          testEnvironmentEnabled ?? this.testEnvironmentEnabled,
       reviewMessage: reviewMessage ?? this.reviewMessage,
       updatedBy: updatedBy ?? this.updatedBy,
       approvedAt: clearApprovedAt ? null : approvedAt ?? this.approvedAt,

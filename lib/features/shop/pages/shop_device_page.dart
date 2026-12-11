@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 檔案名稱：lib/features/shop/pages/shop_device_page.dart
 // 功能說明：以房間為主的攝影機設定表。同房多筆設備只顯示一筆主設定。
@@ -29,7 +30,8 @@ class ShopDevicePage extends StatelessWidget {
       shopId: shopId,
       child: DefaultTabController(
         length: 2,
-        child: Scaffold(
+        child: HotelAdminScaffold(
+          wide: false,
           appBar: AppBar(
             title: const Text('攝影機設定'),
             actions: <Widget>[ShopTaskCenterButton(shopId: shopId)],

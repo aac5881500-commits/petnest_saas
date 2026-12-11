@@ -105,7 +105,8 @@ abstract final class StorePaymentRecovery {
             message: '原付款已超過期限，請重新載入訂單確認狀態。',
           );
         }
-        if (payment.hasOfflinePaymentInfo ||
+        if (payment.gateway == PaymentGateway.linePay ||
+            payment.hasOfflinePaymentInfo ||
             payment.paymentHtml.trim().isNotEmpty ||
             payment.status == PaymentTransactionStatus.processing) {
           return StorePaymentRecoveryPlan(

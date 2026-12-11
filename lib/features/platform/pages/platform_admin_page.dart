@@ -1,3 +1,4 @@
+import 'platform_line_pay_review_page.dart';
 // 檔案名稱：lib/features/platform/pages/platform_admin_page.dart
 // 功能說明：平台管理入口，包含店家管理、方案付款、平台操作紀錄。
 // 🛠️ 平台後台主頁
@@ -26,6 +27,8 @@ import 'platform_legal_pet_directory_page.dart';
 import 'platform_shop_request_manage_page.dart';
 import 'platform_user_management_page.dart';
 import 'platform_media_library_page.dart';
+import '../widgets/platform_security_monitor_card.dart';
+import '../widgets/platform_owner_change_notices.dart';
 
 const double _kDesktopBreakpoint = 900;
 const double _kDesktopThreeColumnBreakpoint = 1200;
@@ -151,9 +154,16 @@ class _PlatformAdminBody extends StatelessWidget {
             context,
             sections,
             constraints.maxWidth,
+            showSecurity: hasPermission(
+              PlatformPermissionKeys.viewPlatformLogs,
+            ),
           );
         }
-        return _buildMobilePlatformDashboard(context, sections);
+        return _buildMobilePlatformDashboard(
+          context,
+          sections,
+          showSecurity: hasPermission(PlatformPermissionKeys.viewPlatformLogs),
+        );
       },
     );
   }
@@ -290,6 +300,13 @@ List<_PlatformSection> _platformAdminSections({
         subtitle: '審核店家綠界申請、付款方式與金流啟用狀態',
         badgeStream: badges().paymentReviews,
         onTap: () => openPage(const PlatformPaymentReviewPage()),
+      ),
+    if (hasPermission(PlatformPermissionKeys.reviewPaymentApplications))
+      _PlatformEntry(
+        icon: Icons.payment,
+        title: 'LINE Pay 金流審核',
+        subtitle: '審核店家 LINE Pay 申請與停用狀態',
+        onTap: () => openPage(const PlatformLinePayReviewPage()),
       ),
     if (hasPermission(PlatformPermissionKeys.manageShopSubscriptions))
       _PlatformEntry(
@@ -429,8 +446,9 @@ List<_PlatformSection> _platformAdminSections({
 Widget _buildDesktopPlatformDashboard(
   BuildContext context,
   List<_PlatformSection> sections,
-  double viewportWidth,
-) {
+  double viewportWidth, {
+  bool showSecurity = false,
+}) {
   final inset = MediaQuery.paddingOf(context);
   final columns = viewportWidth >= _kDesktopThreeColumnBreakpoint ? 3 : 2;
 
@@ -447,6 +465,8 @@ Widget _buildDesktopPlatformDashboard(
         ),
         children: [
           const _DesktopDashboardHeader(),
+          if (showSecurity) const PlatformOwnerChangeNotices(),
+          if (showSecurity) const PlatformSecurityMonitorCard(),
           if (sections.isEmpty)
             const _PlatformEmptyEntries()
           else
@@ -468,8 +488,9 @@ Widget _buildDesktopPlatformDashboard(
 
 Widget _buildMobilePlatformDashboard(
   BuildContext context,
-  List<_PlatformSection> sections,
-) {
+  List<_PlatformSection> sections, {
+  bool showSecurity = false,
+}) {
   final inset = MediaQuery.paddingOf(context);
 
   return ListView(
@@ -480,6 +501,8 @@ Widget _buildMobilePlatformDashboard(
       24 + inset.bottom,
     ),
     children: [
+      if (showSecurity) const PlatformOwnerChangeNotices(),
+      if (showSecurity) const PlatformSecurityMonitorCard(),
       if (sections.isEmpty)
         const _PlatformEmptyEntries()
       else
@@ -771,8 +794,9 @@ class _DesktopEntryCardState extends State<_DesktopEntryCard> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A)
-                .withValues(alpha: _hover ? 0.07 : 0.04),
+            color: const Color(
+              0xFF0F172A,
+            ).withValues(alpha: _hover ? 0.07 : 0.04),
             blurRadius: _hover ? 10 : 6,
             offset: Offset(0, _hover ? 3 : 1),
           ),

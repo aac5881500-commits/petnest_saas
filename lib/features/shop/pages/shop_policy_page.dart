@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 檔案名稱：lib/features/shop/pages/shop_policy_page.dart
 // 功能說明：條款設定：住宿／安親／退款分頁編輯，同意紀錄在同一頁查看
@@ -1229,7 +1230,8 @@ class _ShopPolicyPageState extends State<ShopPolicyPage>
   @override
   Widget build(BuildContext context) {
     if (!widget.canEdit) {
-      return Scaffold(
+      return HotelAdminScaffold(
+        wide: false,
         appBar: AppBar(title: const Text('條款設定')),
         body: ShopPolicyLogsPage(shopId: widget.shopId, embedded: true),
       );
@@ -1277,8 +1279,12 @@ class _ShopPolicyPageState extends State<ShopPolicyPage>
           }
         },
         child: _tabs == null
-            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-            : Scaffold(
+            ? const HotelAdminScaffold(
+                wide: false,
+                body: Center(child: CircularProgressIndicator()),
+              )
+            : HotelAdminScaffold(
+                wide: false,
                 appBar: AppBar(
                   title: const Text('條款設定'),
                   bottom: _policyTabBar(),

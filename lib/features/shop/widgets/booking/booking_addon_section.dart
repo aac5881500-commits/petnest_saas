@@ -732,51 +732,41 @@ class BookingAddonSection extends StatelessWidget {
             ),
           ),
         if (!addonLoading && addonData != null) ...[
-          _AddonCategoryCard(
-            theme: theme,
-            title: '入退房時間',
-            description: '入住與退房各可選一個方案。',
-            selectedCount: [
-              selectedTimeAddon,
-              selectedDepartureAddon,
-            ].nonNulls.length,
-            children: <Widget>[
-              if (!addonEnabled)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    '目前未開放營業時間外入住',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              if (addonEnabled)
-                ...timeOptions.map((item) {
-                  final label = item['label']?.toString() ?? '';
-                  final isSelected = BookingAddonsHelper.isTimeChoiceSelected(
-                    BookingAddonsHelper.isDepartureTimeAddon(item)
-                        ? selectedDepartureAddon
-                        : selectedTimeAddon,
-                    item,
-                  );
-                  return GestureDetector(
-                    onTap: () {
-                      onSelectTimeAddon(item);
-                    },
+          for (final departure in [false, true])
+            _AddonCategoryCard(
+              theme: theme,
+              title: departure ? '退房時間' : '入住時間',
+              description: departure ? '選擇退房安排，與入住方案分開計算。' : '選擇入住安排，每筆訂單可選一項。',
+              selectedCount: 1,
+              children: <Widget>[
+                if (!addonEnabled)
+                  Text('目前未開放時間加購，依店家正常${departure ? '退房' : '入住'}時間安排。'),
+                for (final item in timeOptions.where(
+                  (item) =>
+                      BookingAddonsHelper.isDepartureTimeAddon(item) ==
+                          departure &&
+                      (addonEnabled ||
+                          BookingAddonsHelper.isStandardTimeAddon(item)),
+                ))
+                  GestureDetector(
+                    onTap: () => onSelectTimeAddon(item),
                     child: AddonItemCard(
-                      item: {...item, 'name': label, 'desc': ''},
-                      isSelected: isSelected,
+                      item: {
+                        ...item,
+                        'name': item['label']?.toString() ?? '',
+                        'desc': '',
+                      },
+                      isSelected: BookingAddonsHelper.isTimeChoiceSelected(
+                        departure ? selectedDepartureAddon : selectedTimeAddon,
+                        item,
+                      ),
                       singleChoice: true,
                       priceUnit: '每筆預約',
                       accentColor: theme.primaryColor,
                     ),
-                  );
-                }),
-            ],
-          ),
+                  ),
+              ],
+            ),
           if (valueServices.isNotEmpty)
             _AddonCategoryCard(
               theme: theme,

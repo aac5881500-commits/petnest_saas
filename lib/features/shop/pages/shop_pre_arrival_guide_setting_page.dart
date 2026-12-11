@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/pre_arrival_appearance_editor.dart';
 import 'package:petnest_saas/features/shop/widgets/pre_arrival_workspace.dart';
 import 'package:petnest_saas/features/shop/widgets/pre_arrival_style_picker.dart';
@@ -290,7 +291,8 @@ class _ShopPreArrivalGuideSettingPageState
                   );
                   _daycareOn = daycareOn;
                   return dashboardGuard(
-                    Scaffold(
+                    HotelAdminScaffold(
+                      wide: false,
                       backgroundColor: BookingDetailUi.of(context).background,
                       appBar: AppBar(
                         title: Text(daycareOn ? '入住／安親前準備' : '入住前準備'),

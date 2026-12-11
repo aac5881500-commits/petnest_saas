@@ -5,6 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petnest_saas/core/services/operator_display.dart';
 
 void main() {
+  test('後台同時顯示暱稱與信箱，舊紀錄可由正規成員資料補名稱', () {
+    expect(OperatorDisplay.fromLog({'operatorUid': 'staff', 'operatorEmail': 'staff@shop.com', 'operatorDisplayName': '小花'}), '小花（staff@shop.com）');
+    expect(OperatorDisplay.fromLog({'operatorUid': 'staff', 'operatorEmail': 'staff@shop.com'}, member: {'nickname': '小花'}), '小花（staff@shop.com）');
+    expect(OperatorDisplay.fromLog({'operatorUid': 'staff', 'operatorDisplayName': '歷史暱稱', 'operatorEmail': 'old@shop.com'}, member: {'nickname': '新暱稱'}), '歷史暱稱（old@shop.com）');
+  });
   test('有 email 就顯示 email', () {
     expect(
       OperatorDisplay.fromLog(<String, dynamic>{

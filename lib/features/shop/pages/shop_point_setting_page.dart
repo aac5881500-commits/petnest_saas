@@ -3,6 +3,8 @@ import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 功能說明：點數制度、安親發點與折抵設定；發點固定訂單完成後才入點。
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/services/promotion_copy_suggestions.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_copy_suggestion.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dart';
 import '../../admin/pages/admin_point_center_stats.dart';
 import '../../admin/pages/admin_point_reward_list_page.dart';
@@ -713,6 +715,40 @@ class _ShopPointSettingPageState extends State<ShopPointSettingPage>
     );
   }
 
+  PromotionCopy get _pointCopy {
+    if (!_enabled ||
+        _stayRule.contains('—') ||
+        (_daycareEarnEnabled && _daycareRule.contains('—'))) {
+      return PromotionCopy.empty;
+    }
+    final int expire = int.tryParse(_expireDaysController.text.trim()) ?? 0;
+    final int minimum =
+        int.tryParse(_minimumOrderAmountController.text.trim()) ?? 0;
+    final int daycareMinimum =
+        int.tryParse(_daycareMinimumController.text.trim()) ?? 0;
+    final List<String> spendServices = [
+      if (_staySpendEnabled) '住宿',
+      if (_daycareSpendEnabled) '安親',
+      if (_storeSpendEnabled) '商城',
+    ];
+    return PromotionCopy(
+      '會員點數',
+      [
+        _staySummary.replaceFirst('目前：', ''),
+        if (minimum > 0) '住宿單筆消費須滿 NT\$$minimum 才發點。',
+        if (_daycareEarnEnabled) _daycareSummary.replaceFirst('目前：', ''),
+        if (_daycareEarnEnabled && daycareMinimum > 0)
+          '安親單筆消費須滿 NT\$$daycareMinimum 才發點。',
+        '訂單完成後才發放點數。',
+        expire > 0 ? '點數有效期限為 $expire 天。' : '點數永久有效。',
+        if (_spendEnabled && spendServices.isNotEmpty)
+          '可於${spendServices.join('、')}使用點數，$_spendRule。',
+        _allowPointsExchange ? '可兌換本店已上架的點數商品。' : '未開放點數兌換商品。',
+        '點數僅限本店使用。',
+      ].join('\n'),
+    );
+  }
+
   Widget _basicCard() {
     return _settingCard(
       icon: Icons.tune_outlined,
@@ -728,6 +764,14 @@ class _ShopPointSettingPageState extends State<ShopPointSettingPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                PromotionCopySuggestion(
+                  name: _pointCopy.name,
+                  description: _pointCopy.description,
+                  nameController: _pointNameController,
+                  descriptionController: _descriptionController,
+                  enabled: !_saving,
+                  onApplied: () => setState(() {}),
+                ),
                 _fieldPair(
                   _textField(
                     controller: _pointNameController,

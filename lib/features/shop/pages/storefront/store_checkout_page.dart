@@ -259,7 +259,7 @@ class _StoreCheckoutPageState extends State<StoreCheckoutPage> {
           context,
         ).showSnackBar(const SnackBar(content: Text('商品優惠已更新，金額已重新計算。')));
       }
-      if (outcome.zeroTotalConfirmed || !paymentResult!.hasPaymentHtml) {
+      if (outcome.zeroTotalConfirmed || !paymentResult!.hasPaymentPage) {
         _openOrder(order.id, preferredPaymentMethod: paymentMethod);
         return;
       }
@@ -269,6 +269,8 @@ class _StoreCheckoutPageState extends State<StoreCheckoutPage> {
         MaterialPageRoute<void>(
           builder: (_) => EcpayPaymentPage(
             paymentHtml: paymentResult.paymentHtml,
+            paymentUrl: paymentResult.paymentUrl,
+            paymentMethod: paymentResult.paymentMethod,
             paymentId: paymentResult.paymentId,
             shopId: widget.shopId,
             storeOrderId: order.id,

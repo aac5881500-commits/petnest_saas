@@ -12,12 +12,14 @@ import 'package:petnest_saas/features/admin/widgets/admin_order_source_note_fiel
 class AdminCreateBookingConfirmSection extends StatelessWidget {
   const AdminCreateBookingConfirmSection({
     super.key,
+    this.reviewOnly = false,
     required this.member,
     required this.roomType,
     required this.startDate,
     required this.endDate,
     required this.selectedPetIds,
     required this.selectedTimeAddon,
+    this.selectedDepartureAddon,
     required this.selectedValueServices,
     required this.selectedCustomServices,
     required this.selectedDailyTimedServices,
@@ -48,6 +50,7 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
     required this.formatDate,
   });
 
+  final bool reviewOnly;
   final Map<String, dynamic>? member;
   final Map<String, dynamic>? roomType;
   final DateTime? startDate;
@@ -56,6 +59,7 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
   final Set<String> selectedPetIds;
 
   final Map<String, dynamic>? selectedTimeAddon;
+  final Map<String, dynamic>? selectedDepartureAddon;
 
   final List<Map<String, dynamic>> selectedValueServices;
 
@@ -128,7 +132,9 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
       (sum, item) => sum + ((item['total'] ?? 0) as int),
     );
 
-    final timeAddonTotal = (selectedTimeAddon?['total'] ?? 0) as int;
+    final timeAddonTotal =
+        ((selectedTimeAddon?['total'] ?? 0) as int) +
+        ((selectedDepartureAddon?['total'] ?? 0) as int);
 
     final customAddonTotal = selectedCustomServices.entries.fold<int>(0, (
       sum,
@@ -191,7 +197,8 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
     final couponFinal = discountInfo != null
         ? ((discountInfo!['finalTotal'] ?? totalPrice) as num).toInt()
         : totalPrice;
-    final finalTotal = (couponFinal - pointAmount).clamp(0, couponFinal) +
+    final finalTotal =
+        (couponFinal - pointAmount).clamp(0, couponFinal) +
         advanceMedicationAmount;
 
     final int specialDateSurchargeAmount = discountInfo == null
@@ -214,28 +221,20 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '第六步：確認資料',
+        Text(
+          reviewOnly ? '確認訂單明細' : '費用與付款',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
         ),
 
         const SizedBox(height: 8),
 
-        const Text(
-          '確認資料無誤後，下一步會建立訂單並鎖房。',
+        Text(
+          reviewOnly ? '請核對以下明細，確認後按「建立訂單」。' : '先核對費用與優惠，再選擇付款方式；下一步仍可確認訂單。',
           style: TextStyle(color: Colors.grey),
         ),
 
         const SizedBox(height: 16),
 
-        AdminOrderSourceNoteFields(
-          adminOrderSource: adminOrderSource,
-          noteController: noteController,
-          onOrderSourceChanged: onOrderSourceChanged,
-        ),
-
-        const SizedBox(height: 16),
-
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
@@ -247,103 +246,24 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '付款設定',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-
-              const SizedBox(height: 8),
-
-              if (depositEnabled)
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: const Text(
-                    '收訂金',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  value: 'deposit',
-                  groupValue: payAmountType,
-                  onChanged: (value) {
-                    if (value != null) {
-                      onPayAmountTypeChanged(value);
-                    }
-                  },
-                ),
-
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text(
-                  '收全額',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                value: 'full',
-                groupValue: payAmountType,
-                onChanged: (value) {
-                  if (value != null) {
-                    onPayAmountTypeChanged(value);
-                  }
-                },
-              ),
-
-              const Divider(height: 24),
-
-              AdminCreatePaymentSection(
-                catalog: paymentCatalog,
-                selectedMethod: paymentMethod,
-                isManualMember: isManualMember,
-                onSelected: (String id) {
-                  if (!ShopPaymentMethods.isAdminCreateSelectable(id)) {
-                    return;
-                  }
-                  onPaymentMethodChanged(id);
-                },
-              ),
-
-              const Divider(height: 24),
-
-              if (hasMedication)
-                _confirmRow(
-                  '用藥協助',
-                  medicationEstimate == null
-                      ? '待店家報價'
-                      : advanceMedicationAmount > 0
-                      ? 'NT\$ $advanceMedicationAmount（已計入）'
-                      : '預估 NT\$ $medicationEstimate（退房結算）',
-                ),
-              _confirmRow('訂單總金額', 'NT\$ $finalTotal'),
-
-              if (pointAmount > 0) _confirmRow('點數折抵', '-NT\$ $pointAmount'),
-
-              _confirmRow(
-                payAmountType == 'full' ? '本次收全額' : '本次收訂金',
-                'NT\$ $currentPayAmount',
-              ),
-
-              _confirmRow('剩餘尾款', 'NT\$ $remainingAmount'),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+              _sectionTitle('住宿資料'),
               _confirmRow('會員', member!['name'] ?? '未填姓名'),
 
               _confirmRow('電話', member!['phone'] ?? '未填電話'),
 
               _confirmRow('寵物數', '${selectedPetIds.length} 隻'),
+              if (reviewOnly)
+                _confirmRow(
+                  '入住寵物',
+                  pets
+                      .where(
+                        (pet) => selectedPetIds.contains(
+                          (pet['petId'] ?? pet['id'] ?? '').toString(),
+                        ),
+                      )
+                      .map((pet) => (pet['name'] ?? '未命名').toString())
+                      .join('、'),
+                ),
 
               _confirmRow(
                 '日期',
@@ -354,7 +274,11 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
 
               _confirmRow('房型', roomName),
 
-              _confirmRow('房型單價', 'NT\$ $price'),
+              _sectionTitle('住宿費用'),
+              _confirmRow(
+                '房費',
+                'NT\$ $price × $nights 晚 = NT\$ ${price * nights}',
+              ),
 
               if (specialDateSurchargeAmount > 0) ...[
                 _confirmRow('特殊日期加價', '+NT\$ $specialDateSurchargeAmount'),
@@ -383,19 +307,6 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
 
               const SizedBox(height: 4),
 
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  '套用自動優惠',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: const Text('開啟後，符合店家優惠活動條件時會自動套用最佳優惠'),
-                value: applyLongStayDiscount,
-                onChanged: onApplyLongStayDiscountChanged,
-              ),
-
-              const SizedBox(height: 4),
-
               if (extraPetCount > 0)
                 _confirmRow(
                   '寵物加價',
@@ -404,11 +315,15 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
                       '$nights 晚 = NT\$ $extraPetTotal',
                 ),
 
-              if (selectedTimeAddon != null)
+              if (addonTotal > 0) _sectionTitle('加值服務（優惠前）'),
+              for (final option in [
+                selectedTimeAddon,
+                selectedDepartureAddon,
+              ].nonNulls)
                 _confirmRow(
                   '時間加購',
-                  '${selectedTimeAddon!['name']} '
-                      '/ NT\$ $timeAddonTotal',
+                  '${option['name']} '
+                      '/ NT\$ ${option['total'] ?? option['price'] ?? 0}',
                 ),
 
               if (selectedCustomServices.isNotEmpty)
@@ -534,7 +449,7 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
                   return _confirmRow('加值服務', '$name / NT\$ $total');
                 }),
 
-              if (addonTotal > 0) _confirmRow('加值服務小計', 'NT\$ $addonTotal'),
+              if (addonTotal > 0) _confirmRow('加值小計（原價）', 'NT\$ $addonTotal'),
               if (dailyCareEntitlement != null) ...<Widget>[
                 _confirmRow(
                   '照護回報',
@@ -553,37 +468,169 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
                   ),
               ],
 
-              if (discountInfo != null &&
-                  ((discountInfo!['discountAmount'] ?? 0) as int) > 0) ...[
-                _confirmRow('原價', 'NT\$ ${discountInfo!['originalTotal']}'),
-                _confirmRow('優惠活動', _buildDiscountDescription(discountInfo!)),
-                if ((discountInfo!['discountCampaignType'] ?? '').toString() ==
-                    'newMember') ...[
-                  if (((discountInfo!['discountUsedNights'] ?? 0) as num)
-                          .toInt() >
-                      0)
-                    _confirmRow(
-                      '本次優惠晚數',
-                      '${((discountInfo!['discountUsedNights'] ?? 0) as num).toInt()} 晚',
-                    ),
-                  _confirmRow(
-                    '剩餘優惠晚數',
-                    '${((discountInfo!['remainingDiscountNights'] ?? 0) as num).toInt()} 晚',
-                  ),
-                ],
-                _confirmRow('折扣後金額', 'NT\$ ${discountInfo!['finalTotal']}'),
-                if (pointAmount > 0) _confirmRow('點數折抵', '-NT\$ $pointAmount'),
-                _confirmRow('應付總額', 'NT\$ $finalTotal'),
-              ] else ...[
-                _confirmRow('總金額', 'NT\$ $finalTotal'),
-                if (pointAmount > 0) _confirmRow('點數折抵', '-NT\$ $pointAmount'),
+              _sectionTitle('金額結算'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  '套用自動優惠',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: const Text('開啟後，符合店家優惠活動條件時會自動套用最佳優惠'),
+                value: applyLongStayDiscount,
+                onChanged: onApplyLongStayDiscountChanged,
+              ),
+
+              const SizedBox(height: 4),
+
+              _confirmRow(
+                '費用小計',
+                'NT\$ ${discountInfo?['originalTotal'] ?? totalPrice}',
+              ),
+              if (((discountInfo?['discountAmount'] ?? 0) as num) > 0) ...[
+                _confirmRow('自動優惠', _buildDiscountDescription(discountInfo!)),
+                _confirmRow('優惠範圍', switch (discountInfo?['discountBase']) {
+                  'total' => '住宿、寵物加價與加值服務（不含用藥）',
+                  'room_pet' => '住宿與寵物加價（不含加值服務、用藥）',
+                  _ => '住宿費用（不含寵物加價、加值服務、用藥）',
+                }),
               ],
+              if (discountInfo?['discountCampaignType'] == 'newMember') ...[
+                _confirmRow(
+                  '本次優惠晚數',
+                  '${discountInfo?['discountUsedNights'] ?? 0} 晚',
+                ),
+                _confirmRow(
+                  '剩餘優惠晚數',
+                  '${discountInfo?['remainingDiscountNights'] ?? 0} 晚',
+                ),
+              ],
+              _confirmRow('優惠後小計', 'NT\$ $couponFinal'),
+              if (pointAmount > 0) _confirmRow('點數折抵', '- NT\$ $pointAmount'),
+              if (hasMedication)
+                _confirmRow(
+                  '用藥協助',
+                  medicationEstimate == null
+                      ? '待店家報價（尚未計入）'
+                      : advanceMedicationAmount > 0
+                      ? '+ NT\$ $advanceMedicationAmount（優惠外另加）'
+                      : '預估 NT\$ $medicationEstimate（退房結算，尚未計入）',
+                ),
+              const Divider(height: 24),
+              _confirmRow('應付總額', 'NT\$ $finalTotal'),
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '付款設定',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              ),
+
+              const SizedBox(height: 8),
+
+              if (depositEnabled && !reviewOnly)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    '收訂金',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  value: 'deposit',
+                  groupValue: payAmountType,
+                  onChanged: (value) {
+                    if (value != null) {
+                      onPayAmountTypeChanged(value);
+                    }
+                  },
+                ),
+
+              if (!reviewOnly)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text(
+                    '收全額',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  value: 'full',
+                  groupValue: payAmountType,
+                  onChanged: (value) {
+                    if (value != null) {
+                      onPayAmountTypeChanged(value);
+                    }
+                  },
+                ),
+
+              const Divider(height: 24),
+
+              if (reviewOnly)
+                _confirmRow(
+                  '付款方式',
+                  paymentCatalog.optionFor(paymentMethod ?? '')?.title ??
+                      '尚未選擇',
+                ),
+              if (!reviewOnly)
+                AdminCreatePaymentSection(
+                  catalog: paymentCatalog,
+                  selectedMethod: paymentMethod,
+                  isManualMember: isManualMember,
+                  onSelected: (String id) {
+                    if (!ShopPaymentMethods.isAdminCreateSelectable(id)) {
+                      return;
+                    }
+                    onPaymentMethodChanged(id);
+                  },
+                ),
+
+              const Divider(height: 24),
+
+              _confirmRow('應付總額', 'NT\$ $finalTotal'),
+
+              _confirmRow(
+                payAmountType == 'full' ? '本次應付全額' : '本次應付訂金',
+                'NT\$ $currentPayAmount',
+              ),
+
+              _confirmRow('剩餘尾款', 'NT\$ $remainingAmount'),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        if (reviewOnly && noteController.text.trim().isNotEmpty)
+          _confirmRow('訂單備註', noteController.text.trim()),
+        if (!reviewOnly)
+          AdminOrderSourceNoteFields(
+            adminOrderSource: adminOrderSource,
+            noteController: noteController,
+            onOrderSourceChanged: onOrderSourceChanged,
+          ),
+
+        const SizedBox(height: 16),
       ],
     );
   }
+
+  Widget _sectionTitle(String title) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 12),
+    child: Text(
+      title,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    ),
+  );
 
   Widget _confirmRow(String label, String value) {
     return Padding(
@@ -671,9 +718,9 @@ class AdminCreateBookingConfirmSection extends StatelessWidget {
     }
 
     if (valueType == 'percent' && discountValue is num) {
-      lines.add('${discountValue.toInt()}%');
+      lines.add('折抵 ${discountValue.toInt()}%');
     } else if (discountPercent > 0) {
-      lines.add('$discountPercent%');
+      lines.add('折抵 $discountPercent%');
     }
 
     lines.add('- NT\$ $discountAmount');

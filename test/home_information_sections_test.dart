@@ -636,18 +636,29 @@ void main() {
       ModernHomeAppearanceTabs.sectionTab('reviews'),
       ModernHomeAppearanceTabs.reviews,
     );
-    final String theme = File(
+    final themeEntry = File(
       'lib/features/shop/pages/shop_theme_setting_page.dart',
-    ).readAsStringSync();
+    );
+    final String entrySource = themeEntry.readAsStringSync();
+    final String theme = [
+      entrySource,
+      for (final match in RegExp(r"part '([^']+)';").allMatches(entrySource))
+        File('${themeEntry.parent.path}/${match.group(1)}').readAsStringSync(),
+    ].join('\n');
     expect(theme.contains('資訊與信任'), isFalse);
     expect(theme.contains('_buildInformationPane'), isFalse);
     expect(theme.contains('isScrollable: true'), isTrue);
     expect(theme.contains('tabAlignment: TabAlignment.start'), isTrue);
     expect(theme.contains('TabAlignment.fill'), isFalse);
     expect(theme.contains('_homeSectionOrder'), isTrue);
-    final int tabStart = theme.indexOf('void _onTabChanged()');
-    final int tabEnd = theme.indexOf('void _bindModernDraftListeners()');
-    final String tabChanged = theme.substring(tabStart, tabEnd);
+    final String navigation = File(
+      'lib/features/shop/pages/shop_theme_setting_page_helpers_navigation.dart',
+    ).readAsStringSync();
+    final int tabStart = navigation.indexOf('void _onTabChanged()');
+    final int tabEnd = navigation.indexOf('bool get _hasUnsaved', tabStart);
+    expect(tabStart, greaterThanOrEqualTo(0));
+    expect(tabEnd, greaterThan(tabStart));
+    final String tabChanged = navigation.substring(tabStart, tabEnd);
     expect(tabChanged.contains('_homeSectionOrder'), isFalse);
     expect(theme.contains("text: '前台功能'"), isFalse);
     expect(theme.contains('FrontendRoleActionsPanel('), isTrue);

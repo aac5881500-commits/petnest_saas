@@ -6,6 +6,7 @@ import 'package:petnest_saas/core/services/shop_sharing_service.dart';
 // 功能說明：Flutter 應用程式入口，初始化 Firebase、路由與全域錯誤處理
 
 import 'dart:async';
+import 'package:petnest_saas/features/auth/widgets/account_security_gate.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -188,7 +189,10 @@ class _PetNestAppState extends State<PetNestApp> with WidgetsBindingObserver {
     return MaterialApp(
       builder: (BuildContext context, Widget? child) {
         return WebUpdateOverlay(
-          child: ShopChatGlobalHost(child: child ?? const SizedBox.shrink()),
+          child: AccountSecurityGate(
+            onSecurityFrame: _dismissWebStartupShell,
+            child: ShopChatGlobalHost(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
       navigatorKey: AppNavigator.key,

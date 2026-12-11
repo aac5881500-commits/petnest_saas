@@ -22,7 +22,7 @@ const {
   supersedeStalePendingPayments,
 } = require("../payments/payment_record");
 
-const ONLINE_METHODS = ["credit_card", "atm", "cvs"];
+const ONLINE_METHODS = ["credit_card", "atm", "cvs", "line_pay"];
 
 function isOnlineMethod(method) {
   return ONLINE_METHODS.includes(normalizeMethodId(method));

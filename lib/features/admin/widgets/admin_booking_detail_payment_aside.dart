@@ -20,10 +20,13 @@ class AdminBookingDetailPaymentAside extends StatelessWidget {
     this.onViewTransactions,
     this.onConfirmDeposit,
     this.evidenceOnly = false,
+    this.summaryOnly = false,
+    this.embedded = false,
   });
 
   final Map<String, dynamic> data;
   final bool evidenceOnly;
+  final bool summaryOnly, embedded;
   final String bookingId;
   final VoidCallback? onViewTransactions;
   final Future<void> Function()? onConfirmDeposit;
@@ -65,7 +68,7 @@ class AdminBookingDetailPaymentAside extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _money(theme, '應付總額', total, emphasize: true),
-          if (initial.amount > 0 || initial.settled)
+          if (!summaryOnly && (initial.amount > 0 || initial.settled))
             _money(
               theme,
               initial.settled ? initial.typeLabel : initial.dueLabel,
@@ -81,12 +84,21 @@ class AdminBookingDetailPaymentAside extends StatelessWidget {
           _money(theme, '已付款', paid, color: ShopFrontendTheme.successColor),
           _money(
             theme,
-            '尚需支付',
+            summaryOnly
+                ? (!initial.settled ? initial.dueLabel : '本次待收')
+                : '尚需支付',
             BookingPaymentStatus.resolveDueNow(data),
             color: BookingPaymentStatus.resolveDueNow(data) > 0
                 ? accent
                 : theme.muted,
           ),
+          if (summaryOnly &&
+              total > paid + BookingPaymentStatus.resolveDueNow(data))
+            _money(
+              theme,
+              '其餘未收（待結算）',
+              total - paid - BookingPaymentStatus.resolveDueNow(data),
+            ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -112,75 +124,81 @@ class AdminBookingDetailPaymentAside extends StatelessWidget {
           ),
           BookingPaymentDeadlineBanner(data: data),
         ],
-        if ((data['paymentMethod'] ?? '').toString() == 'transfer' &&
-            (!evidenceOnly ||
-                BookingPaymentProof.last5Summary(data).isNotEmpty)) ...<Widget>[
-          const SizedBox(height: 8),
-          Text(
-            BookingPaymentProof.last5Summary(data).isEmpty
-                ? '尚無轉帳後五碼'
-                : '轉帳後五碼 ${BookingPaymentProof.last5Summary(data)}',
-            style: TextStyle(
-              color: BookingPaymentProof.last5Summary(data).isEmpty
-                  ? ShopFrontendTheme.warningColor
-                  : theme.titleColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        if (BookingPaymentProof.shouldShow(data))
-          Align(
-            alignment: Alignment.centerLeft,
-            child: BookingPaymentProofButton(
-              data: data,
-              onConfirmDeposit: phone ? onConfirmDeposit : null,
-            ),
-          ),
-        if (evidenceOnly ||
-            !phone ||
-            ShopPaymentMethods.hasThirdPartyGatewayTransaction(
-              data,
-            )) ...<Widget>[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: FilledButton.icon(
-              onPressed:
-                  onViewTransactions ??
-                  () {
-                    final String shopId = (data['shopId'] ?? '').toString();
-                    if (shopId.isEmpty) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(const SnackBar(content: Text('找不到店家資料')));
-                      return;
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => AdminPaymentCenterPage(
-                          shopId: shopId,
-                          bookingId: bookingId,
-                          bookingCode: (data['bookingCode'] ?? '').toString(),
-                        ),
-                      ),
-                    );
-                  },
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
-              label: const Text('查看完整交易'),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.primaryColor,
-                foregroundColor: theme.onPrimaryColor,
+        if (!summaryOnly) ...[
+          if ((data['paymentMethod'] ?? '').toString() == 'transfer' &&
+              (!evidenceOnly ||
+                  BookingPaymentProof.last5Summary(
+                    data,
+                  ).isNotEmpty)) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              BookingPaymentProof.last5Summary(data).isEmpty
+                  ? '尚無轉帳後五碼'
+                  : '轉帳後五碼 ${BookingPaymentProof.last5Summary(data)}',
+              style: TextStyle(
+                color: BookingPaymentProof.last5Summary(data).isEmpty
+                    ? ShopFrontendTheme.warningColor
+                    : theme.titleColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
               ),
             ),
-          ),
+          ],
+          const SizedBox(height: 8),
+          if (BookingPaymentProof.shouldShow(data))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BookingPaymentProofButton(
+                data: data,
+                onConfirmDeposit: phone ? onConfirmDeposit : null,
+              ),
+            ),
+          if (evidenceOnly ||
+              !phone ||
+              ShopPaymentMethods.hasThirdPartyGatewayTransaction(
+                data,
+              )) ...<Widget>[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                onPressed:
+                    onViewTransactions ??
+                    () {
+                      final String shopId = (data['shopId'] ?? '').toString();
+                      if (shopId.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('找不到店家資料')),
+                        );
+                        return;
+                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => AdminPaymentCenterPage(
+                            shopId: shopId,
+                            bookingId: bookingId,
+                            bookingCode: (data['bookingCode'] ?? '').toString(),
+                          ),
+                        ),
+                      );
+                    },
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('查看完整交易'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.primaryColor,
+                  foregroundColor: theme.onPrimaryColor,
+                ),
+              ),
+            ),
+          ],
         ],
       ],
     );
-    return evidenceOnly ? content : AdminBookingDetailCard(child: content);
+    return evidenceOnly || embedded
+        ? content
+        : AdminBookingDetailCard(child: content);
   }
 
   Widget _money(

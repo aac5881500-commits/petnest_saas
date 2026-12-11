@@ -1,14 +1,14 @@
+import '../../../core/services/owner_profile_change_service.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dart';
 // 檔案名稱：lib/features/shop/pages/shop_basic_info_page.dart
 // 功能說明：店家基本資料（完整版）
-// ✅ 縣市區域沿用創店資料並鎖定
+// 店名、字號、統編送審；一般資料由店主儲存後更新。
 // ✅ IG / FB
 // ✅ LINE 移動
 // ✅ 移除介紹
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:petnest_saas/core/constants/taiwan_city_data.dart';
 import 'package:petnest_saas/core/legal_pet/license_lookup.dart';
 import 'package:petnest_saas/core/legal_pet/shop_profile_lock.dart';
 import 'package:petnest_saas/core/services/legal_pet_service.dart';
@@ -19,7 +19,7 @@ import 'package:petnest_saas/features/shop/pages/shop_request_center_page.dart';
 import 'package:petnest_saas/features/shop/pages/shop_verify_request_page.dart';
 import 'package:petnest_saas/features/shop/shop_admin_welcome.dart';
 import 'package:petnest_saas/features/shop/widgets/legal_pet_license_check_card.dart';
-import 'package:petnest_saas/features/shop/widgets/legal_pet_license_input.dart';
+import 'package:petnest_saas/features/shop/widgets/shop_profile_security_card.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_contact_setup_guide.dart';
 
 class ShopBasicInfoPage extends StatefulWidget {
@@ -38,6 +38,8 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
     _nameController.text,
     _phoneController.text,
     _addressController.text,
+    _cityController.text,
+    _districtController.text,
     _lineUrlController.text,
     _igUrlController.text,
     _fbUrlController.text,
@@ -148,9 +150,9 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
 
     _businessType = rawBusinessType == 'cat' ? 'cat_hotel' : rawBusinessType;
 
-    /// 欄位沒有資料時，可以進行第一次設定；已有資料就鎖定
-    _licenseInitialSetup = _persistedLicense.trim().isEmpty;
-    _taxIdInitialSetup = _taxIdController.text.trim().isEmpty;
+    // 這三項在創店後一律透過平台審核，包括補填。
+    _licenseInitialSetup = false;
+    _taxIdInitialSetup = false;
 
     _lineInitialSetup = _lineUrlController.text.trim().isEmpty;
 
@@ -193,7 +195,13 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
   }
 
   Future<bool> _hasPendingProfileChange() async {
-    const types = <String>['phone', 'address', 'name'];
+    const types = <String>[
+      'name',
+      'licenseNumber',
+      'taxId',
+      'phone',
+      'address',
+    ];
     try {
       for (final type in types) {
         final QuerySnapshot<Map<String, dynamic>> pending =
@@ -210,163 +218,32 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
     return false;
   }
 
-  String? _firstStepBlockReason() {
-    final error = validateShopContactPhone(_phoneController.text);
-    if (error != null) return error;
-    if (!_locationComplete) return '目前店家所在地資料不完整，請透過既有資料修正流程處理。';
-    if (_addressController.text.trim().isEmpty) return '請填寫詳細地址';
-    return null;
-  }
+  Future<void> _openImportantNotes() => showShopProfileReviewHelp(context);
 
-  Future<void> _saveFirstStep() {
-    return _save(finishFirstStep: true);
-  }
-
-  Future<void> _openImportantNotes() async {
-    const String body =
-        '為保障店家與消費者權益，避免冒用、詐騙與資料異常，重要資料修改需經平台人工審核。\n\n'
-        '店名、電話、縣市、區域、地址、特寵字號、統編及 LINE／Instagram／Facebook 等重要公開資訊，依現有規則申請修改。\n\n'
-        '申請送出不代表正式資料已更新，平台確認後才更新。\n\n'
-        '店家類型於建立後不可修改，也不能申請修改。';
-    final bool compact = MediaQuery.sizeOf(context).width < 720;
-    if (compact) {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (BuildContext context) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  '重要資料修改說明',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                Text(body, style: const TextStyle(height: 1.5, fontSize: 14)),
-              ],
-            ),
-          );
-        },
-      );
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('重要資料修改說明'),
-          content: const SingleChildScrollView(
-            child: Text(body, style: TextStyle(height: 1.5)),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('關閉'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _save({bool finishFirstStep = false}) async {
+  Future<void> _save() async {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    if (finishFirstStep) {
-      final String? blocked = _firstStepBlockReason();
-      if (blocked != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(blocked)));
-        return;
-      }
-    }
-
     setState(() => _saving = true);
 
     try {
-      final bool savingAddress =
-          !_addressSetupCompleted && _addressController.text.trim().isNotEmpty;
-      final bool savingPhone =
-          !_phoneSetupCompleted && _phoneController.text.trim().isNotEmpty;
-      if (savingAddress && !_locationComplete) {
-        throw StateError('目前店家所在地資料不完整，請透過既有資料修正流程處理。');
-      }
-      if (savingPhone &&
-          validateShopContactPhone(_phoneController.text) != null) {
-        throw StateError(validateShopContactPhone(_phoneController.text)!);
-      }
-      final licenseNumber = _licenseToSave();
-      // Existing shops update path: nonempty values lock phone/address.
-      // A transactional read prevents overwriting concurrent initial setup.
-      final ref = FirebaseFirestore.instance
-          .collection('shops')
-          .doc(widget.shopId);
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final snapshot = await transaction.get(ref);
-        final current = snapshot.data();
-        if (current == null) throw StateError('找不到店家資料');
-        final patch = <String, dynamic>{
-          'name': _nameController.text.trim(),
-          'businessType': _businessType,
+      final saved = await OwnerProfileChangeService.instance.save(
+        context,
+        shopId: widget.shopId,
+        kind: 'profile',
+        updates: {
           'lineUrl': _lineUrlController.text.trim(),
           'igUrl': _igUrlController.text.trim(),
           'fbUrl': _fbUrlController.text.trim(),
-          'licenseNumber': licenseNumber.trim(),
-          'taxId': _taxIdController.text.trim(),
           'showTaxId': _showTaxId,
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        if (savingAddress) {
-          if (isAddressSetupCompleted(current) ||
-              current['city'] != _cityController.text ||
-              current['district'] != _districtController.text) {
-            throw StateError('店家資料已更新，請重新載入後確認');
-          }
-          patch['address'] = _addressController.text.trim();
-          patch['addressSetupCompleted'] = true;
-        }
-        if (savingPhone) {
-          if (isPhoneSetupCompleted(current)) {
-            throw StateError('店家資料已更新，請重新載入後確認');
-          }
-          patch['phone'] = _phoneController.text.trim();
-          patch['phoneSetupCompleted'] = true;
-        }
-        // Never send city/district, even during ordinary saves.
-        transaction.update(ref, patch);
-      });
+        },
+      );
+      if (!saved) return;
 
-      /// 第一次儲存成功後，只要已有資料就立即改為鎖定狀態
-      _persistedLicense = licenseNumber;
-      _licenseInitialSetup = _persistedLicense.trim().isEmpty;
-      _taxIdInitialSetup = _taxIdController.text.trim().isEmpty;
-
-      _lineInitialSetup = _lineUrlController.text.trim().isEmpty;
-      _igInitialSetup = _igUrlController.text.trim().isEmpty;
-      _fbInitialSetup = _fbUrlController.text.trim().isEmpty;
-      if (_addressController.text.trim().isNotEmpty) {
-        _addressSetupCompleted = true;
-      }
-      if (_phoneController.text.trim().isNotEmpty) {
-        _phoneSetupCompleted = true;
-      }
+      await _loadShopData();
 
       if (!mounted) return;
 
       _dashboardSavedDraft = _dashboardDraft;
-      if (finishFirstStep) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('基本聯絡資訊已完成！')));
-        Navigator.of(context).pop();
-        return;
-      }
-
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('已儲存')));
@@ -481,7 +358,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
           currentLineUrl: _lineUrlController.text,
           currentIgUrl: _igUrlController.text,
           currentFbUrl: _fbUrlController.text,
-          initialRequestType: initialRequestType ?? 'phone',
+          initialRequestType: initialRequestType ?? 'name',
           initialNewCity: initialCity,
           initialNewDistrict: initialDistrict,
           initialNewAddress: initialAddress,
@@ -496,14 +373,6 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
       persisted: _persistedLicense,
       current: _licenseController.text,
     );
-  }
-
-  void _clearLookupResult() {
-    if (_lookup == null && _lookupInputs == null) return;
-    setState(() {
-      _lookup = null;
-      _lookupInputs = null;
-    });
   }
 
   Future<void> _lookupLicense() async {
@@ -540,21 +409,8 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
     }
   }
 
-  void _applyGovernmentAddress(LegalPetMatch match) {
-    final parsed = match.parsedAddress;
-    if (!parsed.reliable || _addressSetupCompleted) return;
-    if (parsed.city != _cityController.text ||
-        parsed.district != _districtController.text) {
+  void _applyGovernmentAddress(LegalPetMatch match) =>
       _requestRegisteredAddress(match);
-      return;
-    }
-    setState(() {
-      _addressController.text = parsed.detail;
-    });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('已帶入表單，按儲存後才會寫入')));
-  }
 
   void _requestRegisteredAddress(LegalPetMatch match) {
     final parsed = match.parsedAddress;
@@ -565,9 +421,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
           ? parsed.district
           : _districtController.text,
       initialAddress: parsed.reliable ? parsed.detail : match.legaladdress,
-      initialHint: parsed.reliable
-          ? '已預填政府登記地址，核准前不會改正式地址。'
-          : '政府地址無法可靠拆成縣市與區域，原始地址已放在詳細地址，請確認後再送出。',
+      initialHint: '政府地址僅帶入申請，送件並經平台核准後才生效。',
     );
   }
 
@@ -580,11 +434,17 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
       labelText: label,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       filled: true,
-      fillColor: locked ? const Color(0xFFF4F1EC) : Colors.white,
+      fillColor: locked ? const Color(0xFFF5F6F8) : Colors.white,
+      labelStyle: const TextStyle(color: Color(0xFF657188), fontSize: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFDBDFE7)),
+      ),
       suffixIcon: locked
           ? const Icon(Icons.lock_outline, size: 18)
           : (firstSetup ? const Icon(Icons.edit_outlined, size: 18) : null),
-      helperText: locked ? '需申請修改' : (firstSetup ? '首次設定後將鎖定' : null),
+      helperText: null,
       helperMaxLines: 1,
     );
   }
@@ -601,6 +461,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
     return TextFormField(
       controller: controller,
       readOnly: locked,
+      style: const TextStyle(color: Color(0xFF26334B), fontSize: 14),
       validator: validator,
       keyboardType: keyboardType,
       decoration: _fieldDecoration(
@@ -618,28 +479,17 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
     String? laterTitle,
     bool laterHeading = false,
   }) {
-    final Widget card = Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.brown.shade100),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            ...children,
-            if (footer != null) ...<Widget>[const SizedBox(height: 12), footer],
-          ],
-        ),
-      ),
+    final selfService = title == '社群與顯示設定';
+    final Widget card = ShopProfileSection(
+      title: title,
+      icon: selfService
+          ? Icons.public_outlined
+          : title == '店名與商業資料'
+          ? Icons.storefront_outlined
+          : Icons.location_on_outlined,
+      directEdit: selfService,
+      footer: footer,
+      children: children,
     );
     if (!_contactIncomplete || laterTitle == null) return card;
     return Column(
@@ -712,7 +562,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
   Widget build(BuildContext context) {
     return dashboardGuard(
       Scaffold(
-        backgroundColor: const Color(0xFFF7F4F0),
+        backgroundColor: const Color(0xFFF7F6F3),
         appBar: AppBar(
           title: const Text('店家基本資料'),
           actions: <Widget>[ShopTaskCenterButton(shopId: widget.shopId)],
@@ -736,95 +586,73 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
                             ),
                             child: Column(
                               children: <Widget>[
+                                _introCard(),
+                                const SizedBox(height: 12),
+                                _verifyStatusRow(),
+                                const SizedBox(height: 12),
                                 if (_contactIncomplete) ..._guidedLead(tablet),
                                 if (!_contactIncomplete) ...<Widget>[
-                                  _introCard(),
-                                  const SizedBox(height: 10),
-                                  _verifyStatusRow(),
-                                  const SizedBox(height: 12),
                                   _sectionCard(
-                                    title: '基本資料',
+                                    title: '聯絡與地址',
                                     children: <Widget>[
-                                      _twoCol(
-                                        split: tablet,
-                                        left: _lockedField(
-                                          label: '店名',
-                                          controller: _nameController,
-                                          locked: true,
-                                        ),
-                                        right: DropdownButtonFormField<String>(
-                                          initialValue: _businessType,
-                                          decoration: _fieldDecoration(
-                                            label: '店家類型',
-                                            locked: true,
-                                            firstSetup: false,
-                                          ),
-                                          items:
-                                              const <DropdownMenuItem<String>>[
-                                                DropdownMenuItem(
-                                                  value: 'cat_hotel',
-                                                  child: Text('貓咪旅店'),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: 'dog_hotel',
-                                                  child: Text('狗狗旅店'),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: 'grooming',
-                                                  child: Text('美容功能'),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: 'hospital',
-                                                  child: Text('動物醫院'),
-                                                ),
-                                                DropdownMenuItem(
-                                                  value: 'shop',
-                                                  child: Text('賣場功能'),
-                                                ),
-                                              ],
-                                          onChanged: null,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 12),
                                       _lockedField(
-                                        label: '電話',
+                                        label: '聯絡電話',
                                         controller: _phoneController,
-                                        locked: _phoneSetupCompleted,
-                                        firstSetup: !_phoneSetupCompleted,
+                                        locked: true,
                                         keyboardType: TextInputType.phone,
                                       ),
-                                    ],
-                                    footer: _applyEditButton(),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _sectionCard(
-                                    title: '店址資料',
-                                    children: <Widget>[
+                                      const SizedBox(height: 16),
                                       _locationCard(),
-                                      const SizedBox(height: 12),
+                                      const SizedBox(height: 16),
                                       _lockedField(
-                                        label: '地址',
+                                        label: '詳細地址',
                                         controller: _addressController,
-                                        locked: _addressSetupCompleted,
-                                        firstSetup: !_addressSetupCompleted,
+                                        locked: true,
                                       ),
                                     ],
-                                    footer: _applyEditButton(),
+                                    footer: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () => _openChangeRequest(
+                                          initialRequestType: 'phone',
+                                        ),
+                                        icon: const Icon(Icons.edit_note),
+                                        label: const Text('申請電話／地址修改'),
+                                      ),
+                                    ),
                                   ),
                                 ],
                                 const SizedBox(height: 12),
                                 _sectionCard(
-                                  title: '商業與公開資訊',
+                                  title: '店名與商業資料',
                                   laterTitle: '商業與認證資料',
                                   laterHeading: true,
                                   children: <Widget>[
+                                    const Text(
+                                      '讓店家身分與商業資料保持正確，變更時由平台協助確認。',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF796A5D),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
                                     _twoCol(
                                       split: tablet,
-                                      left: LegalPetLicenseInput(
+                                      left: _lockedField(
+                                        label: '店名',
+                                        controller: _nameController,
+                                        locked: true,
+                                      ),
+                                      right: _businessTypeField(),
+                                    ),
+                                    const SizedBox(height: 12),
+
+                                    _twoCol(
+                                      split: tablet,
+                                      left: _lockedField(
+                                        label: '特寵字號',
                                         controller: _licenseController,
                                         locked: !_licenseInitialSetup,
-                                        firstSetup: _licenseInitialSetup,
-                                        onChanged: _clearLookupResult,
                                       ),
                                       right: _lockedField(
                                         label: '統編',
@@ -865,7 +693,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
                                                     _addressController.text,
                                               ),
                                             ),
-                                        addressLocked: _addressSetupCompleted,
+                                        addressLocked: true,
                                         currentAddress:
                                             '${_cityController.text}${_districtController.text}${_addressController.text}',
                                         onApply: _applyGovernmentAddress,
@@ -883,6 +711,50 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
                                         color: Colors.brown.shade600,
                                       ),
                                     ),
+                                  ],
+                                  footer: _applyEditButton(),
+                                ),
+                                const SizedBox(height: 12),
+                                _sectionCard(
+                                  title: '社群與顯示設定',
+                                  laterTitle: '社群與顯示設定',
+                                  children: <Widget>[
+                                    _lockedField(
+                                      label: 'LINE',
+                                      controller: _lineUrlController,
+                                      locked: false,
+                                      firstSetup: _lineInitialSetup,
+                                      validator: (String? value) =>
+                                          _validateSocialUrl(
+                                            value: value,
+                                            type: 'line',
+                                          ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    _lockedField(
+                                      label: 'Instagram',
+                                      controller: _igUrlController,
+                                      locked: false,
+                                      firstSetup: _igInitialSetup,
+                                      validator: (String? value) =>
+                                          _validateSocialUrl(
+                                            value: value,
+                                            type: 'ig',
+                                          ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    _lockedField(
+                                      label: 'Facebook',
+                                      controller: _fbUrlController,
+                                      locked: false,
+                                      firstSetup: _fbInitialSetup,
+                                      validator: (String? value) =>
+                                          _validateSocialUrl(
+                                            value: value,
+                                            type: 'fb',
+                                          ),
+                                    ),
+                                    const Divider(height: 28),
                                     SwitchListTile(
                                       contentPadding: EdgeInsets.zero,
                                       value: _showTaxId,
@@ -899,61 +771,13 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
                                       ),
                                     ),
                                   ],
-                                  footer: _applyEditButton(),
-                                ),
-                                const SizedBox(height: 12),
-                                _sectionCard(
-                                  title: '聯絡與社群',
-                                  laterTitle: '聯絡與社群',
-                                  children: <Widget>[
-                                    _lockedField(
-                                      label: 'LINE',
-                                      controller: _lineUrlController,
-                                      locked: !_lineInitialSetup,
-                                      firstSetup: _lineInitialSetup,
-                                      validator: (String? value) =>
-                                          _validateSocialUrl(
-                                            value: value,
-                                            type: 'line',
-                                          ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    _lockedField(
-                                      label: 'Instagram',
-                                      controller: _igUrlController,
-                                      locked: !_igInitialSetup,
-                                      firstSetup: _igInitialSetup,
-                                      validator: (String? value) =>
-                                          _validateSocialUrl(
-                                            value: value,
-                                            type: 'ig',
-                                          ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    _lockedField(
-                                      label: 'Facebook',
-                                      controller: _fbUrlController,
-                                      locked: !_fbInitialSetup,
-                                      firstSetup: _fbInitialSetup,
-                                      validator: (String? value) =>
-                                          _validateSocialUrl(
-                                            value: value,
-                                            type: 'fb',
-                                          ),
-                                    ),
-                                  ],
-                                  footer: _applyEditButton(),
                                 ),
                                 const SizedBox(height: 16),
                                 FilledButton(
                                   key: const ValueKey(
                                     'shop-contact-setup-save',
                                   ),
-                                  onPressed: _saving
-                                      ? null
-                                      : (_contactIncomplete
-                                            ? _saveFirstStep
-                                            : _save),
+                                  onPressed: _saving ? null : _save,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _contactIncomplete
                                         ? const Color(0xFFF45B14)
@@ -963,13 +787,7 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
                                         ? const StadiumBorder()
                                         : null,
                                   ),
-                                  child: Text(
-                                    _saving
-                                        ? '儲存中'
-                                        : _contactIncomplete
-                                        ? '儲存並完成第一步 →'
-                                        : '儲存顯示設定',
-                                  ),
+                                  child: Text(_saving ? '儲存中' : '儲存社群／顯示設定'),
                                 ),
                                 const SizedBox(height: 8),
                                 OutlinedButton.icon(
@@ -1025,134 +843,71 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
         title: '第一步｜完成必要資料',
         children: <Widget>[
           const Text(
-            '為了保障店家與顧客的權益，請先確認聯絡電話與營業地址。',
+            '聯絡資料須經平台核准後才算完成。請先提出電話與地址申請，審核前維持原資料。',
             style: TextStyle(color: Color(0xFF796A5D), height: 1.45),
           ),
           const SizedBox(height: 12),
           _lockedField(
-            label: '1. 店家聯絡電話',
+            label: '店家聯絡電話',
             controller: _phoneController,
-            locked: _phoneSetupCompleted,
+            locked: true,
             firstSetup: !_phoneSetupCompleted,
             keyboardType: TextInputType.phone,
-            validator: _phoneSetupCompleted ? null : validateShopContactPhone,
           ),
           const SizedBox(height: 12),
           _locationCard(),
           const SizedBox(height: 12),
           _lockedField(
-            label: '2. 詳細地址',
+            label: '詳細地址',
             hintText: '請輸入路、街、巷、弄、門牌號碼',
             controller: _addressController,
-            locked: _addressSetupCompleted,
+            locked: true,
             firstSetup: !_addressSetupCompleted,
-            validator: _addressSetupCompleted
-                ? null
-                : (String? value) =>
-                      (value ?? '').trim().isEmpty ? '請填寫詳細地址' : null,
           ),
         ],
+        footer: TextButton.icon(
+          onPressed: () => _openChangeRequest(
+            initialRequestType: _phoneSetupCompleted ? 'address' : 'phone',
+          ),
+          icon: const Icon(Icons.edit_note),
+          label: const Text('申請聯絡資料修改'),
+        ),
       ),
       const SizedBox(height: 12),
-      const ShopContactSafetyNote(),
       const SizedBox(height: 4),
     ];
   }
 
-  bool get _locationComplete =>
-      cityData.containsKey(_cityController.text.trim()) &&
-      (cityData[_cityController.text.trim()] ?? <String>[]).contains(
-        _districtController.text.trim(),
-      );
-
-  Widget _locationCard() => ShopLocationInfoCard(
-    city: _cityController.text,
-    district: _districtController.text,
-    complete: _locationComplete,
-    onRequestChange: () => _openChangeRequest(
-      initialRequestType: 'address',
-      initialCity: _cityController.text,
-      initialDistrict: _districtController.text,
-      initialAddress: _addressController.text,
+  Widget _locationCard() => _twoCol(
+    split: true,
+    left: _lockedField(label: '縣市', controller: _cityController, locked: true),
+    right: _lockedField(
+      label: '區域',
+      controller: _districtController,
+      locked: true,
     ),
   );
 
-  Widget _introCard() {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.brown.shade100),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              '店家基本資料',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    '重要公開資料如需修改，請提出申請，由平台審核後更新。',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: Colors.brown.shade700,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: '完整說明',
-                  onPressed: _openImportantNotes,
-                  icon: Icon(Icons.help_outline, color: Colors.brown.shade700),
-                ),
-              ],
-            ),
-            if (_profileChangePending) ...<Widget>[
-              const SizedBox(height: 4),
-              Text(
-                '已有資料修改申請正在審核，核准前不會覆蓋正式資料。',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: Colors.brown.shade700,
-                ),
-              ),
-            ],
-            if (!_phoneSetupCompleted) ...<Widget>[
-              const SizedBox(height: 4),
-              Text(
-                '電話仍可做首次設定，完成後需申請修改。',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: Colors.brown.shade600,
-                ),
-              ),
-            ],
-            if (!_addressSetupCompleted) ...<Widget>[
-              const SizedBox(height: 4),
-              Text(
-                '詳細地址仍可做首次設定；所在地沿用創店資料，儲存後須申請修改。',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: Colors.brown.shade600,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _businessTypeField() => InputDecorator(
+    decoration: _fieldDecoration(
+      label: '店家類型',
+      locked: true,
+      firstSetup: false,
+    ),
+    child: Text(
+      const {
+            'cat_hotel': '貓咪旅店',
+            'dog_hotel': '狗狗旅店',
+            'grooming': '美容功能',
+            'hospital': '動物醫院',
+            'shop': '賣場功能',
+          }[_businessType] ??
+          _businessType,
+      style: const TextStyle(color: Color(0xFF26334B), fontSize: 14),
+    ),
+  );
+
+  Widget _introCard() => ShopProfileSecurityCard(onHelp: _openImportantNotes);
 
   Widget _verifyStatusRow() {
     final bool certified = _licenseVerified && _taxIdVerified;
@@ -1176,31 +931,29 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
       iconColor = Colors.red.shade700;
       background = const Color(0xFFFDECEC);
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 20, color: iconColor),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  certifyText,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _isPublic ? '平台公開：已公開' : '平台公開：未公開',
-                  style: TextStyle(fontSize: 12, color: Colors.brown.shade700),
-                ),
-              ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          Chip(
+            avatar: Icon(icon, size: 16, color: iconColor),
+            label: Text('店家認證：$certifyText'),
+            backgroundColor: background,
+            side: BorderSide.none,
+            labelStyle: TextStyle(fontSize: 12, color: iconColor),
+          ),
+          Chip(
+            avatar: const Icon(
+              Icons.public,
+              size: 16,
+              color: Color(0xFF657188),
             ),
+            label: Text(_isPublic ? '平台顯示：已公開' : '平台顯示：未公開'),
+            backgroundColor: const Color(0xFFEEF0F4),
+            side: BorderSide.none,
+            labelStyle: const TextStyle(fontSize: 12, color: Color(0xFF657188)),
           ),
         ],
       ),
@@ -1210,10 +963,10 @@ class _ShopBasicInfoPageState extends State<ShopBasicInfoPage>
   Widget _applyEditButton() {
     return Align(
       alignment: Alignment.centerLeft,
-      child: TextButton.icon(
+      child: OutlinedButton.icon(
         onPressed: _openChangeRequest,
         icon: const Icon(Icons.edit_note, size: 18),
-        label: const Text('申請修改店家資料'),
+        label: const Text('申請修改店名、字號或統編'),
       ),
     );
   }

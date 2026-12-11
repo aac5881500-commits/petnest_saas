@@ -359,12 +359,13 @@ class DenseExploreCard extends StatelessWidget {
     required this.isOpen,
     required this.onTap,
     required this.onFavorite,
+    this.favorite = false,
     this.logoUrl = '',
     this.list = false,
     this.hours = '',
   });
   final String name, area, services, imageUrl, logoUrl, hours;
-  final bool isOpen, list;
+  final bool isOpen, list, favorite;
   final VoidCallback onTap, onFavorite;
 
   Widget _image() {
@@ -395,14 +396,14 @@ class DenseExploreCard extends StatelessWidget {
   }
 
   Widget _favorite() => IconButton(
-    tooltip: '收藏店家',
+    tooltip: favorite ? '取消收藏' : '收藏店家',
     onPressed: onFavorite,
     constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     padding: const EdgeInsets.all(10),
     icon: Icon(
-      Icons.favorite_border,
+      favorite ? Icons.favorite : Icons.favorite_border,
       size: 21,
-      color: list ? exploreInk : Colors.white,
+      color: favorite ? exploreOrange : (list ? exploreInk : Colors.white),
       shadows: list
           ? null
           : const [Shadow(color: Colors.black54, blurRadius: 4)],
@@ -548,11 +549,13 @@ class DenseExploreCard extends StatelessWidget {
 class DenseExploreNav extends StatelessWidget {
   const DenseExploreNav({
     super.key,
+    this.selectedIndex = 0,
     required this.onExplore,
     required this.onMap,
     required this.onFavorites,
     required this.onMember,
   });
+  final int selectedIndex;
   final VoidCallback onExplore, onMap, onFavorites, onMember;
   @override
   Widget build(BuildContext context) => Material(
@@ -582,14 +585,27 @@ class DenseExploreNav extends StatelessWidget {
                         Icon(
                           item.$1,
                           size: 22,
-                          color: item.$2 == '探索' ? exploreOrange : exploreInk,
+                          color:
+                              item.$2 ==
+                                  const ['探索', '地圖', '收藏', '我的'][selectedIndex]
+                              ? exploreOrange
+                              : exploreInk,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           item.$2,
                           style: TextStyle(
                             fontSize: 10,
-                            color: item.$2 == '探索' ? exploreOrange : exploreInk,
+                            color:
+                                item.$2 ==
+                                    const [
+                                      '探索',
+                                      '地圖',
+                                      '收藏',
+                                      '我的',
+                                    ][selectedIndex]
+                                ? exploreOrange
+                                : exploreInk,
                           ),
                         ),
                       ],

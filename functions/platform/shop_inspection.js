@@ -67,6 +67,8 @@ exports.inspectShop = onCall({region: "asia-east1", timeoutSeconds: 120,
   secrets: mailer.secrets},
 async (request) => {
   rootOnly(request.auth);
+  await require("../security/account_security").requireAccountAccess(
+      request, admin.firestore(), HttpsError);
   const db = admin.firestore();
   const data = request.data || {};
   const action = data.action;

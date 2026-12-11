@@ -1,3 +1,4 @@
+import '../widgets/admin_booking_pre_settlement_panel.dart';
 import '../widgets/admin_payment_correction_dialog.dart';
 import 'package:petnest_saas/core/widgets/booking_payment_proof_button.dart';
 import 'package:petnest_saas/core/models/stay_booking_preparation.dart';
@@ -47,11 +48,9 @@ import 'package:petnest_saas/features/admin/widgets/admin_booking_detail_layout.
 import 'package:petnest_saas/features/admin/widgets/admin_booking_detail_payment_aside.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_detail_policy_card.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_dialogs.dart';
-import 'package:petnest_saas/features/admin/widgets/admin_booking_extra_charge_section.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_header_card.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_shop_identity_debug_card.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_pet_strip.dart';
-import 'package:petnest_saas/features/admin/widgets/admin_booking_price_section.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_status_chip.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_text_helpers.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_booking_timeline.dart';
@@ -468,29 +467,6 @@ class AdminBookingDetailPage extends StatelessWidget {
                               lookupMember: true,
                             ),
                           ),
-                          if (!BookingSettlementMath.isSettlementConfirmed(
-                            data,
-                          ))
-                            AdminBookingDetailSection(
-                              title: '服務與費用明細',
-                              child: AdminBookingPriceSection(
-                                data: data,
-                                pets: pets,
-                                lineItemsOnly: true,
-                                bookingId: bookingId,
-                              ),
-                            ),
-                          if (!BookingSettlementMath.isSettlementConfirmed(
-                                data,
-                              ) &&
-                              data['extraCharges'] is List &&
-                              (data['extraCharges'] as List).isNotEmpty)
-                            AdminBookingDetailSection(
-                              title: '退房額外費用',
-                              collapsible: true,
-                              initiallyExpanded: false,
-                              child: AdminBookingExtraChargeSection(data: data),
-                            ),
                         ],
                         details: <Widget>[
                           AdminBookingDetailSection(
@@ -598,10 +574,14 @@ class AdminBookingDetailPage extends StatelessWidget {
                               : null,
                         ),
                         if (!BookingSettlementMath.isSettlementConfirmed(data))
-                          AdminBookingDetailPaymentAside(
+                          AdminBookingPreSettlementPanel(
                             data: data,
+                            shopId: shopId,
                             bookingId: bookingId,
+                            canEdit: canEdit,
                             onConfirmDeposit: onConfirmInitialPayment,
+                            onViewMedication: () =>
+                                _openMedicationDetails(context, data),
                           ),
                       ],
                       handoverHasContent: handoverHasContent,
@@ -754,9 +734,19 @@ class AdminBookingDetailPage extends StatelessWidget {
       );
     } on DaycareFunctionException catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('結算未完成'),
+            content: Text(error.message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('了解'),
+              ),
+            ],
+          ),
+        );
       }
       return;
     }

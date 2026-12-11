@@ -18,6 +18,7 @@ class BookingRoomTypeSection extends StatefulWidget {
     required this.onSelectRoomType,
     required this.theme,
     this.onAdjustSelection,
+    this.openDetailsOnSelect = true,
   });
 
   final String shopId;
@@ -28,6 +29,7 @@ class BookingRoomTypeSection extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onSelectRoomType;
   final HomeThemeModel theme;
   final VoidCallback? onAdjustSelection;
+  final bool openDetailsOnSelect;
 
   @override
   State<BookingRoomTypeSection> createState() => _BookingRoomTypeSectionState();
@@ -129,6 +131,7 @@ class _BookingRoomTypeSectionState extends State<BookingRoomTypeSection> {
               onAdjustSelection: widget.onAdjustSelection,
               onSelect: (type) {
                 widget.onSelectRoomType(type);
+                if (!widget.openDetailsOnSelect) return;
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(

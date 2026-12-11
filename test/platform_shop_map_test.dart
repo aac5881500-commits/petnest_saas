@@ -177,4 +177,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'stalled initial data offers retry instead of spinning forever, then recovers',
+    (tester) async {
+      final stream = StreamController<List<PublicMapShop>>.broadcast();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlatformShopMapPage(
+            shops: stream.stream,
+            onOpenShop: (_) async {},
+            mapPreviewBuilder: (_, _) => const Text('map-ready'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 16));
+      expect(find.text('重新載入店家'), findsOneWidget);
+      await tester.tap(find.text('重新載入店家'));
+      await tester.pump();
+      stream.add([shop('s1')]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('map-ready'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('重新載入店家'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await stream.close();
+    },
+  );
+  testWidgets(
+    'cached initial public shops render even when a shared stream already emitted',
+    (tester) async {
+      final stream = StreamController<List<PublicMapShop>>.broadcast();
+      stream.add([shop('old')]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlatformShopMapPage(
+            shops: stream.stream,
+            initialShops: [shop('cached')],
+            onOpenShop: (_) async {},
+            mapPreviewBuilder: (shops, _) => Text('markers:${shops.length}'),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('店家cached'), findsOneWidget);
+      expect(find.text('markers:1'), findsOneWidget);
+      stream.add([shop('cached', public: false)]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('店家cached'), findsNothing);
+      expect(find.text('markers:0'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await stream.close();
+    },
+  );
 }

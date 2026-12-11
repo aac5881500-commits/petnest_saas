@@ -33,6 +33,7 @@ class AdminBookingRoomTypeSection extends StatelessWidget {
     }
 
     return BookingRoomTypeSection(
+      openDetailsOnSelect: false,
       shopId: shopId,
       startDate: startDate,
       endDate: endDate,

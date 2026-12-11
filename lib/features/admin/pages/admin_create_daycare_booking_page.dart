@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/admin/widgets/admin_pet_section.dart';
 import 'package:petnest_saas/core/models/pet_species.dart';
 // 檔案名稱：lib/features/admin/pages/admin_create_daycare_booking_page.dart
 // 功能說明：後台手動新增安親訂單：與住宿同一套階段版型，收費模式沿用店家 pricingMode
@@ -726,7 +727,10 @@ class _AdminCreateDaycareBookingPageState
 
   bool get _policyMissing =>
       _policyRequired &&
-      (_policySignMethod == null || _policySignMethod!.isEmpty);
+      !PolicySignMethods.isAllowed(
+        _policySignMethod,
+        allowMemberOnline: !ShopMemberKind.isManualMember(_member),
+      );
 
   Future<void> _scrollToPolicy() async {
     final BuildContext? target = _policyKey.currentContext;
@@ -1180,6 +1184,23 @@ class _AdminCreateDaycareBookingPageState
       actionHint: (_step == 3 && _policyMissing) ? '請先選擇安親條款確認方式' : '',
       onActionHint: (_step == 3 && _policyMissing) ? _scrollToPolicy : null,
       busy: _submitting,
+      onBack: () {
+        if (_step > 0) {
+          setState(() => _step -= 1);
+        } else if (_member != null) {
+          setState(() {
+            _member = null;
+            _pets.clear();
+            _petIds.clear();
+            _keyword.clear();
+            _keywordText = '';
+            _requestedPoints = 0;
+            _pointDiscountNtd = 0;
+          });
+        } else {
+          Navigator.of(context).maybePop();
+        }
+      },
       onBackStep: _step == 0 ? null : () => setState(() => _step -= 1),
       onPrimary: _advance,
       summary: AdminCreateFeeSummaryCard(
@@ -1314,21 +1335,23 @@ class _AdminCreateDaycareBookingPageState
                 Map<String, dynamic> pet,
               ) {
                 final String id = (pet['id'] ?? pet['petId'] ?? '').toString();
-                return CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text((pet['name'] ?? '寵物').toString()),
-                  subtitle: Text((pet['breed'] ?? '').toString()),
-                  value: _petIds.contains(id),
-                  onChanged: (bool? value) {
-                    setState(() {
-                      if (value == true) {
-                        _petIds.add(id);
-                      } else {
-                        _petIds.remove(id);
-                      }
-                    });
-                    _refreshRoomOptions();
-                  },
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: AdminPetSelectionCard(
+                    pet: pet,
+                    theme: theme,
+                    selected: _petIds.contains(id),
+                    onChanged: (value) {
+                      setState(() {
+                        if (value) {
+                          _petIds.add(id);
+                        } else {
+                          _petIds.remove(id);
+                        }
+                      });
+                      _refreshRoomOptions();
+                    },
+                  ),
                 );
               }),
             ],
@@ -1746,6 +1769,7 @@ class _AdminCreateDaycareBookingPageState
         KeyedSubtree(
           key: _policyKey,
           child: PolicySignMethodField(
+            allowMemberOnline: !ShopMemberKind.isManualMember(_member),
             value: _policySignMethod,
             title: '安親條款簽署方式',
             serviceLabel: '安親條款',

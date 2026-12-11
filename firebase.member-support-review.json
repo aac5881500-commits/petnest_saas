@@ -1,0 +1,1 @@
+{"firestore":{"rules":"firestore.rules"},"storage":{"rules":"storage.rules"},"emulators":{"firestore":{"port":8294},"storage":{"port":9294},"ui":{"enabled":false},"singleProjectMode":true}}

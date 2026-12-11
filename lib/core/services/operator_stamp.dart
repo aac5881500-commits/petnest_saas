@@ -7,12 +7,22 @@ import 'package:firebase_auth/firebase_auth.dart';
 class OperatorStamp {
   OperatorStamp._();
 
-  static Map<String, dynamic> fields({String role = ''}) {
+  static Future<Map<String, dynamic>> fields({required String shopId, String role = ''}) async {
     final User? user = FirebaseAuth.instance.currentUser;
+    Map<String, dynamic>? member;
+    if (user != null && shopId.isNotEmpty) {
+      member = (await FirebaseFirestore.instance.collection('shop_members')
+          .doc('${shopId}_${user.uid}').get()).data();
+    }
+    String name = '';
+    for (final key in ['nickname', 'name', 'displayName', 'staffName']) {
+      final value = (member?[key] ?? '').toString().trim();
+      if (value.isNotEmpty) { name = value; break; }
+    }
     return <String, dynamic>{
       'operatorUid': user?.uid ?? '',
       'operatorEmail': (user?.email ?? '').trim(),
-      'operatorDisplayName': (user?.displayName ?? '').trim(),
+      'operatorDisplayName': name.isNotEmpty ? name : (user?.displayName ?? '').trim(),
       'operatorRole': role,
       'operatedAt': FieldValue.serverTimestamp(),
     };

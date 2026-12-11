@@ -21,6 +21,9 @@ exports.recordBookingServiceTask = onCall({region: "asia-east1"}, async (req) =>
   return db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref); const b = fresh.data();
     check(b && b.shopId === shopId && canRecord(b), "failed-precondition", "僅入住中且未結算的訂單可填寫");
+    const staff = (await tx.get(db.collection("shop_members").doc(`${shopId}_${req.auth.uid}`))).data() || {};
+    const staffName = [staff.nickname, staff.name, staff.displayName, staff.staffName]
+        .map((v) => String(v || "").trim()).find(Boolean);
     const task = serviceTasks(b).find((t) => t.id === taskId);
     check(task && Date.parse(task.scheduledAt) === Date.parse(scheduledAt), "failed-precondition", "時程已變更，請重新開啟待辦");
     check(task.petId, "failed-precondition", "舊預約缺少可辨識的寵物資料，請先與店家核對");
@@ -53,7 +56,7 @@ exports.recordBookingServiceTask = onCall({region: "asia-east1"}, async (req) =>
         "invalid-argument", "實際時間晚於現在，請修改時間");
     check(testWindow || Date.parse(task.scheduledAt) - 60 * 60000 <= now, "failed-precondition", "預約時段前 1 小時才開放填寫");
     const record = {revision: Number(task.record?.revision || 0) + 1, scheduledAt: task.scheduledAt, actualAt: actual.toISOString(), result, note,
-      by: req.auth.uid, byName: String((req.auth.token || {}).name || "店家人員").slice(0, 100),
+      by: req.auth.uid, byName: staffName || String((req.auth.token || {}).name || "店家人員").slice(0, 100),
       recordedAt: new Date(now).toISOString(), title: task.title, petId: task.petId, ...(testWindow ? {timeTest: testWindow} : {})};
     if (task.record) {
       tx.set(db.collection(`bookings/${bookingId}/careServiceCorrections`).doc(

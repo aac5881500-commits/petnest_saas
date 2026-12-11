@@ -1,4 +1,5 @@
 import 'inspection_owner_context.dart';
+import 'account_security_service.dart';
 import 'package:petnest_saas/core/services/shop_sharing_service.dart';
 // 檔案名稱：lib/core/services/auth_service.dart
 // 功能說明：Firebase Auth 登入、註冊、信箱驗證、密碼重設與 Apple／Google 登入。
@@ -51,6 +52,10 @@ class AuthService {
       return null;
     }
     await user.reload();
+    if (_auth.currentUser?.emailVerified == true) {
+      await _auth.currentUser!.getIdToken(true);
+      await AccountSecurityService.instance.prepare();
+    }
     return _auth.currentUser;
   }
 
@@ -84,7 +89,24 @@ class AuthService {
   // =========================================
   // 🔥 Google 登入
   // =========================================
-  Future<UserCredential?> signInWithGoogle({String? shopBindingTicket}) async {
+  Future<UserCredential> _withMfa(
+    Future<UserCredential> Function() signIn,
+    Future<UserCredential> Function(FirebaseAuthMultiFactorException)?
+    resolveMfa,
+  ) async {
+    try {
+      return await signIn();
+    } on FirebaseAuthMultiFactorException catch (error) {
+      if (resolveMfa == null) rethrow;
+      return resolveMfa(error);
+    }
+  }
+
+  Future<UserCredential?> signInWithGoogle({
+    String? shopBindingTicket,
+    Future<UserCredential> Function(FirebaseAuthMultiFactorException)?
+    resolveMfa,
+  }) async {
     _requireNormalSession();
     try {
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
@@ -98,7 +120,18 @@ class AuthService {
         idToken: googleAuth.idToken,
       );
 
-      final userCredential = await _auth.signInWithCredential(credential);
+      final userCredential = await _withMfa(
+        () => _auth.signInWithCredential(credential),
+        resolveMfa,
+      );
+      await AccountSecurityService.instance.prepare();
+      if (_auth.currentUser?.emailVerified == true &&
+          AccountSecurityService.instance.status != 'active') {
+        throw FirebaseAuthException(
+          code: 'account-security-required',
+          message: '請完成帳號安全確認。',
+        );
+      }
       await ShopSharingService.instance.completeMemberLogin(shopBindingTicket);
 
       final user = userCredential.user;
@@ -121,17 +154,31 @@ class AuthService {
     }
   }
 
-  Future<UserCredential?> signInWithApple({String? shopBindingTicket}) async {
+  Future<UserCredential?> signInWithApple({
+    String? shopBindingTicket,
+    Future<UserCredential> Function(FirebaseAuthMultiFactorException)?
+    resolveMfa,
+  }) async {
     _requireNormalSession();
     final AppleAuthProvider provider = AppleAuthProvider();
     provider.addScope('email');
     provider.addScope('name');
     var stage = kIsWeb ? 'signInWithPopup' : 'signInWithProvider';
     try {
-      final UserCredential credential =
-          AuthAccessPolicy.useApplePopup(isWeb: kIsWeb)
-          ? await _auth.signInWithPopup(provider)
-          : await _auth.signInWithProvider(provider);
+      final UserCredential credential = await _withMfa(
+        () => AuthAccessPolicy.useApplePopup(isWeb: kIsWeb)
+            ? _auth.signInWithPopup(provider)
+            : _auth.signInWithProvider(provider),
+        resolveMfa,
+      );
+      await AccountSecurityService.instance.prepare();
+      if (_auth.currentUser?.emailVerified == true &&
+          AccountSecurityService.instance.status != 'active') {
+        throw FirebaseAuthException(
+          code: 'account-security-required',
+          message: '請完成帳號安全確認。',
+        );
+      }
       await ShopSharingService.instance.completeMemberLogin(shopBindingTicket);
       final User? user = credential.user;
       if (user != null) {
@@ -249,6 +296,14 @@ class AuthService {
       password: password.trim(),
     );
 
+    await AccountSecurityService.instance.prepare();
+    if (_auth.currentUser?.emailVerified == true &&
+        AccountSecurityService.instance.status != 'active') {
+      throw FirebaseAuthException(
+        code: 'account-security-required',
+        message: '請完成帳號安全確認。',
+      );
+    }
     await ShopSharingService.instance.completeMemberLogin(shopBindingTicket);
     final user = credential.user;
     if (user == null) {
@@ -282,13 +337,26 @@ class AuthService {
     required String email,
     required String password,
     String? shopBindingTicket,
+    Future<UserCredential> Function(FirebaseAuthMultiFactorException)?
+    resolveMfa,
   }) async {
     _requireNormalSession();
-    final credential = await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password.trim(),
+    final credential = await _withMfa(
+      () => _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
+      ),
+      resolveMfa,
     );
 
+    await AccountSecurityService.instance.prepare();
+    if (_auth.currentUser?.emailVerified == true &&
+        AccountSecurityService.instance.status != 'active') {
+      throw FirebaseAuthException(
+        code: 'account-security-required',
+        message: '請完成帳號安全確認。',
+      );
+    }
     await ShopSharingService.instance.completeMemberLogin(shopBindingTicket);
     final user = credential.user;
 
@@ -311,7 +379,7 @@ class AuthService {
       InspectionOwnerContext.onExit?.call();
       return;
     }
-    await _auth.signOut();
+    await AccountSecurityService.instance.leave();
     await GoogleSignIn().signOut();
   }
 }

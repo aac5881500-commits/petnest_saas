@@ -1,3 +1,4 @@
+import '../widgets/admin_member_directory_layout.dart';
 // 檔案名稱：lib/features/admin/pages/admin_member_list_page.dart
 // 功能說明：會員管理列表：暖色專業卡片、即時頭像、手機單欄
 
@@ -46,90 +47,113 @@ class _AdminMemberListPageState extends State<AdminMemberListPage> {
     Widget body(BuildContext context) {
       final ShopFrontendTheme theme = ShopFrontendTheme.of(context);
       return Scaffold(
-        backgroundColor: theme.pageBackgroundColor,
-        appBar: AppBar(title: const Text('會員管理')),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: TextField(
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: '搜尋姓名 / 電話 / Email',
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: theme.cardColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: theme.borderColor),
-                  ),
-                ),
-                onChanged: (value) {
-                  setState(() {
-                    keyword = value.trim();
-                  });
-                },
-              ),
+        backgroundColor: AdminMemberDirectoryStyle.background,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text(
+            '會員管理',
+            style: TextStyle(
+              color: AdminMemberDirectoryStyle.ink,
+              fontWeight: FontWeight.w700,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: memberFilters.map((filter) {
-                          final selected = memberFilter == filter['key'];
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(filter['label']!),
-                              selected: selected,
-                              onSelected: (_) {
-                                setState(() {
-                                  memberFilter = filter['key']!;
-                                });
-                              },
-                            ),
-                          );
-                        }).toList(),
+          ),
+        ),
+        body: Theme(
+          data: AdminMemberDirectoryStyle.theme(context),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: TextField(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: '搜尋姓名 / 電話 / Email',
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AdminMemberDirectoryStyle.muted,
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: theme.borderColor),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      keyword = value.trim();
+                    });
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: memberFilters.map((filter) {
+                            final selected = memberFilter == filter['key'];
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(filter['label']!),
+                                selected: selected,
+                                selectedColor: const Color(0xFFDDEFF2),
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: selected
+                                      ? AdminMemberDirectoryStyle.primary
+                                      : AdminMemberDirectoryStyle.line,
+                                ),
+                                onSelected: (_) {
+                                  setState(() {
+                                    memberFilter = filter['key']!;
+                                  });
+                                },
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.inspectionLoadPage == null)
-                    IconButton(
-                      tooltip: '會員合併',
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                AdminMemberMergePage(shopId: widget.shopId),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.merge_type),
-                    ),
-                ],
+                    if (widget.inspectionLoadPage == null)
+                      IconButton(
+                        tooltip: '會員合併',
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  AdminMemberMergePage(shopId: widget.shopId),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.merge_type),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: widget.inspectionLoadPage != null
-                  ? _InspectionMemberBody(
-                      shopId: widget.shopId,
-                      loadPage: widget.inspectionLoadPage!,
-                      keyword: keyword,
-                      memberFilter: memberFilter,
-                      onMember: widget.onInspectionMember,
-                    )
-                  : _MemberPagedBody(
-                      shopId: widget.shopId,
-                      keyword: keyword,
-                      memberFilter: memberFilter,
-                    ),
-            ),
-          ],
+              Expanded(
+                child: widget.inspectionLoadPage != null
+                    ? _InspectionMemberBody(
+                        shopId: widget.shopId,
+                        loadPage: widget.inspectionLoadPage!,
+                        keyword: keyword,
+                        memberFilter: memberFilter,
+                        onMember: widget.onInspectionMember,
+                      )
+                    : _MemberPagedBody(
+                        shopId: widget.shopId,
+                        keyword: keyword,
+                        memberFilter: memberFilter,
+                      ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -286,7 +310,7 @@ class _MemberPagedBodyState extends State<_MemberPagedBody> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             decoration: BoxDecoration(
-              color: theme.cardColor,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: theme.borderColor.withValues(alpha: 0.6),
@@ -313,57 +337,89 @@ class _MemberPagedBodyState extends State<_MemberPagedBody> {
                 )
               : RefreshIndicator(
                   onRefresh: _reload,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final int columns = constraints.maxWidth >= 720 ? 2 : 1;
-                      return ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                        itemCount:
-                            (visibleDocs.length / columns).ceil() +
-                            (_hasMore ? 1 : 0),
-                        itemBuilder: (context, rowIndex) {
-                          final int rowCount = (visibleDocs.length / columns)
-                              .ceil();
-                          if (rowIndex >= rowCount) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: OutlinedButton(
-                                onPressed: _loadingMore ? null : _loadMore,
-                                child: Text(_loadingMore ? '載入中…' : '載入更多'),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                        child: Row(
+                          children: [
+                            const Text(
+                              '會員名冊',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AdminMemberDirectoryStyle.ink,
                               ),
-                            );
-                          }
-                          final int start = rowIndex * columns;
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: List<Widget>.generate(columns, (
-                                int col,
-                              ) {
-                                final int index = start + col;
-                                if (index >= visibleDocs.length) {
-                                  return const Expanded(
-                                    child: SizedBox.shrink(),
-                                  );
-                                }
-                                return Expanded(
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      right: col == columns - 1 ? 0 : 10,
-                                    ),
-                                    child: AdminMemberListCard(
-                                      shopId: widget.shopId,
-                                      data: visibleDocs[index],
-                                    ),
-                                  ),
-                                );
-                              }),
                             ),
-                          );
-                        },
-                      );
-                    },
+                            const SizedBox(width: 8),
+                            Text(
+                              '已載入 ${visibleDocs.length} 位',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AdminMemberDirectoryStyle.muted,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: '重新整理',
+                              onPressed: _reload,
+                              icon: const Icon(Icons.refresh_rounded, size: 19),
+                            ),
+                          ],
+                        ),
+                      ),
+                      LayoutBuilder(
+                        builder: (context, c) =>
+                            c.maxWidth - 24 >= 900 &&
+                                MediaQuery.textScalerOf(context).scale(1) <= 1.4
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: AdminMemberDirectoryHeader(),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                          itemCount: visibleDocs.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == visibleDocs.length) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                child: Center(
+                                  child: _hasMore
+                                      ? OutlinedButton.icon(
+                                          onPressed: _loadingMore
+                                              ? null
+                                              : _loadMore,
+                                          icon: const Icon(
+                                            Icons.expand_more_rounded,
+                                            size: 18,
+                                          ),
+                                          label: Text(
+                                            _loadingMore ? '載入中…' : '載入更多會員',
+                                          ),
+                                        )
+                                      : Text(
+                                          '已顯示全部 ${visibleDocs.length} 位符合條件的會員',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color:
+                                                AdminMemberDirectoryStyle.muted,
+                                          ),
+                                        ),
+                                ),
+                              );
+                            }
+                            return AdminMemberListCard(
+                              shopId: widget.shopId,
+                              data: visibleDocs[index],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
         ),
@@ -373,20 +429,35 @@ class _MemberPagedBodyState extends State<_MemberPagedBody> {
 
   Widget _statItem(ShopFrontendTheme theme, String label, String value) {
     return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: theme.titleColor,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: AdminMemberDirectoryStyle.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AdminMemberDirectoryStyle.muted,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: theme.subtitleColor),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -410,9 +481,6 @@ class AdminMemberListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ShopFrontendTheme theme = ShopFrontendTheme.of(context);
     final Color primary = theme.primaryColor;
-    final Color card = theme.cardColor;
-    final Color title = theme.titleColor;
-    final Color muted = theme.subtitleColor;
     final userId = data['userId']?.toString() ?? '';
     final rawName = data['name']?.toString().trim() ?? '';
     final rawPhone = data['phone']?.toString().trim() ?? '';
@@ -428,127 +496,40 @@ class AdminMemberListCard extends StatelessWidget {
       final d = lastAt.toDate();
       lastText = '${d.year}/${d.month}/${d.day}';
     }
-    final Color accent = isBlacklisted
-        ? const Color(0xFFC45C5C)
-        : (tags.contains('vip') ? const Color(0xFFC9A227) : primary);
-
-    return Material(
-      color: Color.alphaBlend(primary.withValues(alpha: 0.06), card),
-      elevation: 0,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap:
-            onOpen ??
-            () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      AdminMemberDetailPage(userId: userId, shopId: shopId),
-                ),
-              );
-            },
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: accent.withValues(alpha: 0.22)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  width: 4,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(16),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-                    child: Row(
-                      children: [
-                        if (!liveAvatar)
-                          MemberAvatar(
-                            name: name,
-                            size: 52,
-                            imageUrl: data['photoUrl'] as String?,
-                          ),
-                        if (liveAvatar)
-                          ShopMemberLiveAvatar(
-                            shopId: shopId,
-                            userId: userId,
-                            name: name,
-                            size: 52,
-                            member: data,
-                          ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: title,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                rawPhone.isEmpty ? '未填電話' : rawPhone,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: muted, fontSize: 13),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '寵物 ${data['petCount'] ?? 0}  ·  訂單 ${data['bookingCount'] ?? 0}'
-                                '${lastText.isEmpty ? '' : '  ·  $lastText'}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: muted),
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  _chip(sourceLabel, primary),
-                                  if (isBlacklisted)
-                                    _chip('黑名單', const Color(0xFFC45C5C)),
-                                  if (tags.contains('vip'))
-                                    _chip('常客', const Color(0xFFC9A227)),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right, color: muted),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+    return AdminMemberDirectoryRow(
+      avatar: liveAvatar
+          ? ShopMemberLiveAvatar(
+              shopId: shopId,
+              userId: userId,
+              name: name,
+              size: 38,
+              member: data,
+            )
+          : MemberAvatar(
+              name: name,
+              size: 38,
+              imageUrl: data['photoUrl'] as String?,
+            ),
+      name: name,
+      phone: rawPhone.isEmpty ? '未填電話' : rawPhone,
+      email: (data['email'] ?? '').toString(),
+      pets: '${data['petCount'] ?? 0}',
+      bookings: '${data['bookingCount'] ?? 0}',
+      date: lastText.isEmpty ? '尚無預約' : lastText,
+      badges: [
+        _chip(sourceLabel, primary),
+        if (isBlacklisted) _chip('黑名單', const Color(0xFFC45C5C)),
+        if (tags.contains('vip')) _chip('常客', const Color(0xFF9D7A25)),
+      ],
+      onTap:
+          onOpen ??
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  AdminMemberDetailPage(userId: userId, shopId: shopId),
             ),
           ),
-        ),
-      ),
     );
   }
 

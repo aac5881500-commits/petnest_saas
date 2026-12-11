@@ -1,3 +1,5 @@
+import '../widgets/line_pay_payment_view.dart';
+import '../../../core/services/line_pay_service.dart';
 // 檔案名稱：lib/features/payment/pages/ecpay_payment_page.dart
 // 功能說明：依執行平台自動使用 Android／iOS WebView 或 Web iframe
 // 🌐 綠界付款頁
@@ -23,6 +25,8 @@ class EcpayPaymentPage extends StatefulWidget {
     super.key,
     required this.paymentHtml,
     required this.paymentId,
+    this.paymentUrl = '',
+    this.paymentMethod = '',
     this.bookingId = '',
     this.shopId = '',
     this.storeOrderId = '',
@@ -31,6 +35,8 @@ class EcpayPaymentPage extends StatefulWidget {
 
   /// Cloud Function 回傳的綠界付款表單 HTML
   final String paymentHtml;
+  final String paymentUrl;
+  final String paymentMethod;
 
   /// 對應 payments/{paymentId}
   ///
@@ -63,6 +69,41 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
   PaymentModel? _payment;
   String? _paymentError;
   bool _loadingPayment = true;
+  String _hostedUrl = '';
+  bool _linePayRequested = false;
+  bool _refreshingLinePay = false;
+  bool get _isLinePay =>
+      widget.paymentMethod == 'line_pay' ||
+      widget.paymentUrl.isNotEmpty ||
+      _payment?.gateway == PaymentGateway.linePay;
+
+  Future<void> _loadLinePay({bool refresh = false}) async {
+    if (_refreshingLinePay) return;
+    setState(() => _refreshingLinePay = true);
+    try {
+      if (refresh) {
+        await LinePayService.call('refreshLinePayPayment', {
+          'paymentId': widget.paymentId,
+        });
+      }
+      final value = await LinePayService.call('resumeLinePayPayment', {
+        'paymentId': widget.paymentId,
+      });
+      if (mounted) {
+        setState(() => _hostedUrl = (value['paymentUrl'] ?? '').toString());
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _refreshingLinePay = false);
+    }
+  }
 
   @override
   void initState() {
@@ -73,6 +114,7 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
       _payment = initial;
       _loadingPayment = false;
     }
+    _hostedUrl = widget.paymentUrl;
     _listenToPayment();
   }
 
@@ -106,6 +148,12 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
               _paymentError = null;
               _loadingPayment = false;
             });
+            if (payment.gateway == PaymentGateway.linePay &&
+                !_linePayRequested &&
+                payment.status != 'paid') {
+              _linePayRequested = true;
+              _loadLinePay();
+            }
             _handlePaymentChanged(payment);
           },
           onError: (Object error, StackTrace stackTrace) {
@@ -292,7 +340,7 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('綠界線上付款'),
+          title: Text(_isLinePay ? 'LINE Pay 付款' : '綠界線上付款'),
 
           /// 不使用 Navigator.pop()，
           /// 避免返回付款前的預約流程。
@@ -301,7 +349,26 @@ class _EcpayPaymentPageState extends State<EcpayPaymentPage> {
             onPressed: _handleManualBack,
           ),
         ),
-        body: widget.paymentHtml.trim().isNotEmpty
+        body: _isLinePay
+            ? LinePayPaymentView(
+                paymentUrl: _hostedUrl,
+                busy: _refreshingLinePay,
+                onRefresh: () => _loadLinePay(refresh: true),
+                onCancel: () async {
+                  try {
+                    await LinePayService.call('cancelLinePayPayment', {
+                      'paymentId': widget.paymentId,
+                    });
+                  } catch (error) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(error.toString())));
+                    }
+                  }
+                },
+              )
+            : widget.paymentHtml.trim().isNotEmpty
             ? EcpayPaymentView(paymentHtml: widget.paymentHtml)
             : EcpayPaymentInformation(
                 payment: _payment,

@@ -1,6 +1,3 @@
-// 檔案名稱：lib/features/shop/pages/store/shop_store_product_list_page.dart
-// 功能說明：後台商品列表
-
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/inventory_item_model.dart';
 import 'package:petnest_saas/core/models/store_category_model.dart';
@@ -11,9 +8,10 @@ import 'package:petnest_saas/core/services/store_category_service.dart';
 import 'package:petnest_saas/core/services/store_pricing_service.dart';
 import 'package:petnest_saas/core/services/store_product_service.dart';
 import 'package:petnest_saas/core/services/store_promotion_service.dart';
-import 'package:petnest_saas/core/services/store_stock_helper.dart';
+import 'package:petnest_saas/core/services/store_admin_queries.dart';
 import 'package:petnest_saas/features/shop/pages/store/shop_store_product_form_page.dart';
 import 'package:petnest_saas/features/shop/widgets/store/store_admin_product_card.dart';
+import 'package:petnest_saas/features/shop/widgets/store/store_catalog_toolbar.dart';
 import 'package:petnest_saas/features/shop/widgets/store/store_empty_state.dart';
 
 class ShopStoreProductListPage extends StatefulWidget {
@@ -22,20 +20,59 @@ class ShopStoreProductListPage extends StatefulWidget {
     required this.shopId,
     required this.canManage,
   });
-
   final String shopId;
   final bool canManage;
-
   @override
   State<ShopStoreProductListPage> createState() =>
       _ShopStoreProductListPageState();
 }
 
 class _ShopStoreProductListPageState extends State<ShopStoreProductListPage> {
-  String _filter = 'all';
-  String _keyword = '';
+  final _search = TextEditingController();
+  String _filter = 'all', _category = '', _sort = 'default';
+  late Stream<List<StoreProductModel>> _products;
+  late Stream<List<StorePromotionModel>> _promotions;
+  late Stream<List<StoreCategoryModel>> _categories;
+  late Stream<List<InventoryItemModel>> _inventory;
 
+  @override
+  void initState() {
+    super.initState();
+    _connect();
+  }
+
+  void _connect() {
+    _products = StoreProductService.instance.streamProducts(widget.shopId);
+    _promotions = StorePromotionService.instance.streamEnabledPromotions(
+      widget.shopId,
+    );
+    _categories = StoreCategoryService.instance.streamCategories(widget.shopId);
+    _inventory = InventoryService.instance.streamItems(widget.shopId);
+  }
+
+  @override
+  void didUpdateWidget(covariant ShopStoreProductListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shopId != oldWidget.shopId) {
+      _connect();
+      _reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _reset() => setState(() {
+    _search.clear();
+    _filter = 'all';
+    _category = '';
+    _sort = 'default';
+  });
   void _openForm([StoreProductModel? product]) {
+    if (!widget.canManage) return;
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -46,242 +83,179 @@ class _ShopStoreProductListPageState extends State<ShopStoreProductListPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FB),
-      floatingActionButton: widget.canManage
-          ? FloatingActionButton.extended(
-              onPressed: () => _openForm(),
-              icon: const Icon(Icons.add),
-              label: const Text('新增商品'),
-            )
-          : null,
-      body: StreamBuilder<List<StoreProductModel>>(
-        stream: StoreProductService.instance.streamProducts(widget.shopId),
-        builder: (BuildContext context, AsyncSnapshot<List<StoreProductModel>> productSnap) {
-          return StreamBuilder<List<StorePromotionModel>>(
-            stream: StorePromotionService.instance.streamEnabledPromotions(
-              widget.shopId,
-            ),
-            builder:
-                (
-                  BuildContext context,
-                  AsyncSnapshot<List<StorePromotionModel>> promoSnap,
-                ) {
-                  return StreamBuilder<List<StoreCategoryModel>>(
-                    stream: StoreCategoryService.instance.streamCategories(
-                      widget.shopId,
-                    ),
-                    builder:
-                        (
-                          BuildContext context,
-                          AsyncSnapshot<List<StoreCategoryModel>> categorySnap,
-                        ) {
-                          if (productSnap.hasError) {
-                            return const StoreEmptyState(
-                              title: '商品讀取失敗',
-                              subtitle: '請確認網路與商品查看權限，再重新進入賣場。',
-                              icon: Icons.cloud_off_outlined,
-                            );
-                          }
-                          if (productSnap.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                          final List<StoreProductModel> all =
-                              productSnap.data ?? const <StoreProductModel>[];
-                          final List<StorePromotionModel> promotions =
-                              promoSnap.data ?? const <StorePromotionModel>[];
-                          final Map<String, String> categoryNames =
-                              <String, String>{
-                                for (final StoreCategoryModel item
-                                    in categorySnap.data ??
-                                        const <StoreCategoryModel>[])
-                                  item.id: item.name,
-                              };
-
-                          if (all.isEmpty) {
-                            return StoreEmptyState(
-                              title: '尚未建立商品',
-                              subtitle: '先從中央庫存選擇品項，再設定商城售價與上架資訊。',
-                              actionLabel: widget.canManage ? '新增商品' : null,
-                              onAction: widget.canManage
-                                  ? () => _openForm()
-                                  : null,
-                              icon: Icons.shopping_bag_outlined,
-                            );
-                          }
-
-                          final String key = _keyword.trim().toLowerCase();
-                          final List<StoreProductModel> products = all.where((
-                            StoreProductModel product,
-                          ) {
-                            final StorePricedLine line = StorePricingService
-                                .instance
-                                .quoteProduct(
-                                  product: product,
-                                  promotions: promotions,
-                                );
-                            final String stock =
-                                StoreStockHelper.adminStatusLabel(product);
-                            final bool matchesFilter = switch (_filter) {
-                              'enabled' => product.enabled,
-                              'disabled' => !product.enabled,
-                              'featured' => product.featured,
-                              'promo' => line.hasOffer,
-                              'low' => stock == '低庫存',
-                              'soldout' => stock == '售罄',
-                              'unlinked' => !product.hasInventoryLink,
-                              _ => true,
-                            };
-                            final bool matchesSearch =
-                                key.isEmpty ||
-                                product.name.toLowerCase().contains(key) ||
-                                product.categoryNameSnapshot
-                                    .toLowerCase()
-                                    .contains(key) ||
-                                product.inventoryItemNameSnapshot
-                                    .toLowerCase()
-                                    .contains(key);
-                            return matchesFilter && matchesSearch;
-                          }).toList();
-
-                          return StreamBuilder<List<InventoryItemModel>>(
-                            stream: InventoryService.instance.streamItems(
-                              widget.shopId,
-                            ),
-                            builder:
-                                (
-                                  BuildContext context,
-                                  AsyncSnapshot<List<InventoryItemModel>>
-                                  inventorySnap,
-                                ) {
-                                  final Map<String, InventoryItemModel>
-                                  itemsById = <String, InventoryItemModel>{
-                                    for (final InventoryItemModel item
-                                        in inventorySnap.data ??
-                                            const <InventoryItemModel>[])
-                                      item.id: item,
-                                  };
-                                  return Column(
-                                    children: <Widget>[
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          12,
-                                          16,
-                                          8,
-                                        ),
-                                        child: TextField(
-                                          onChanged: (String value) {
-                                            setState(() => _keyword = value);
-                                          },
-                                          decoration: const InputDecoration(
-                                            hintText: '搜尋商品名稱',
-                                            prefixIcon: Icon(Icons.search),
-                                            isDense: true,
-                                            filled: true,
-                                            fillColor: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          0,
-                                          16,
-                                          8,
-                                        ),
-                                        child: Row(
-                                          children: <Widget>[
-                                            _chip('全部', 'all'),
-                                            _chip('上架中', 'enabled'),
-                                            _chip('未上架', 'disabled'),
-                                            _chip('精選', 'featured'),
-                                            _chip('活動中', 'promo'),
-                                            _chip('低庫存', 'low'),
-                                            _chip('售罄', 'soldout'),
-                                            _chip('未連庫存', 'unlinked'),
-                                          ],
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: products.isEmpty
-                                            ? const StoreEmptyState(
-                                                title: '沒有符合的商品',
-                                                subtitle: '試試其他篩選或搜尋條件。',
-                                                icon: Icons.search_off_outlined,
-                                              )
-                                            : ListView.separated(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      16,
-                                                      0,
-                                                      16,
-                                                      88,
-                                                    ),
-                                                itemCount: products.length,
-                                                separatorBuilder: (_, _) =>
-                                                    const SizedBox(height: 10),
-                                                itemBuilder:
-                                                    (
-                                                      BuildContext context,
-                                                      int index,
-                                                    ) {
-                                                      final StoreProductModel
-                                                      product = products[index];
-                                                      return StoreAdminProductCard(
-                                                        product: product,
-                                                        inventoryItem:
-                                                            itemsById[product
-                                                                .inventoryItemId],
-                                                        categoryName:
-                                                            categoryNames[product
-                                                                .categoryId] ??
-                                                            product
-                                                                .categoryNameSnapshot,
-                                                        priced:
-                                                            StorePricingService
-                                                                .instance
-                                                                .quoteProduct(
-                                                                  product:
-                                                                      product,
-                                                                  promotions:
-                                                                      promotions,
-                                                                ),
-                                                        onTap: widget.canManage
-                                                            ? () => _openForm(
-                                                                product,
-                                                              )
-                                                            : () {},
-                                                      );
-                                                    },
-                                              ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                          );
-                        },
-                  );
-                },
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF6F8FB),
+    floatingActionButton: widget.canManage
+        ? FloatingActionButton.extended(
+            onPressed: () => _openForm(),
+            icon: const Icon(Icons.add),
+            label: const Text('新增商品'),
+          )
+        : null,
+    body: StreamBuilder<List<StoreProductModel>>(
+      key: ValueKey(widget.shopId),
+      stream: _products,
+      builder: (context, products) {
+        if (products.hasError) {
+          return const StoreEmptyState(
+            title: '商品讀取失敗',
+            subtitle: '請確認網路與商品查看權限，再重新進入賣場。',
+            icon: Icons.cloud_off_outlined,
           );
-        },
-      ),
-    );
-  }
+        }
+        if (!products.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (products.data!.isEmpty) {
+          return StoreEmptyState(
+            title: '尚未建立商品',
+            subtitle: '先準備中央庫存，再設定商品照片、分類、售價與上架資訊。',
+            actionLabel: widget.canManage ? '新增商品' : null,
+            onAction: widget.canManage ? () => _openForm() : null,
+            icon: Icons.shopping_bag_outlined,
+          );
+        }
+        return StreamBuilder<List<StorePromotionModel>>(
+          stream: _promotions,
+          builder: (context, promos) => StreamBuilder<List<StoreCategoryModel>>(
+            stream: _categories,
+            builder: (context, categories) =>
+                StreamBuilder<List<InventoryItemModel>>(
+                  stream: _inventory,
+                  builder: (context, inventory) =>
+                      _catalog(products.data!, promos, categories, inventory),
+                ),
+          ),
+        );
+      },
+    ),
+  );
 
-  Widget _chip(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _filter == value,
-        onSelected: (_) => setState(() => _filter = value),
+  Widget _catalog(
+    List<StoreProductModel> all,
+    AsyncSnapshot<List<StorePromotionModel>> promotions,
+    AsyncSnapshot<List<StoreCategoryModel>> categories,
+    AsyncSnapshot<List<InventoryItemModel>> inventory,
+  ) {
+    final names = {
+      for (final item in categories.data ?? <StoreCategoryModel>[])
+        item.id: item.name,
+    };
+    final inventoryById = {
+      for (final item in inventory.data ?? <InventoryItemModel>[])
+        item.id: item,
+    };
+    final inventoryNames = {
+      for (final item in inventoryById.values) item.id: item.name,
+    };
+    final choices = <String, String>{'__none': '未分類', ...names};
+    for (final product in all) {
+      if (product.categoryId.isNotEmpty) {
+        choices.putIfAbsent(
+          product.categoryId,
+          () => product.categoryNameSnapshot.isEmpty
+              ? '未命名分類'
+              : product.categoryNameSnapshot,
+        );
+      }
+    }
+    if (_category.isNotEmpty) choices.putIfAbsent(_category, () => '已移除分類');
+    final now = DateTime.now();
+    final prices = {
+      for (final product in all)
+        product.id: StorePricingService.instance.quoteProduct(
+          product: product,
+          promotions: promotions.data ?? const [],
+          now: now,
+        ),
+    };
+    final searched = all
+        .where(
+          (product) => StoreAdminCatalogQuery.matches(
+            product,
+            keyword: _search.text,
+            category: _category,
+            categoryNames: names,
+            inventoryNames: inventoryNames,
+          ),
+        )
+        .toList();
+    final counts = {
+      for (final filter in StoreAdminCatalogQuery.filters.keys)
+        filter: searched
+            .where(
+              (product) => StoreAdminCatalogQuery.statusMatches(
+                product,
+                filter,
+                priced: prices[product.id]!,
+              ),
+            )
+            .length,
+    };
+    final rows = StoreAdminCatalogQuery.sort(
+      searched.where(
+        (product) => StoreAdminCatalogQuery.statusMatches(
+          product,
+          _filter,
+          priced: prices[product.id]!,
+        ),
       ),
+      by: _sort,
+      prices: prices,
+    );
+    return Column(
+      children: [
+        StoreCatalogToolbar(
+          search: _search,
+          category: _category,
+          sort: _sort,
+          filter: _filter,
+          categories: choices,
+          counts: counts,
+          shown: rows.length,
+          total: all.length,
+          onSearch: (_) => setState(() {}),
+          onCategory: (value) => setState(() => _category = value),
+          onSort: (value) => setState(() => _sort = value),
+          onFilter: (value) => setState(() => _filter = value),
+          onReset: _reset,
+        ),
+        if (promotions.hasError || categories.hasError || inventory.hasError)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(
+              '部分分類、促銷或庫存資料讀取失敗，目前資訊可能不完整，請重新進入後確認。',
+              style: TextStyle(color: Colors.deepOrange),
+            ),
+          ),
+        Expanded(
+          child: rows.isEmpty
+              ? StoreEmptyState(
+                  title: '沒有符合的商品',
+                  subtitle: '可重設搜尋、分類與狀態，重新查看全部商品。',
+                  actionLabel: '重設條件',
+                  onAction: _reset,
+                  icon: Icons.search_off_outlined,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final product = rows[index];
+                    return StoreAdminProductCard(
+                      product: product,
+                      inventoryItem: inventoryById[product.inventoryItemId],
+                      categoryName:
+                          names[product.categoryId] ??
+                          product.categoryNameSnapshot,
+                      priced: prices[product.id],
+                      onTap: () => _openForm(product),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

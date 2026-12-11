@@ -47,7 +47,9 @@ class PaymentFunctionService {
 
     try {
       final HttpsCallable callable = _functions.httpsCallable(
-        createPaymentFunctionName,
+        request.paymentMethod == 'line_pay'
+            ? 'createLinePayPayment'
+            : createPaymentFunctionName,
         options: HttpsCallableOptions(timeout: const Duration(seconds: 60)),
       );
 

@@ -28,6 +28,7 @@ class _PlatformContactRequestListPageState
   String _shopQuery = '';
   String _memberQuery = '';
   String _shopStatus = 'all';
+  String _shopCategory = 'all';
   String _memberStatus = 'all';
 
   @override
@@ -102,9 +103,23 @@ class _PlatformContactRequestListPageState
                         source: source,
                         query: shopTab ? _shopQuery : _memberQuery,
                         status: shopTab ? _shopStatus : _memberStatus,
+                        category: shopTab ? _shopCategory : 'all',
                       );
                   final Widget list = _RequestColumn(
                     source: source,
+                    category: _shopCategory,
+                    categories: <String>{
+                      ...shopContactCaseCategories,
+                      ...snapshot.data!.docs
+                          .where((d) => d.data()['source'] == 'shop_owner')
+                          .map(
+                            (d) => (d.data()['category'] ?? '未分類').toString(),
+                          ),
+                    }.toList(),
+                    onCategory: (value) => setState(() {
+                      _shopCategory = value;
+                      _shopSelection = null;
+                    }),
                     docs: docs,
                     totalForSource: snapshot.data!.docs
                         .where(
@@ -186,6 +201,9 @@ class _PlatformContactRequestListPageState
 class _RequestColumn extends StatelessWidget {
   const _RequestColumn({
     required this.source,
+    required this.category,
+    required this.categories,
+    required this.onCategory,
     required this.docs,
     required this.totalForSource,
     required this.search,
@@ -197,6 +215,9 @@ class _RequestColumn extends StatelessWidget {
   });
 
   final String source;
+  final String category;
+  final List<String> categories;
+  final ValueChanged<String> onCategory;
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> docs;
   final int totalForSource;
   final TextEditingController search;
@@ -210,6 +231,26 @@ class _RequestColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
+        if (source == 'shop_owner')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: DropdownButtonFormField<String>(
+              initialValue: category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '店主案件分類'),
+              items: <String>['all', ...categories]
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(c == 'all' ? '全部分類' : c),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) onCategory(value);
+              },
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: TextField(
@@ -265,7 +306,7 @@ class _RequestColumn extends StatelessWidget {
               : docs.isEmpty
               ? const _PaneMessage(
                   title: '沒有符合的案件',
-                  message: '請調整狀態或搜尋文字。搜尋只比對目前已載入的案件。',
+                  message: '請調整分類、狀態或搜尋文字。搜尋只比對目前已載入的案件。',
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
@@ -277,8 +318,7 @@ class _RequestColumn extends StatelessWidget {
                     final Map<String, dynamic> data = doc.data();
                     final bool selected = doc.id == selectedId;
                     final String title = (data['title'] ?? '未填標題').toString();
-                    final String category = (data['category'] ?? '未分類')
-                        .toString();
+                    final String category = contactCaseCategoryLabel(data);
                     final String who = source == 'shop_owner'
                         ? (data['shopName'] ?? '').toString()
                         : (data['userName'] ?? data['userEmail'] ?? '')
@@ -427,6 +467,7 @@ List<QueryDocumentSnapshot<Map<String, dynamic>>> _visible(
   required String source,
   required String query,
   required String status,
+  String category = 'all',
 }) {
   final String needle = query.trim().toLowerCase();
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> matched =
@@ -435,6 +476,7 @@ List<QueryDocumentSnapshot<Map<String, dynamic>>> _visible(
         if ((data['source'] ?? '').toString() != source) {
           return false;
         }
+        if (!contactCategoryMatches(data, category)) return false;
         final String caseStatus = (data['status'] ?? 'open').toString();
         if (status != 'all' && caseStatus != status) {
           return false;
@@ -447,6 +489,9 @@ List<QueryDocumentSnapshot<Map<String, dynamic>>> _visible(
           (data['shopName'] ?? '').toString(),
           (data['shopCode'] ?? '').toString(),
           (data['category'] ?? '').toString(),
+          (data['subcategory'] ?? '').toString(),
+          (data['pageLocation'] ?? '').toString(),
+          (data['device'] ?? '').toString(),
           (data['userName'] ?? '').toString(),
           (data['userEmail'] ?? '').toString(),
           (data['userPhone'] ?? '').toString(),

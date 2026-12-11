@@ -36,7 +36,8 @@ async function isShopMember(shopId, uid) {
       .collection("shop_members")
       .doc(`${shopId}_${uid}`)
       .get();
-  return snapshot.exists;
+  const data = snapshot.data() || {};
+  return snapshot.exists && data.shopId === shopId && data.uid === uid;
 }
 
 exports.returnBookingInventory = onCall(

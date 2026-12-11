@@ -12,6 +12,8 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 
+Object.assign(exports, require("./security/callables"));
+
 setGlobalOptions({
   maxInstances: 10,
 });
@@ -1120,3 +1122,32 @@ exports.sendCareUpdatePush =
   require("./notifications/care_update_push").sendCareUpdatePush;
 
 exports.saveBookingCareEntryPolicy = require('./care/booking_care_entry_policy').saveBookingCareEntryPolicy;
+
+exports.adjustMemberPoints = require("./points/adjust_member_points").adjustMemberPoints;
+
+// 平台首頁登入安全監測：查詢限定平台操作紀錄權限，事件由後端寫入。
+exports.getPlatformSecurityOverview = require("./security/security_monitor").getPlatformSecurityOverview;
+const securityAudits = require("./security/security_monitor_events");
+for (const key of ["auditShopBankSecurity", "auditShopMemberSecurity", "auditPlatformMemberSecurity",
+  "auditPaymentSecurity", "auditMemberPointsSecurity", "auditAccountLockSecurity", "auditBookingPaymentSecurity"]) {
+  exports[key] = securityAudits[key];
+}
+
+const ownerProfileChanges = require("./shops/owner_profile_changes");
+exports.prepareOwnerProfileChange = ownerProfileChanges.prepareOwnerProfileChange;
+exports.confirmOwnerProfileChange = ownerProfileChanges.confirmOwnerProfileChange;
+exports.markOwnerProfileNoticeRead = ownerProfileChanges.markOwnerProfileNoticeRead;
+
+// LINE Pay：每間店獨立送審、憑證僅後端、付款由伺服器確認。
+const linePayFunctions = require("./payments/line_pay");
+exports.getLinePaySetting = linePayFunctions.getLinePaySetting;
+exports.submitLinePaySetting = linePayFunctions.submitLinePaySetting;
+exports.listLinePayApplications = linePayFunctions.listLinePayApplications;
+exports.reviewLinePaySetting = linePayFunctions.reviewLinePaySetting;
+exports.setLinePayEnabled = linePayFunctions.setLinePayEnabled;
+exports.createLinePayPayment = linePayFunctions.createLinePayPayment;
+exports.resumeLinePayPayment = linePayFunctions.resumeLinePayPayment;
+exports.refreshLinePayPayment = linePayFunctions.refreshLinePayPayment;
+exports.linePayReturn = linePayFunctions.linePayReturn;
+exports.cancelLinePayPayment = linePayFunctions.cancelLinePayPayment;
+exports.requestLinePaySettingChange = linePayFunctions.requestLinePaySettingChange;

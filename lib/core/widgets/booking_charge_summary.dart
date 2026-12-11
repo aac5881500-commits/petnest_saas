@@ -1,5 +1,8 @@
+import '../models/medication_discount_notice.dart';
 import 'package:flutter/material.dart';
 import '../models/booking_charge_breakdown.dart';
+import '../services/booking_settlement_math.dart';
+import '../utils/safe_parse.dart';
 
 class BookingChargeSummary extends StatelessWidget {
   const BookingChargeSummary({
@@ -7,13 +10,26 @@ class BookingChargeSummary extends StatelessWidget {
     required this.booking,
     this.totalOverride,
     this.onViewMedication,
+    this.preSettlement = false,
+    this.medicationDetails,
   });
   final Map<String, dynamic> booking;
   final int? totalOverride;
   final VoidCallback? onViewMedication;
+  final bool preSettlement;
+  final Widget? medicationDetails;
   @override
   Widget build(BuildContext context) {
     final data = BookingChargeBreakdown(booking, totalOverride: totalOverride);
+    final med = SafeParse.parseMap(booking['medication']);
+    final pendingAtCheckout =
+        preSettlement &&
+        med.isNotEmpty &&
+        med['finalized'] != true &&
+        BookingSettlementMath.advanceMedicationAmount(booking) == 0 &&
+        !['declined', 'cancelled'].contains(med['state']);
+    final subtotal = data.subtotal - (pendingAtCheckout ? data.medication : 0);
+    final difference = data.total - (subtotal + data.discount + data.manual);
     Widget row(String title, int amount, {bool strong = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -128,6 +144,10 @@ class BookingChargeSummary extends StatelessWidget {
             ),
           if (note.isNotEmpty)
             Text(note, style: const TextStyle(fontSize: 12, height: 1.5)),
+          if (id == 'medication' && medicationDetails != null) ...[
+            const SizedBox(height: 12),
+            medicationDetails!,
+          ],
         ],
       ),
     );
@@ -155,12 +175,29 @@ class BookingChargeSummary extends StatelessWidget {
           data.medication,
           '${data.medicationCaption}・點開看清單與差額',
           data.medicationLines,
-          note: data.medicationNote,
+          note: pendingAtCheckout
+              ? '預估用藥費尚未計入目前總額，退房依實際結果確認。'
+              : data.medicationNote,
+          amountLabel: pendingAtCheckout
+              ? (data.medication > 0 ? '預估 NT\$ ${data.medication}' : '待確認')
+              : null,
         ),
         const SizedBox(height: 4),
         const Text('總額與優惠', style: TextStyle(fontWeight: FontWeight.w800)),
-        if (data.unexplainedDifference == 0) row('費用小計', data.subtotal),
+        if (difference == 0) row('費用小計', subtotal),
         for (final line in data.discountLines) row(line.label, line.amount!),
+        if (showMedicationDiscountNotice(booking))
+          const Padding(
+            padding: EdgeInsets.only(top: 4, bottom: 8),
+            child: Text(
+              medicationDiscountRule,
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF94603C),
+                height: 1.5,
+              ),
+            ),
+          ),
         if (data.discountLines.isEmpty)
           const Text('本單未使用優惠折抵', style: TextStyle(fontSize: 12)),
         if (data.manual != 0)
@@ -171,13 +208,20 @@ class BookingChargeSummary extends StatelessWidget {
             '調整說明：${booking['manualAdjustReason']}',
             style: const TextStyle(fontSize: 12),
           ),
-        if (data.unexplainedDifference != 0)
-          const Text(
-            '此訂單部分原始費用明細未完整保存，請以已確認的最終應收為準。',
+        if (difference != 0)
+          Text(
+            preSettlement
+                ? '目前總額依訂單報價列示；部分費用明細未完整保存，請展開核對，退房時再確認實際費用。'
+                : '此訂單部分原始費用明細未完整保存，請以已確認的最終應收為準。',
             style: TextStyle(fontSize: 12),
           ),
         const Divider(height: 20),
-        row('最終應收', data.total, strong: true),
+        row(preSettlement ? '目前訂單總額' : '最終應收', data.total, strong: true),
+        if (preSettlement)
+          const Text(
+            '尚未退房結算；用藥與追加費用依實際結果核對。',
+            style: TextStyle(fontSize: 12, height: 1.5),
+          ),
       ],
     );
   }

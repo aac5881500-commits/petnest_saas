@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 檔案名稱：lib/features/shop/pages/shop_custom_form_settings_page.dart
 // 功能說明：店家自訂表單設定入口：送出訂單與手動訂單表單。
@@ -20,7 +21,8 @@ class ShopCustomFormSettingsPage extends StatelessWidget {
     return ShopTourPage(
       id: 'ShopCustomFormSettingsPage',
       shopId: shopId,
-      child: Scaffold(
+      child: HotelAdminScaffold(
+        wide: false,
         appBar: AppBar(
           title: const Text(
             '自訂表單設定',

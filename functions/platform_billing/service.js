@@ -103,6 +103,11 @@ function createBilling({db, environment, enabled, provider, settle,
       if (!row || row.environment !== environment || row.state !== "pending" || row.launchExpiresAtMs <= now() ||
           typeof row.launchHash !== "string" || row.launchHash.length !== hash.length ||
           !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(row.launchHash))) throw new HttpsError("permission-denied", "付款連結已失效，請回店主方案頁重新開啟");
+      const security = (await tx.get(db.doc(`account_security/${row.payerUid}`))).data();
+      if (security && (security.locked || security.recovering ||
+          row.createdAtMs <= (security.recoveredAt || 0))) {
+        throw new HttpsError("permission-denied", "帳號已鎖定或付款授權已失效");
+      }
       tx.update(orders.doc(id), {launchIssuedAtMs: row.launchIssuedAtMs || now(), nextCheckAtMs: now() + 600000});
       return row;
     });

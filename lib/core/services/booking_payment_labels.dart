@@ -23,6 +23,9 @@ class BookingPaymentLabels {
       case 'banktransfer':
       case '銀行轉帳':
         return '銀行轉帳';
+      case 'line_pay':
+      case 'linepay':
+        return 'LINE Pay';
       case 'credit_card':
       case 'ecpay_credit':
       case '信用卡':

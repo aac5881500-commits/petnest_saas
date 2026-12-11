@@ -876,6 +876,16 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
         }
 
         final List<Widget> tiles = <Widget>[];
+        if (flags.linePayEnabled) {
+          tiles.add(
+            tile(
+              method: PaymentMethodType.linePay,
+              title: 'LINE Pay',
+              subtitle: '前往 LINE Pay 官方頁面付款',
+              icon: Icons.payment,
+            ),
+          );
+        }
         if (flags.creditCardEnabled) {
           tiles.add(
             tile(
@@ -1235,10 +1245,10 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
       if (!mounted) {
         return;
       }
-      if (!paymentResult.hasPaymentHtml) {
+      if (!paymentResult.hasPaymentPage) {
         throw const PaymentFunctionException(
           code: 'missing-payment-html',
-          message: '綠界付款頁資料不完整，請稍後再試。',
+          message: '線上付款頁資料不完整，請稍後再試。',
         );
       }
       await Navigator.push(
@@ -1246,6 +1256,8 @@ class _BookingDetailPageState extends State<_BookingDetailBody>
         MaterialPageRoute<void>(
           builder: (_) => EcpayPaymentPage(
             paymentHtml: paymentResult.paymentHtml,
+            paymentUrl: paymentResult.paymentUrl,
+            paymentMethod: paymentResult.paymentMethod,
             paymentId: paymentResult.paymentId,
             bookingId: widget.docId,
           ),

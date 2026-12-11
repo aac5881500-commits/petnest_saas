@@ -18,9 +18,9 @@ class PlatformPaymentSettingService {
   /// 平台全域金流設定文件
   ///
   /// Firestore 路徑：
-  /// platform_payment_settings/global
+  /// platform_settings/payment
   DocumentReference<Map<String, dynamic>> get _settingReference {
-    return _firestore.collection('platform_payment_settings').doc('global');
+    return _firestore.collection('platform_settings').doc('payment');
   }
 
   /// 一次取得平台金流設定
@@ -34,7 +34,9 @@ class PlatformPaymentSettingService {
     final Map<String, dynamic>? data = snapshot.data();
 
     if (!snapshot.exists || data == null) {
-      return PlatformPaymentSettingModel.initial();
+      return PlatformPaymentSettingModel.initial().copyWith(
+        onlinePaymentEnabled: false,
+      );
     }
 
     return PlatformPaymentSettingModel.fromMap(data);
@@ -50,7 +52,9 @@ class PlatformPaymentSettingService {
       final Map<String, dynamic>? data = snapshot.data();
 
       if (!snapshot.exists || data == null) {
-        return PlatformPaymentSettingModel.initial();
+        return PlatformPaymentSettingModel.initial().copyWith(
+          onlinePaymentEnabled: false,
+        );
       }
 
       return PlatformPaymentSettingModel.fromMap(data);

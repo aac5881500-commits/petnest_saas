@@ -6,6 +6,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/services/promotion_copy_suggestions.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_copy_suggestion.dart';
 import 'package:petnest_saas/core/constants/inventory_constants.dart';
 import 'package:petnest_saas/core/models/coupon_template_model.dart';
 import 'package:petnest_saas/core/models/fixed_image_spec.dart';
@@ -129,6 +131,7 @@ class _AdminPointRewardFormPageState extends State<AdminPointRewardFormPage> {
       _nameController,
       _descriptionController,
       _pointsCostController,
+      _memberLimitController,
       _totalLimitController,
       _stockQuantityController,
     ]) {
@@ -148,6 +151,7 @@ class _AdminPointRewardFormPageState extends State<AdminPointRewardFormPage> {
       _nameController,
       _descriptionController,
       _pointsCostController,
+      _memberLimitController,
       _totalLimitController,
       _stockQuantityController,
     ]) {
@@ -821,9 +825,28 @@ class _AdminPointRewardFormPageState extends State<AdminPointRewardFormPage> {
   }
 
   Widget _buildBasicSection() {
+    final bool coupon = _fulfillmentType == PointRewardFulfillmentType.coupon;
+    final PromotionCopy copy = PromotionCopySuggestions.reward(
+      itemName: coupon
+          ? (_selectedTemplate?.name ?? widget.reward?.name ?? '')
+          : (_inventoryItemName.isNotEmpty
+                ? _inventoryItemName
+                : _nameController.text.trim()),
+      points: int.tryParse(_pointsCostController.text.trim()) ?? 0,
+      coupon: coupon,
+      needsVerification: _requiresStaffVerification,
+      memberLimit: int.tryParse(_memberLimitController.text.trim()) ?? 0,
+    );
     return _SectionCard(
       title: '基本資料',
       children: <Widget>[
+        PromotionCopySuggestion(
+          name: copy.name,
+          description: copy.description,
+          nameController: _nameController,
+          descriptionController: _descriptionController,
+          enabled: !_saving,
+        ),
         TextFormField(
           controller: _nameController,
           decoration: const InputDecoration(

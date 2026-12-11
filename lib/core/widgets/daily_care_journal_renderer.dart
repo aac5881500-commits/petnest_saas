@@ -398,6 +398,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
                   )
                 : Column(
                     children: [
+                      if (record!.petReports.isEmpty) _reporterLabel(record!.publicReporterName),
                       for (final report
                           in record!.petReports.values.whereType<Map>())
                         _publishedPetReportContext(report),
@@ -456,6 +457,8 @@ class DailyCareJournalRenderer extends StatelessWidget {
         child: Column(
           children: <Widget>[
             _buildKindSubtitle(),
+            if (record != null && record!.petReports.isEmpty)
+              _reporterLabel(record!.publicReporterName),
             Expanded(
               child: CustomScrollView(
                 slivers: <Widget>[
@@ -1312,6 +1315,11 @@ class DailyCareJournalRenderer extends StatelessWidget {
     );
   }
 
+  Widget _reporterLabel(String name) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Text('回報人員：${name.isEmpty ? '未記錄' : name}'),
+  );
+
   Widget _publishedPetReportContext(Map report) =>
       Builder(builder: (context) => _publishedPetReport(context, report));
 
@@ -1336,6 +1344,7 @@ class DailyCareJournalRenderer extends StatelessWidget {
               '${report['name'] ?? '貓咪'}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            _reporterLabel((report['reporterName'] ?? '').toString().trim()),
             if (values is Map)
               for (final label in labels.entries)
                 if (values[label.key] is String &&

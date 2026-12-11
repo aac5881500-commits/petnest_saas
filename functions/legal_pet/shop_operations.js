@@ -17,9 +17,6 @@ const {
   canReviewShopRequests,
 } = require("./access");
 const {
-  buildInitialProfilePlan,
-} = require("./profile_lock");
-const {
   planCertificationSubmit,
   buildReviewPlan,
 } = require("./review_policy");
@@ -238,48 +235,8 @@ function ownProof(url, shopId, folder) {
  * @return {Promise<Object>}
  */
 async function saveShopInitialProfile(request) {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "請先登入");
-  }
-  const data = request.data || {};
-  const shopId = text(data.shopId);
-  if (!shopId) {
-    throw new HttpsError("invalid-argument", "缺少店家");
-  }
-  const db = admin.firestore();
-  const ref = db.collection("shops").doc(shopId);
-  await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) {
-      throw new HttpsError("not-found", "找不到店家");
-    }
-    const memberRef = db.collection("shop_members")
-        .doc(shopId + "_" + request.auth.uid);
-    const member = await tx.get(memberRef);
-    const shop = snap.data() || {};
-    if (shop.ownerUid !== request.auth.uid && !member.exists) {
-      throw new HttpsError("permission-denied", "沒有這間店的權限");
-    }
-    const planInput = {shop: shop};
-    if (data.phone !== undefined && data.phone !== null) {
-      planInput.phone = data.phone;
-    }
-    if (text(data.address)) {
-      planInput.city = data.city;
-      planInput.district = data.district;
-      planInput.address = data.address;
-    }
-    const plan = buildInitialProfilePlan(planInput);
-    if (plan.error) {
-      throw new HttpsError("failed-precondition", plan.error);
-    }
-    if (Object.keys(plan.patch).length === 0) {
-      return;
-    }
-    plan.patch.updatedAt = admin.firestore.FieldValue.serverTimestamp();
-    tx.update(ref, plan.patch);
-  });
-  return {ok: true};
+  if (!request.auth) throw new HttpsError("unauthenticated", "請先登入");
+  throw new HttpsError("failed-precondition", "電話與地址須提出修改申請，平台核准後才生效");
 }
 
 /**
@@ -472,6 +429,13 @@ async function reviewShopChangeRequest(request) {
       throw new HttpsError("not-found", "找不到店家");
     }
     const shop = Object.assign({shopId: shopId}, shopSnap.data() || {});
+    if (data.action === "approve" && [2,3].includes(requestData.policyVersion)) {
+      const applicantUid = requestData.applicantUid;
+      const member = (await tx.get(db.doc("shop_members/" + shopId + "_" + applicantUid))).data();
+      if (shop.ownerUid !== applicantUid && !(member?.shopId === shopId && member.uid === applicantUid && member.role === "owner")) {
+        throw new HttpsError("failed-precondition", "申請人已不是目前店主，請由現任店主重新申請");
+      }
+    }
     const normalized = normalizeLicense(shop.licenseNumber);
     let link = {};
     let linkSnap = null;
@@ -497,6 +461,16 @@ async function reviewShopChangeRequest(request) {
     });
     if (plan.error) {
       throw new HttpsError("failed-precondition", plan.error);
+    }
+    const approvedNotice = data.action === "approve" && [2,3].includes(requestData.policyVersion);
+    if (approvedNotice) {
+      const stamp = admin.firestore.FieldValue.serverTimestamp();
+      const notice = {shopId,shopName:shop.name || "",actorUid:request.auth.uid,applicantUid:requestData.applicantUid,
+        kind:"review",stage:"approved",requestType:requestData.requestType,requestId,
+        changes:requestData.changes || [],createdAt:stamp,at:Date.now(),readBy:[],
+        addressCertificationReset:requestData.requestType === "address" && shop.licenseVerified === true};
+      tx.create(db.doc("platform_shop_change_notices/review_" + requestId),notice);
+      tx.create(db.doc("action_logs/shop_review_" + requestId),{...notice,type:"shop_change_approved",operatorUid:request.auth.uid});
     }
     const requestPatch = Object.assign({}, plan.requestPatch, {
       reviewedAt: admin.firestore.FieldValue.serverTimestamp(),

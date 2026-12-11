@@ -6,6 +6,7 @@
 abstract final class PaymentGateway {
   /// 綠界科技
   static const String ecpay = 'ecpay';
+  static const String linePay = 'line_pay';
 }
 
 /// 付款來源類型
@@ -136,10 +137,13 @@ abstract final class PaymentMethodType {
   /// 超商代碼
   static const String convenienceStoreCode = 'cvs_code';
 
+  static const String linePay = 'line_pay';
+
   static const List<String> onlineMethods = <String>[
     creditCard,
     atm,
     convenienceStoreCode,
+    linePay,
   ];
 
   static bool isOnlinePayment(String method) {

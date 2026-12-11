@@ -35,8 +35,8 @@ Module._load = function(name, parent, main) {
     },
   };
   if (name === "../daycare/daycare_utils") return {
-    getShopMember: async (_, uid) => uid === "staff" || uid === "sales" ? {} : null,
-    hasShopPermission: async (_, uid) => uid === "staff",
+    getShopMember: async (_, uid) => uid === "staff" ? {nickname: "小花", email: "staff@example.com"} : uid === "sales" ? {} : uid === "disabled" ? {status: "disabled"} : null,
+    hasShopPermission: async (_, uid) => uid === "staff" || uid === "disabled",
     isRootAdmin: () => false,
     toDate: (value) => new Date(value),
     normalizeString: (v) => String(v ?? "").trim(),
@@ -129,4 +129,26 @@ test("missed reports stay writable until actual checkout or settlement with defa
   docs.set("bookings/missed-pets", {...booking, status: "checked_out"});
   assert.equal((await pet("read")).writable, false);
   await assert.rejects(pet("publish"), {code: "failed-precondition"});
+});
+
+
+test("reporter nickname is resolved by server, per pet and shared report, never from supplied name", async () => {
+  const booking = {shopId: "s", roomId: "r", status: "checked_in", startDate: "2026-11-12", endDate: "2026-11-14", careEntryPolicy: {dailyReportSameDay: false}, pets: [{petId: "a", name: "小米"}], dailyCareEntitlement: {enabled: true, finalReports: 1}};
+  const input = {shopId: "s", roomId: "r", recordDate: "2026-11-12", sessionIndex: 0, operatorName: "冒用名稱", values: {note: "照護正常"}};
+  const auth = {uid: "staff", token: {email: "staff@example.com"}};
+  docs.set("bookings/identity-shared", booking);
+  const shared = await complete({auth, data: {...input, bookingId: "identity-shared"}});
+  const record = docs.get("daily_care_records/" + shared.recordId);
+  assert.equal(record.reporterName, "小花");
+  assert.equal(record.createdByName, "小花");
+  assert.equal(JSON.stringify(record).includes("staff@example.com"), false);
+  assert.equal(docs.get("daily_care_records/" + shared.recordId + "/staff_only/reporter").operatorEmail, "staff@example.com");
+  docs.set("bookings/identity-pet", booking);
+  await manage({auth, data: {...input, bookingId: "identity-pet", mode: "publish", petId: "a", revision: 0}});
+  const petRecord = [...docs.values()].find((v) => v.bookingId === "identity-pet" && v.petReports);
+  assert.equal(petRecord.petReports.a.reporterName, "小花");
+  for (const uid of ["sales", "customer", "disabled"]) {
+    await assert.rejects(complete({auth: {uid}, data: {...input, bookingId: "identity-shared"}}), {code: "permission-denied"});
+    await assert.rejects(manage({auth: {uid}, data: {...input, bookingId: "identity-pet", mode: "publish", petId: "a", revision: 0}}), {code: "permission-denied"});
+  }
 });

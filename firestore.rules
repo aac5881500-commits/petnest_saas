@@ -5,6 +5,34 @@ rules_version = '2';
 service cloud.firestore {
 
   match /databases/{database}/documents {
+    match /account_security/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.get('petnestInspection', false) != true;
+    }
+
+
+    // Server-only security state. Applied to EVERY allow expression.
+    function securityStateValid(uid, preview) {
+      let state = get(/databases/$(database)/documents/account_security/$(uid)).data;
+      let slot = request.auth.token.get('petnestDevice', '');
+      let sid = request.auth.token.get('petnestSession', '');
+      return state.get('locked', false) != true
+        && state.get('recovering', false) != true
+        && (preview
+          ? request.auth.token.auth_time * 1000 > state.get('recoveredAt', 0)
+          : sid != '' && slot in ['phone', 'computer']
+            && state.get('sessions', {}).get(slot, {}).get('id', '') == sid);
+    }
+    function accountAccess() {
+      return request.auth == null || (
+        request.auth.token.get('petnestInspection', false) == true
+        ? !exists(/databases/$(database)/documents/account_security/7FNrECQeqAca9Vu8lBBzTSdcJcg1)
+          || securityStateValid('7FNrECQeqAca9Vu8lBBzTSdcJcg1', true)
+        : !exists(/databases/$(database)/documents/account_security/$(request.auth.uid))
+          || securityStateValid(request.auth.uid, false)
+      );
+    }
+
 
 
 
@@ -28,41 +56,41 @@ service cloud.firestore {
         && request.auth.token.get('petnestInspection', false) == true;
     }
     match /shops/{previewShopId}/{previewRest=**} {
-      allow read: if previewIdentity() && validPreview()
-        && previewGrant().shopId == previewShopId;
+      allow read: if accountAccess() && (previewIdentity() && validPreview()
+        && previewGrant().shopId == previewShopId);
     }
     match /{previewCollection}/{previewId} {
-      allow read: if previewIdentity() && validPreview()
+      allow read: if accountAccess() && (previewIdentity() && validPreview()
         && previewCollection in ['bookings', 'payments', 'daily_care_records',
           'daily_care_photos', 'reviews', 'action_logs', 'shop_members',
           'shop_notifications', 'shop_verify_requests', 'shop_change_requests',
           'platform_contact_requests', 'daycare_bookings',
           'shop_member_invites', 'shop_payment_requests', 'member_link_requests',
           'daily_care_photo_downloads', 'checkout_requests']
-        && resource.data.shopId == previewGrant().shopId;
+        && resource.data.shopId == previewGrant().shopId);
     }
     match /{previewCollection}/{previewId}/{previewSub}/{previewDoc}/{previewRest=**} {
-      allow read: if previewIdentity() && validPreview()
+      allow read: if accountAccess() && (previewIdentity() && validPreview()
         && previewCollection in ['bookings', 'daycare_bookings', 'payments',
           'reviews', 'platform_contact_requests', 'shop_verify_requests',
           'shop_change_requests']
-        && get(/databases/$(database)/documents/$(previewCollection)/$(previewId)).data.shopId == previewGrant().shopId;
+        && get(/databases/$(database)/documents/$(previewCollection)/$(previewId)).data.shopId == previewGrant().shopId);
     }
     match /daily_care_photo_downloads/{previewPhotoId} {
       // A valid selected-shop photo may legitimately have no download metadata yet.
-      allow get: if previewIdentity() && validPreview() && resource == null
-        && get(/databases/$(database)/documents/daily_care_photos/$(previewPhotoId)).data.shopId == previewGrant().shopId;
+      allow get: if accountAccess() && (previewIdentity() && validPreview() && resource == null
+        && get(/databases/$(database)/documents/daily_care_photos/$(previewPhotoId)).data.shopId == previewGrant().shopId);
     }
     match /user_profiles/{previewUid}/{previewRest=**} {
-      allow read: if previewIdentity() && validPreview()
-        && previewUid in previewGrant().allowedUserUids;
+      allow read: if accountAccess() && (previewIdentity() && validPreview()
+        && previewUid in previewGrant().allowedUserUids);
     }
     match /platform_policies/{previewPolicy} {
-      allow read: if previewIdentity() && validPreview();
+      allow read: if accountAccess() && (previewIdentity() && validPreview());
     }
     match /users/{previewUid}/{previewRest=**} {
-      allow read: if previewIdentity() && validPreview()
-        && previewUid in previewGrant().allowedUserUids;
+      allow read: if accountAccess() && (previewIdentity() && validPreview()
+        && previewUid in previewGrant().allowedUserUids);
     }
 
     // 🔐 登入判斷
@@ -288,7 +316,9 @@ function canManagePlatformMedia() {
 
       return signedIn()
 
-        && exists(/databases/$(database)/documents/shop_members/$(shopId + '_' + request.auth.uid));
+        && exists(/databases/$(database)/documents/shop_members/$(shopId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/shop_members/$(shopId + '_' + request.auth.uid)).data.shopId == shopId
+        && get(/databases/$(database)/documents/shop_members/$(shopId + '_' + request.auth.uid)).data.uid == request.auth.uid;
 
     }
 
@@ -322,13 +352,7 @@ function canManagePlatformMedia() {
 
 function canManagePointRedemptions(shopId) {
 
-  return signedIn()
-
-    && exists(
-
-      /databases/$(database)/documents/shop_members/$(shopId + '_' + request.auth.uid)
-
-    )
+  return isShopMember(shopId)
 
     && (
 
@@ -532,7 +556,17 @@ function hasShopPermissionKey(shopId, key) {
 
 
 
-function managerCanManageStaff(shopId) {
+function managerGrantValid(shopId, proposed, previous) {
+    let own = shopMemberData(shopId).permissions;
+    let disabled = {'convert_daycare_to_accommodation': false, 'manage_campaign_drafts': false, 'send_member_campaigns': false, 'view_member_campaigns': false, 'manage_members': false, 'edit_basic_info': false, 'edit_business_info': false, 'edit_media': false, 'manage_environment': false, 'manage_about': false, 'manage_frontend_content': false, 'manage_reviews': false, 'manage_devices': false, 'manage_addons': false, 'manage_modules': false, 'manage_bookings': false, 'manage_chat': false, 'manage_booking_settings': false, 'manage_room_dashboard': false, 'manage_room_types': false, 'manage_rooms': false, 'manage_payment_settings': false, 'manage_member_points': false, 'manage_point_redemptions': false, 'view_inventory': false, 'manage_inventory': false, 'receive_inventory': false, 'adjust_inventory': false, 'view_inventory_cost': false, 'manage_policy': false, 'view_store_orders': false, 'manage_store_products': false, 'manage_store_orders': false, 'manage_store_settings': false, 'view_reports': false, 'view_action_logs': false, 'view_daycare_bookings': false, 'manage_daycare_bookings': false, 'manage_daycare_settings': false, 'manage_daycare_pricing': false, 'adjust_daycare_price': false, 'manage_staff': false, 'view_platform_notices': false, 'contact_platform_support': false};
+    let requested = proposed.diff(disabled).changedKeys().union(proposed.diff(disabled).addedKeys());
+    let allowed = own.diff(disabled).changedKeys()
+      .union(previous.diff(disabled).changedKeys())
+      .union(previous.diff(disabled).addedKeys());
+    return proposed is map && previous is map && requested.hasOnly(allowed);
+  }
+
+  function managerCanManageStaff(shopId) {
 
   return isShopMember(shopId)
 
@@ -784,7 +818,7 @@ function canManageStoreSettings(shopId) {
 
     match /users/{uid} {
 
-      allow read: if isSelf(uid) || isRootAdmin() ||
+      allow read: if accountAccess() && (isSelf(uid) || isRootAdmin() ||
 
   (
 
@@ -792,33 +826,30 @@ function canManageStoreSettings(shopId) {
 
     && resource.data.shopIds is list
 
-    && resource.data.shopIds.hasAny([
+    && resource.data.shopIds.size() > 0
+    && isShopMember(resource.data.shopIds[0])
 
-      get(/databases/$(database)/documents/shop_members/$(resource.data.shopIds[0] + '_' + request.auth.uid)).data.shopId
+  ));
 
-    ])
-
-  );
-
-      allow create: if isRootAdmin() || (isSelf(uid)
+      allow create: if accountAccess() && (isRootAdmin() || (isSelf(uid)
         && (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
-          || !request.resource.data.keys().hasAny(['acceptedPlatformPolicyVersion', 'acceptedPlatformPolicyAt'])));
-      allow update: if isRootAdmin() || (isSelf(uid)
+          || !request.resource.data.keys().hasAny(['acceptedPlatformPolicyVersion', 'acceptedPlatformPolicyAt']))));
+      allow update: if accountAccess() && (isRootAdmin() || (isSelf(uid)
         && (request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
           || !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['acceptedPlatformPolicyVersion', 'acceptedPlatformPolicyAt'])));
+            .hasAny(['acceptedPlatformPolicyVersion', 'acceptedPlatformPolicyAt']))));
 
-      allow delete: if false;
+      allow delete: if accountAccess() && (false);
 
             // 🔔 使用者 FCM 推播 Token
 
 match /fcm_tokens/{tokenId} {
 
-  allow read: if isSelf(uid) || isRootAdmin();
+  allow read: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
 
 
-  allow create, update: if isSelf(uid)
+  allow create, update: if accountAccess() && (isSelf(uid)
 
     && request.resource.data.keys().hasOnly([
 
@@ -840,11 +871,11 @@ match /fcm_tokens/{tokenId} {
 
     && request.resource.data.platform is string
 
-    && request.resource.data.enabled is bool;
+    && request.resource.data.enabled is bool);
 
 
 
-  allow delete: if isSelf(uid) || isRootAdmin();
+  allow delete: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
 }
 
@@ -854,11 +885,11 @@ match /fcm_tokens/{tokenId} {
 
 match /policy_acceptances/{shopId} {
 
-  allow read: if isSelf(uid) || isRootAdmin() || isShopMember(shopId);
+  allow read: if accountAccess() && (isSelf(uid) || isRootAdmin() || isShopMember(shopId));
 
-  allow create, update: if isSelf(uid) || isRootAdmin();
+  allow create, update: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -868,9 +899,9 @@ match /policy_acceptances/{shopId} {
 
 match /platform_policy_acceptances/{policyId} {
 
-  allow read: if isSelf(uid) || isRootAdmin();
+  allow read: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
-  allow create, update: if isSelf(uid)
+  allow create, update: if accountAccess() && (isSelf(uid)
     && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
 
     && request.resource.data.uid == uid
@@ -879,9 +910,9 @@ match /platform_policy_acceptances/{policyId} {
 
     && request.resource.data.acceptedVersion is int
 
-    && request.resource.data.acceptedVersion > 0;
+    && request.resource.data.acceptedVersion > 0);
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -893,15 +924,15 @@ match /notification_settings/{settingId} {
 
 
 
-  allow read: if isSelf(uid) || isRootAdmin();
+  allow read: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
 
 
-  allow create, update: if isSelf(uid) || isRootAdmin();
+  allow create, update: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
 
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -913,11 +944,11 @@ match /notification_settings/{settingId} {
 
 match /user_profiles/{uid} {
 
-  allow read: if isSelf(uid) || isRootAdmin();
+  allow read: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
   allow create: if
 
-    isSelf(uid)
+    accountAccess() && (isSelf(uid)
 
     || isRootAdmin()
 
@@ -935,11 +966,11 @@ match /user_profiles/{uid} {
 
       && isShopMember(request.resource.data.shopIds[0])
 
-    );
+    ));
 
-  allow update: if isSelf(uid) || isRootAdmin();
+  allow update: if accountAccess() && (isSelf(uid) || isRootAdmin());
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 
 
@@ -949,7 +980,7 @@ match /pets/{petId} {
 
   allow read: if
 
-    isSelf(uid)
+    accountAccess() && (isSelf(uid)
 
     || isRootAdmin()
 
@@ -959,27 +990,16 @@ match /pets/{petId} {
 
       && isShopMember(resource.data.shopId)
 
-    );
+    ));
 
 
 
-  allow create, update, delete: if
-
-    isSelf(uid)
-
-    || isRootAdmin()
-
-    || (
-
-      signedIn()
-
-      && request.resource.data.createdFrom == 'admin'
-
+  allow create, update, delete: if accountAccess() && (isSelf(uid) || isRootAdmin()
+    || (signedIn() && request.resource.data.createdFrom == 'admin'
       && request.resource.data.shopId is string
-
       && isShopMember(request.resource.data.shopId)
-
-    );
+      && (resource == null || (resource.data.shopId == request.resource.data.shopId
+        && resource.data.createdFrom == 'admin'))));
 
 
 
@@ -989,7 +1009,7 @@ match /pets/{petId} {
 
     allow read: if
 
-      isSelf(uid)
+      accountAccess() && (isSelf(uid)
 
       || isRootAdmin()
 
@@ -1009,13 +1029,13 @@ match /pets/{petId} {
 
         )
 
-      );
+      ));
 
 
 
     allow create, update: if
 
-      isSelf(uid)
+      accountAccess() && (isSelf(uid)
 
       && answerShopId.size() > 0
 
@@ -1029,11 +1049,11 @@ match /pets/{petId} {
 
       && request.resource.data.formTitle is string
 
-      && request.resource.data.answers is list;
+      && request.resource.data.answers is list);
 
 
 
-    allow delete: if isSelf(uid);
+    allow delete: if accountAccess() && (isSelf(uid));
 
   }
 
@@ -1046,10 +1066,14 @@ match /pets/{petId} {
     // 🏪 店家成員根集合
 
 match /shop_members/{memberId} {
+  // 新受邀者可先查自己的正規文件是否存在；不能列出其他店員。
+  allow get: if accountAccess() && signedIn()
+    && memberId.matches('.*_' + request.auth.uid);
 
 
 
- allow read: if signedIn() &&
+
+ allow read: if accountAccess() && (signedIn() &&
 
   (
 
@@ -1069,7 +1093,7 @@ match /shop_members/{memberId} {
 
     )
 
-  );
+  ));
 
   // 建立店家成員：
 
@@ -1079,10 +1103,13 @@ match /shop_members/{memberId} {
 
   // 3. 受邀員工只能建立「自己的」成員資料
 
- allow create: if signedIn() &&
-
-  (
-
+ allow create: if accountAccess() && (signedIn()
+  && request.resource.data.shopId is string
+  && request.resource.data.uid is string
+  && request.resource.data.uid.size() > 0
+  && memberId == request.resource.data.shopId + '_' + request.resource.data.uid
+  && request.resource.data.role in ['owner', 'manager', 'staff']
+  && (
     isRootAdmin() ||
 
 
@@ -1106,6 +1133,7 @@ match /shop_members/{memberId} {
     (
 
       request.resource.data.shopId is string &&
+      request.resource.data.role in ['manager', 'staff'] &&
 
       isShopOwner(request.resource.data.shopId)
 
@@ -1140,15 +1168,19 @@ match /shop_members/{memberId} {
   inviteDoc(request.resource.data.shopId, request.resource.data.emailKey).role == request.resource.data.role &&
 
   inviteDoc(request.resource.data.shopId, request.resource.data.emailKey).permissions == request.resource.data.permissions
+  && request.resource.data.get('nickname', '') == inviteDoc(request.resource.data.shopId, request.resource.data.emailKey).get('nickname', '')
 
 )
 
-  );
+  ));
 
 
 
-  allow update: if isRootAdmin()
-
+  allow update: if accountAccess()
+    && request.resource.data.shopId == resource.data.shopId
+    && request.resource.data.uid == resource.data.uid
+    && memberId == resource.data.shopId + '_' + resource.data.uid
+    && (isRootAdmin()
     || (
 
       resource.data.shopId is string
@@ -1208,12 +1240,14 @@ match /shop_members/{memberId} {
       && request.resource.data.permissions.get('manage_payment_settings', false) != true
 
       && request.resource.data.permissions.get('manage_staff', false) != true
+      && managerGrantValid(resource.data.shopId, request.resource.data.permissions, resource.data.get('permissions', {}))
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'permissions', 'nickname', 'updatedAt'])
 
-    );
+    ));
 
 
 
-  allow delete: if isRootAdmin()
+  allow delete: if accountAccess() && (isRootAdmin()
 
     || (
 
@@ -1223,7 +1257,7 @@ match /shop_members/{memberId} {
 
       && resource.data.role != 'owner'
 
-    );
+    ));
 
 }
 
@@ -1233,7 +1267,7 @@ match /shop_members/{memberId} {
 
 match /shop_member_invites/{inviteId} {
 
-  allow read: if signedIn() && (
+  allow read: if accountAccess() && (signedIn() && (
 
     isRootAdmin()
 
@@ -1255,11 +1289,11 @@ match /shop_member_invites/{inviteId} {
 
     )
 
-  );
+  ));
 
 
 
-  allow create: if signedIn() &&
+  allow create: if accountAccess() && (signedIn() &&
 
     (
 
@@ -1288,14 +1322,15 @@ match /shop_member_invites/{inviteId} {
         request.resource.data.permissions.get('manage_payment_settings', false) != true &&
 
         request.resource.data.permissions.get('manage_staff', false) != true
+        && managerGrantValid(request.resource.data.shopId, request.resource.data.permissions, {})
 
       )
 
-    );
+    ));
 
 
 
- allow update, delete: if signedIn() &&
+ allow update, delete: if accountAccess() && (signedIn() &&
 
   (
 
@@ -1309,27 +1344,28 @@ match /shop_member_invites/{inviteId} {
 
     )
 
-  );
+  ));
 
 
 
-allow update: if signedIn() &&
+allow update: if accountAccess() && (signedIn() &&
 
   request.resource.data.status == 'accepted' &&
 
   resource.data.status == 'pending' &&
 
-  resource.data.emailKey == request.auth.token.email.lower();
+  resource.data.emailKey == request.auth.token.email.lower()
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
 
 
 
-allow delete: if signedIn() &&
+allow delete: if accountAccess() && (signedIn() &&
 
   resource.data.shopId is string &&
 
   managerCanManageStaff(resource.data.shopId) &&
 
-  resource.data.role == 'staff';
+  resource.data.role == 'staff');
 
 }
 
@@ -1509,12 +1545,12 @@ function shopText(data, field) {
 
 
     // Server-owned sharing configuration, hashed index, throttling and access grants.
-    match /shop_sharing/{id} { allow read, write: if false; }
-    match /shop_share_keys/{id} { allow read, write: if false; }
-    match /shop_share_limits/{id} { allow read, write: if false; }
-    match /shop_share_access/{shopId}/users/{uid} { allow read, write: if false; }
-    match /shop_binding_transfers/{id} { allow read, write: if false; }
-    match /shop_customer_bindings/{uid} { allow read, write: if false; }
+    match /shop_sharing/{id} { allow read, write: if accountAccess() && (false); }
+    match /shop_share_keys/{id} { allow read, write: if accountAccess() && (false); }
+    match /shop_share_limits/{id} { allow read, write: if accountAccess() && (false); }
+    match /shop_share_access/{shopId}/users/{uid} { allow read, write: if accountAccess() && (false); }
+    match /shop_binding_transfers/{id} { allow read, write: if accountAccess() && (false); }
+    match /shop_customer_bindings/{uid} { allow read, write: if accountAccess() && (false); }
     match /shops/{shopId} {
       match /internal_handover_notes/{bookingId} {
         function bookingPath() {
@@ -1538,18 +1574,18 @@ function shopText(data, field) {
             && data.updatedAt == request.time && data.updatedByUid == request.auth.uid
             && data.updatedByEmail == request.auth.token.get('email', '');
         }
-        allow get: if mayReadNote();
-        allow create: if mayReadNote() && !order().get('settlementLocked', false)
-          && validNote(request.resource.data) && request.resource.data.revision == 1;
-        allow update: if mayReadNote() && !order().get('settlementLocked', false)
+        allow get: if accountAccess() && (mayReadNote());
+        allow create: if accountAccess() && (mayReadNote() && !order().get('settlementLocked', false)
+          && validNote(request.resource.data) && request.resource.data.revision == 1);
+        allow update: if accountAccess() && (mayReadNote() && !order().get('settlementLocked', false)
           && validNote(request.resource.data)
-          && request.resource.data.revision == resource.data.get('revision', 0) + 1;
+          && request.resource.data.revision == resource.data.get('revision', 0) + 1);
 
         match /history/{entryId} {
-          allow read: if mayReadNote();
-          allow create: if mayReadNote() && !order().get('settlementLocked', false)
+          allow read: if accountAccess() && (mayReadNote());
+          allow create: if accountAccess() && (mayReadNote() && !order().get('settlementLocked', false)
             && validNote(request.resource.data)
-            && getAfter(/databases/$(database)/documents/shops/$(shopId)/internal_handover_notes/$(bookingId)).data == request.resource.data;
+            && getAfter(/databases/$(database)/documents/shops/$(shopId)/internal_handover_notes/$(bookingId)).data == request.resource.data);
         }
       }
       // Private monthly ledger: never expose salary to shop staff.
@@ -1557,8 +1593,8 @@ function shopText(data, field) {
         function ownerLedgerAccess() {
           return isShopOwner(shopId) || isShopOwnerUid(shopId);
         }
-        allow read, delete: if ownerLedgerAccess();
-        allow create, update: if ownerLedgerAccess()
+        allow read, delete: if accountAccess() && (ownerLedgerAccess());
+        allow create, update: if accountAccess() && (ownerLedgerAccess()
           && month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
           && request.resource.data.keys().hasAll(['kind', 'name', 'amount', 'note', 'updatedAt'])
           && request.resource.data.keys().hasOnly(['kind', 'name', 'amount', 'note', 'updatedAt'])
@@ -1568,7 +1604,7 @@ function shopText(data, field) {
           && request.resource.data.amount is int
           && request.resource.data.amount > 0 && request.resource.data.amount <= 999999999
           && request.resource.data.note is string && request.resource.data.note.size() <= 300
-          && request.resource.data.updatedAt == request.time;
+          && request.resource.data.updatedAt == request.time);
       }
 
       function hasCustomerShopBinding() {
@@ -1604,9 +1640,9 @@ function shopText(data, field) {
       }
       match /service_modules/{module} {
 
-        allow read: if serviceModuleValid(module) && canReadShopFront();
+        allow read: if accountAccess() && (serviceModuleValid(module) && canReadShopFront());
 
-        allow create, update: if serviceModuleValid(module) && canConfigurePetServices()
+        allow create, update: if accountAccess() && (serviceModuleValid(module) && canConfigurePetServices()
 
           && request.resource.data.keys().hasOnly(['acceptedSpecies','enabled','notice','days','opens','closes','advanceDays','services','staff','updatedAt'])
 
@@ -1640,9 +1676,9 @@ function shopText(data, field) {
 
           && request.resource.data.staff is map && request.resource.data.staff.size() <= 100
 
-          && request.resource.data.updatedAt == request.time;
+          && request.resource.data.updatedAt == request.time);
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -1802,32 +1838,32 @@ function shopText(data, field) {
             || (before == 'confirmed' && after in ['arrived','cancelled'])
             || (before == 'arrived' && after == 'completed');
         }
-        allow read: if canOperatePetServices() || (signedIn() && resource.data.userId == request.auth.uid);
-        allow create: if signedIn() && validApplication(request.resource.data) && validServiceSelection(request.resource.data);
-        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        allow read: if accountAccess() && (canOperatePetServices() || (signedIn() && resource.data.userId == request.auth.uid));
+        allow create: if accountAccess() && (signedIn() && validApplication(request.resource.data) && validServiceSelection(request.resource.data));
+        allow update: if accountAccess() && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
           && request.resource.data.updatedAt == request.time
           && validServiceTransition()
           && (canOperatePetServices() || (signedIn() && resource.data.userId == request.auth.uid
-              && request.resource.data.status == 'cancelled' && resource.data.status in ['pending','confirmed']));
-        allow delete: if false;
+              && request.resource.data.status == 'cancelled' && resource.data.status in ['pending','confirmed'])));
+        allow delete: if accountAccess() && (false);
         match /records/{recordId} {
-          allow read: if canOperatePetServices();
-          allow create: if canOperatePetServices()
+          allow read: if accountAccess() && (canOperatePetServices());
+          allow create: if accountAccess() && (canOperatePetServices()
             && exists(/databases/$(database)/documents/shops/$(shopId)/service_requests/$(requestId))
             && request.resource.data.keys().hasOnly(['note','authorId','createdAt'])
             && request.resource.data.authorId == request.auth.uid
             && request.resource.data.note is string && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 3000
-            && request.resource.data.createdAt == request.time;
-          allow update, delete: if false;
+            && request.resource.data.createdAt == request.time);
+          allow update, delete: if accountAccess() && (false);
         }
       }
 
 
-      allow get: if canReadShopFront();
-      allow list: if resource.data.get('isPublic', false) == true
+      allow get: if accountAccess() && (canReadShopFront());
+      allow list: if accountAccess() && (resource.data.get('isPublic', false) == true
         || (signedIn() && resource.data.get('ownerUid', '') == request.auth.uid)
         || isRootAdmin() || hasPlatformPermission('view_shops')
-        || isShopMember(shopId) || isShopOwnerUid(shopId);
+        || isShopMember(shopId) || isShopOwnerUid(shopId));
 
 
 
@@ -1881,9 +1917,9 @@ function shopText(data, field) {
 
 
 
-      allow create: if false;
+      allow create: if accountAccess() && (false);
 
-      allow update: if shopCommercialUnchanged() && isRootAdmin()
+      allow update: if accountAccess() && request.resource.data.get('linePaySetting', {}) == resource.data.get('linePaySetting', {}) && (shopCommercialUnchanged() && isRootAdmin()
 
   ||
 
@@ -2049,11 +2085,20 @@ function shopText(data, field) {
 
     ])
 
+    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'bankName', 'accountName', 'accountNumber', 'paymentMethods',
+      'depositEnabled', 'depositType', 'depositValue', 'depositAmount',
+      'depositBase', 'depositExpireHours'
+    ]) || isShopOwner(shopId) || isShopOwnerUid(shopId))
+    && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+      'name', 'licenseNumber', 'taxId', 'phone', 'city', 'district', 'address',
+      'lineUrl', 'igUrl', 'fbUrl', 'showTaxId', 'bankName', 'accountName', 'accountNumber'
+    ])
     && shopSensitiveProfileUnchanged()
 
-  );
+  ));
 
-      allow delete: if false;
+      allow delete: if accountAccess() && (false);
 
 
 
@@ -2061,9 +2106,9 @@ function shopText(data, field) {
 
       match /shop_members/{uid} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow create, update, delete: if isShopOwner(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopOwner(shopId) || isRootAdmin());
 
       }
 
@@ -2115,15 +2160,15 @@ function shopText(data, field) {
 
 
 
-        allow read: if isRootAdmin()
+        allow read: if accountAccess() && (isRootAdmin()
 
           || canAccessShopChat()
 
-          || isCustomerThreadOwner();
+          || isCustomerThreadOwner());
 
 
 
-        allow create: if signedIn()
+        allow create: if accountAccess() && (signedIn()
 
           && request.resource.data.shopId == shopId
 
@@ -2137,11 +2182,11 @@ function shopText(data, field) {
 
             || isRootAdmin()
 
-          );
+          ));
 
 
 
-        allow update: if signedIn()
+        allow update: if accountAccess() && (signedIn()
 
           && request.resource.data.shopId == resource.data.shopId
 
@@ -2155,25 +2200,25 @@ function shopText(data, field) {
 
             || isRootAdmin()
 
-          );
+          ));
 
 
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
 
 
         match /messages/{messageId} {
 
-          allow read: if isRootAdmin()
+          allow read: if accountAccess() && (isRootAdmin()
 
             || canAccessShopChat()
 
-            || (signedIn() && request.auth.uid == threadId);
+            || (signedIn() && request.auth.uid == threadId));
 
 
 
-          allow create: if signedIn()
+          allow create: if accountAccess() && (signedIn()
 
             && request.resource.data.senderUid == request.auth.uid
 
@@ -2201,11 +2246,11 @@ function shopText(data, field) {
 
               || isRootAdmin()
 
-            );
+            ));
 
 
 
-          allow update, delete: if false;
+          allow update, delete: if accountAccess() && (false);
 
         }
 
@@ -2221,7 +2266,7 @@ match /members/{uid} {
 
   // 店家成員、平台管理員，或會員本人可以讀取
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
@@ -2231,7 +2276,7 @@ match /members/{uid} {
 
       || request.auth.uid == uid
 
-    );
+    ));
 
 
 
@@ -2239,7 +2284,7 @@ match /members/{uid} {
 
   // 一般會員只能建立自己的會員快取
 
-  allow create: if signedIn() &&
+  allow create: if accountAccess() && (signedIn() &&
 
     (
 
@@ -2261,7 +2306,7 @@ match /members/{uid} {
 
       )
 
-    );
+    ));
 
 
 
@@ -2269,7 +2314,7 @@ match /members/{uid} {
 
   // 一般會員只能更新自己的基本資料與同步欄位
 
-  allow update: if signedIn() &&
+  allow update: if accountAccess() && (signedIn() &&
 
     (
 
@@ -2329,13 +2374,13 @@ match /members/{uid} {
 
       )
 
-    );
+    ));
 
 
 
   // 只有店家成員或平台管理員可以刪除
 
-  allow delete: if signedIn() &&
+  allow delete: if accountAccess() && (signedIn() &&
 
     (
 
@@ -2343,7 +2388,7 @@ match /members/{uid} {
 
       || isRootAdmin()
 
-    );
+    ));
 
 
 
@@ -2353,7 +2398,7 @@ match /members/{uid} {
 
 
 
-    allow read: if signedIn() &&
+    allow read: if accountAccess() && (signedIn() &&
 
       (
 
@@ -2363,11 +2408,11 @@ match /members/{uid} {
 
         || request.auth.uid == uid
 
-      );
+      ));
 
 
 
-    allow create, update: if signedIn() &&
+    allow create, update: if accountAccess() && (signedIn() &&
 
       (
 
@@ -2377,11 +2422,11 @@ match /members/{uid} {
 
         || request.auth.uid == uid
 
-      );
+      ));
 
 
 
-    allow delete: if signedIn() &&
+    allow delete: if accountAccess() && (signedIn() &&
 
       (
 
@@ -2389,7 +2434,7 @@ match /members/{uid} {
 
         || isRootAdmin()
 
-      );
+      ));
 
   }
 
@@ -2401,9 +2446,9 @@ match /members/{uid} {
 
       match /room_types/{roomTypeId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
       }
 
@@ -2413,9 +2458,9 @@ match /members/{uid} {
 
       match /rooms/{roomId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
       }
 
@@ -2425,11 +2470,11 @@ match /members/{uid} {
 
 match /devices/{deviceId} {
 
-  allow read: if isShopMember(shopId) || isRootAdmin();
+  allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
 
 
-  allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+  allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
 }
 
@@ -2443,23 +2488,23 @@ match /devices/{deviceId} {
 
 match /camera_access_requests/{requestId} {
 
-  allow read: if signedIn()
+  allow read: if accountAccess() && (signedIn()
 
-    && resource.data.userId == request.auth.uid;
+    && resource.data.userId == request.auth.uid);
 
 
 
-  allow read: if isRootAdmin()
+  allow read: if accountAccess() && (isRootAdmin()
 
     || isShopOwner(shopId)
 
     || isShopOwnerUid(shopId)
 
-    || hasShopPermissionKey(shopId, 'manage_devices');
+    || hasShopPermissionKey(shopId, 'manage_devices'));
 
 
 
-  allow create, update, delete: if false;
+  allow create, update, delete: if accountAccess() && (false);
 
 }
 
@@ -2469,7 +2514,7 @@ match /camera_access_requests/{requestId} {
 
 match /camera_access_slots/{slotId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -2479,9 +2524,9 @@ match /camera_access_slots/{slotId} {
 
 match /room_calendar/{calendarId} {
 
-  allow read: if canReadRoomCalendar(shopId);
+  allow read: if accountAccess() && (canReadRoomCalendar(shopId));
 
-  allow create, update, delete: if canWriteRoomCalendar(shopId);
+  allow create, update, delete: if accountAccess() && (canWriteRoomCalendar(shopId));
 
 }
 
@@ -2489,9 +2534,9 @@ match /room_calendar/{calendarId} {
 
       match /addons/{addonId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
       }
 
@@ -2513,7 +2558,7 @@ match /custom_forms/{formId} {
 
   allow read: if
 
-    formId in ['pet_profile', 'booking_submit', 'admin_create']
+    accountAccess() && (formId in ['pet_profile', 'booking_submit', 'admin_create']
 
     && (
 
@@ -2531,7 +2576,7 @@ match /custom_forms/{formId} {
 
       )
 
-    );
+    ));
 
 
 
@@ -2539,7 +2584,7 @@ match /custom_forms/{formId} {
 
   allow create: if
 
-    formId in ['pet_profile', 'booking_submit', 'admin_create']
+    accountAccess() && (formId in ['pet_profile', 'booking_submit', 'admin_create']
 
     && (
 
@@ -2571,7 +2616,7 @@ match /custom_forms/{formId} {
 
     && request.resource.data.createdAt is timestamp
 
-    && request.resource.data.updatedAt is timestamp;
+    && request.resource.data.updatedAt is timestamp);
 
 
 
@@ -2579,7 +2624,7 @@ match /custom_forms/{formId} {
 
   allow update: if
 
-    formId in ['pet_profile', 'booking_submit', 'admin_create']
+    accountAccess() && (formId in ['pet_profile', 'booking_submit', 'admin_create']
 
     && (
 
@@ -2617,11 +2662,11 @@ match /custom_forms/{formId} {
 
     && request.resource.data.sections is list
 
-    && request.resource.data.updatedAt is timestamp;
+    && request.resource.data.updatedAt is timestamp);
 
 
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -2647,11 +2692,11 @@ match /special_date_surcharges/{surchargeId} {
 
   allow read: if
 
-    isRootAdmin()
+    accountAccess() && (isRootAdmin()
 
     || isShopMember(shopId)
 
-    || resource.data.enabled == true;
+    || resource.data.enabled == true);
 
 
 
@@ -2659,7 +2704,7 @@ match /special_date_surcharges/{surchargeId} {
 
   allow create: if
 
-    (isRootAdmin() || isShopMember(shopId))
+    accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
     && request.resource.data.shopId == shopId
 
@@ -2677,7 +2722,7 @@ match /special_date_surcharges/{surchargeId} {
 
 && request.resource.data.allowCoupon is bool
 
-&& request.resource.data.roomTypeIds is list;
+&& request.resource.data.roomTypeIds is list);
 
 
 
@@ -2687,7 +2732,7 @@ match /special_date_surcharges/{surchargeId} {
 
   allow update: if
 
-    (isRootAdmin() || isShopMember(shopId))
+    accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
     && resource.data.shopId == shopId
 
@@ -2707,7 +2752,7 @@ match /special_date_surcharges/{surchargeId} {
 
 && request.resource.data.allowCoupon is bool
 
-&& request.resource.data.roomTypeIds is list;
+&& request.resource.data.roomTypeIds is list);
 
   // 店家可刪除設定。
 
@@ -2715,9 +2760,9 @@ match /special_date_surcharges/{surchargeId} {
 
   allow delete: if
 
-    isRootAdmin()
+    accountAccess() && (isRootAdmin()
 
-    || isShopMember(shopId);
+    || isShopMember(shopId));
 
 }
 
@@ -2737,11 +2782,11 @@ match /discount_campaigns/{campaignId} {
 
   allow read: if
 
-    isRootAdmin()
+    accountAccess() && (isRootAdmin()
 
     || isShopMember(shopId)
 
-    || resource.data.enabled == true;
+    || resource.data.enabled == true);
 
 
 
@@ -2749,7 +2794,7 @@ match /discount_campaigns/{campaignId} {
 
   allow create: if
 
-    (isRootAdmin() || isShopMember(shopId))
+    accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
     && request.resource.data.shopId == shopId
 
@@ -2797,7 +2842,7 @@ match /discount_campaigns/{campaignId} {
 
     && request.resource.data.allowCouponTogether is bool
 
-    && request.resource.data.roomTypeIds is list;
+    && request.resource.data.roomTypeIds is list);
 
 
 
@@ -2807,7 +2852,7 @@ match /discount_campaigns/{campaignId} {
 
   allow update: if
 
-    (isRootAdmin() || isShopMember(shopId))
+    accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
     && resource.data.shopId == shopId
 
@@ -2853,13 +2898,13 @@ match /discount_campaigns/{campaignId} {
 
     && request.resource.data.allowCouponTogether is bool
 
-    && request.resource.data.roomTypeIds is list;
+    && request.resource.data.roomTypeIds is list);
 
 
 
   // 目前尚未接訂單使用紀錄，因此先允許店家刪除
 
-  allow delete: if isRootAdmin() || isShopMember(shopId);
+  allow delete: if accountAccess() && (isRootAdmin() || isShopMember(shopId));
 
 }
 
@@ -2893,9 +2938,9 @@ match /discount_campaigns/{campaignId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
-          || isShopMember(shopId);
+          || isShopMember(shopId));
 
 
 
@@ -2903,7 +2948,7 @@ match /discount_campaigns/{campaignId} {
 
         allow create: if
 
-          (isRootAdmin() || isShopMember(shopId))
+          accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
           && request.resource.data.shopId == shopId
 
@@ -3047,7 +3092,7 @@ match /discount_campaigns/{campaignId} {
 
           && request.resource.data.createdAt is timestamp
 
-          && request.resource.data.updatedAt is timestamp;
+          && request.resource.data.updatedAt is timestamp);
 
 
 
@@ -3057,7 +3102,7 @@ match /discount_campaigns/{campaignId} {
 
         allow update: if
 
-          (isRootAdmin() || isShopMember(shopId))
+          accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
           && resource.data.shopId == shopId
 
@@ -3207,7 +3252,7 @@ match /discount_campaigns/{campaignId} {
 
           && request.resource.data.updatedBy is string
 
-          && request.resource.data.updatedAt is timestamp;
+          && request.resource.data.updatedAt is timestamp);
 
 
 
@@ -3215,9 +3260,9 @@ match /discount_campaigns/{campaignId} {
 
         allow delete: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
-          || isShopMember(shopId);
+          || isShopMember(shopId));
 
       }
 
@@ -3231,7 +3276,7 @@ match /discount_campaigns/{campaignId} {
 
         allow read: if
 
-  isRootAdmin()
+  accountAccess() && (isRootAdmin()
 
   || isShopMember(shopId)
 
@@ -3243,7 +3288,7 @@ match /discount_campaigns/{campaignId} {
 
     && resource.data.userId == request.auth.uid
 
-  );
+  ));
 
 
 
@@ -3257,7 +3302,7 @@ match /discount_campaigns/{campaignId} {
 
         allow create: if
 
-          (
+          accountAccess() && ((
 
             (isRootAdmin() || isShopMember(shopId))
 
@@ -3399,253 +3444,7 @@ match /discount_campaigns/{campaignId} {
 
             && request.resource.data.usedBookingId == ''
 
-          )
-
-
-
-          ||
-
-
-
-          (
-
-            signedIn()
-
-
-
-            // 優惠券必須屬於登入會員本人
-
-            && request.resource.data.shopId == shopId
-
-            && request.resource.data.userId == request.auth.uid
-
-
-
-            // 會員只能建立點數兌換券
-
-            && request.resource.data.source == 'pointsExchange'
-
-            && request.resource.data.status == 'available'
-
-
-
-            // 必須綁定兌換商品
-
-            && request.resource.data.pointRewardId is string
-
-            && request.resource.data.pointRewardId.size() > 0
-
-
-
-            // 發券人必須是會員本人
-
-            && request.resource.data.issuedBy == request.auth.uid
-
-            && request.resource.data.issuedReason == '會員使用點數兌換'
-
-
-
-            // 必須是尚未使用的新優惠券
-
-            && request.resource.data.usedCount == 0
-
-            && request.resource.data.usedBookingId == ''
-
-            && request.resource.data.usedAt == null
-
-            && request.resource.data.revokedBy == ''
-
-            && request.resource.data.revokedReason == ''
-
-            && request.resource.data.revokedAt == null
-
-
-
-            // 兌換商品必須存在並且已開放
-
-            && get(
-
-              /databases/$(database)/documents/shops/$(shopId)
-
-              /point_rewards/$(request.resource.data.pointRewardId)
-
-            ).data.enabled == true
-
-
-
-            // 優惠券內容必須與兌換商品一致
-
-            && request.resource.data.name
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.name
-
-
-
-            && request.resource.data.description
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.description
-
-
-
-            && request.resource.data.type
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.couponType
-
-
-
-            && request.resource.data.applyTarget
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.applyTarget
-
-
-
-            && request.resource.data.discountValue
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.discountValue
-
-
-
-            && request.resource.data.minimumAmount
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.minimumAmount
-
-
-
-            && request.resource.data.maximumDiscountAmount
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.maximumDiscountAmount
-
-
-
-            && request.resource.data.freeStayNights
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.freeStayNights
-
-
-
-            && request.resource.data.serviceId
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.serviceId
-
-
-
-            && request.resource.data.serviceName
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.serviceName
-
-
-
-            && request.resource.data.roomTypeIds
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.roomTypeIds
-
-
-
-            && request.resource.data.usageLimit
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.usageLimit
-
-
-
-            && request.resource.data.pointsCost
-
-              == get(
-
-                /databases/$(database)/documents/shops/$(shopId)
-
-                /point_rewards/$(request.resource.data.pointRewardId)
-
-              ).data.pointsCost
-
-
-
-            // 基本欄位格式檢查
-
-            && request.resource.data.pointsCost is int
-
-            && request.resource.data.pointsCost > 0
-
-            && request.resource.data.usageLimit is int
-
-            && request.resource.data.usageLimit > 0
-
-            && request.resource.data.createdAt is timestamp
-
-            && request.resource.data.updatedAt is timestamp
-
-          );
+          ) );
 
 
 
@@ -3659,7 +3458,7 @@ match /discount_campaigns/{campaignId} {
 
 allow update: if
 
-  (
+  accountAccess() && ((
 
     // 平台或店家人員更新
 
@@ -3791,13 +3590,13 @@ allow update: if
 
     && request.resource.data.createdAt == resource.data.createdAt
 
-  );
+  ));
 
 
 
         // 優惠券需保留使用紀錄，不允許直接刪除
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -3823,11 +3622,11 @@ allow update: if
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopMember(shopId)
 
-          || resource.data.enabled == true;
+          || resource.data.enabled == true);
 
 
 
@@ -3835,7 +3634,7 @@ allow update: if
 
         allow create: if
 
-          (isRootAdmin() || isShopMember(shopId))
+          accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
           && request.resource.data.shopId == shopId
 
@@ -3965,7 +3764,7 @@ allow update: if
 
           && request.resource.data.sortOrder is int
 
-          && request.resource.data.createdBy == request.auth.uid;
+          && request.resource.data.createdBy == request.auth.uid);
 
 
 
@@ -3981,7 +3780,7 @@ allow update: if
 
         allow update: if
 
-          (
+          accountAccess() && ((
 
             (isRootAdmin() || isShopMember(shopId))
 
@@ -4257,7 +4056,7 @@ allow update: if
 
             && request.resource.data.updatedAt is timestamp
 
-          );
+          ));
 
 
 
@@ -4265,9 +4064,9 @@ allow update: if
 
         allow delete: if
 
-          (isRootAdmin() || isShopMember(shopId))
+          accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
-          && resource.data.exchangedCount == 0;
+          && resource.data.exchangedCount == 0);
 
                   // 👤 會員兌換次數紀錄
 
@@ -4285,11 +4084,11 @@ allow update: if
 
           allow read: if
 
-            isRootAdmin()
+            accountAccess() && (isRootAdmin()
 
             || isShopMember(shopId)
 
-            || isSelf(userId);
+            || isSelf(userId));
 
 
 
@@ -4297,7 +4096,7 @@ allow update: if
 
                     allow create: if
 
-            isSelf(userId)
+            accountAccess() && (isSelf(userId)
 
             && request.resource.data.shopId == shopId
 
@@ -4335,7 +4134,7 @@ allow update: if
 
             && request.resource.data.updatedAt is timestamp
 
-            && request.resource.data.createdAt is timestamp;
+            && request.resource.data.createdAt is timestamp);
 
 
 
@@ -4345,7 +4144,7 @@ allow update: if
 
           allow update: if
 
-            (
+            accountAccess() && ((
 
               isSelf(userId)
 
@@ -4487,13 +4286,13 @@ allow update: if
 
               && request.resource.data.updatedAt is timestamp
 
-            );
+            ));
 
 
 
           // 兌換次數紀錄不可刪除
 
-          allow delete: if false;
+          allow delete: if accountAccess() && (false);
 
         }
 
@@ -4519,7 +4318,7 @@ allow update: if
 
         allow read: if
 
-  isRootAdmin()
+  accountAccess() && (isRootAdmin()
 
   || canManagePointRedemptions(shopId)
 
@@ -4531,7 +4330,7 @@ allow update: if
 
     && resource.data.userId == request.auth.uid
 
-  );
+  ));
 
 
 
@@ -4539,135 +4338,7 @@ allow update: if
 
         // 只能替自己建立「待領取」紀錄。
 
-        allow create: if
-
-          signedIn()
-
-
-
-          // 必須是登入會員自己的兌換紀錄
-
-          && request.resource.data.shopId == shopId
-
-          && request.resource.data.userId == request.auth.uid
-
-
-
-          // 必須綁定點數商品
-
-          && request.resource.data.rewardId is string
-
-          && request.resource.data.rewardId.size() > 0
-
-
-
-          // 商品必須存在、已啟用，而且是實體商品
-
-          && get(
-
-            /databases/$(database)/documents/shops/$(shopId)
-
-            /point_rewards/$(request.resource.data.rewardId)
-
-          ).data.enabled == true
-
-
-
-          && get(
-
-            /databases/$(database)/documents/shops/$(shopId)
-
-            /point_rewards/$(request.resource.data.rewardId)
-
-          ).data.fulfillmentType == 'physicalProduct'
-
-
-
-          // 商品名稱與扣除點數必須符合商城設定
-
-          && request.resource.data.rewardName
-
-            == get(
-
-              /databases/$(database)/documents/shops/$(shopId)
-
-              /point_rewards/$(request.resource.data.rewardId)
-
-            ).data.name
-
-
-
-          && request.resource.data.pointsCost
-
-            == get(
-
-              /databases/$(database)/documents/shops/$(shopId)
-
-              /point_rewards/$(request.resource.data.rewardId)
-
-            ).data.pointsCost
-
-
-
-          // 點數計算必須正確
-
-          && request.resource.data.pointsCost is int
-
-          && request.resource.data.pointsCost > 0
-
-          && request.resource.data.balanceBefore is int
-
-          && request.resource.data.balanceAfter is int
-
-          && request.resource.data.balanceAfter >= 0
-
-          && request.resource.data.balanceAfter
-
-            == request.resource.data.balanceBefore
-
-              - request.resource.data.pointsCost
-
-
-
-          // 新建立紀錄只能是待領取
-
-          && request.resource.data.status == 'pendingPickup'
-
-
-
-          // 必須產生領取碼
-
-          && request.resource.data.pickupCode is string
-
-          && request.resource.data.pickupCode.size() > 0
-
-
-
-          // 新紀錄不得直接變成已領取、取消或已退點
-
-          && request.resource.data.pickedUpBy == ''
-
-          && request.resource.data.pickedUpAt == null
-
-          && request.resource.data.cancelledBy == ''
-
-          && request.resource.data.cancelledAt == null
-
-          && request.resource.data.cancelReason == ''
-
-          && request.resource.data.pointsRefunded == false
-
-          && request.resource.data.pointsRefundedBy == ''
-
-          && request.resource.data.pointsRefundedAt == null
-
-
-
-          // 時間欄位
-
-          && request.resource.data.createdAt is timestamp
-
-          && request.resource.data.updatedAt is timestamp;
+        allow create: if false;
 
 
 
@@ -4679,61 +4350,27 @@ allow update: if
 
         // 3. 標記過期
 
-        allow update: if
-
-  (isRootAdmin() || canManagePointRedemptions(shopId))
-
-
-
-          // 不可更換店家與會員
-
-          && request.resource.data.shopId == resource.data.shopId
-
-          && request.resource.data.userId == resource.data.userId
-
-
-
-          // 不可修改原始商品及扣點資料
-
-          && request.resource.data.rewardId == resource.data.rewardId
-
-          && request.resource.data.rewardName == resource.data.rewardName
-
-          && request.resource.data.pointsCost == resource.data.pointsCost
-
-          && request.resource.data.balanceBefore == resource.data.balanceBefore
-
-          && request.resource.data.balanceAfter == resource.data.balanceAfter
-
-          && request.resource.data.pickupCode == resource.data.pickupCode
-
-          && request.resource.data.createdAt == resource.data.createdAt
-
-
-
-          // 狀態只能使用合法值
-
-          && request.resource.data.status in [
-
-            'pendingPickup',
-
-            'pickedUp',
-
-            'cancelled',
-
-            'expired'
-
-          ]
-
-
-
-          && request.resource.data.updatedAt is timestamp;
+        allow update: if accountAccess() && (isRootAdmin() || canManagePointRedemptions(shopId))
+  && resource.data.shopId == shopId
+  && resource.data.status == 'pendingPickup'
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+    'status', 'pickedUpBy', 'pickedUpAt', 'updatedAt'
+  ])
+  && request.resource.data.updatedAt == request.time
+  && ((request.resource.data.status == 'pickedUp'
+      && request.resource.data.pickedUpBy == request.auth.uid
+      && request.resource.data.pickedUpAt == request.time
+      && (resource.data.get('expireAt', null) == null || request.time < resource.data.expireAt))
+    || (request.resource.data.status == 'expired'
+      && resource.data.get('expireAt', null) is timestamp
+      && request.time >= resource.data.expireAt
+      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pickedUpBy','pickedUpAt'])));
 
 
 
         // 核銷與點數帳務紀錄不能直接刪除
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -4747,21 +4384,17 @@ allow update: if
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopMember(shopId)
 
-          || isSelf(userId);
+          || isSelf(userId));
 
 
 
         // 點數帳戶只能由店家成員或平台管理員建立
 
-        allow create: if
-
-          isRootAdmin()
-
-          || isShopMember(shopId);
+        allow create: if false;
 
 
 
@@ -4777,91 +4410,13 @@ allow update: if
 
         // 3. 其他累積點數不可被修改
 
-        allow update: if
-
-          isRootAdmin()
-
-          || isShopMember(shopId)
-
-          || (
-
-            isSelf(userId)
-
-
-
-            && resource.data.shopId == shopId
-
-            && resource.data.userId == request.auth.uid
-
-
-
-            && request.resource.data.shopId
-
-              == resource.data.shopId
-
-            && request.resource.data.userId
-
-              == resource.data.userId
-
-            && request.resource.data.createdAt
-
-              == resource.data.createdAt
-
-
-
-            && request.resource.data.currentPoints >= 0
-
-            && request.resource.data.currentPoints
-
-              < resource.data.currentPoints
-
-
-
-            && request.resource.data.totalUsedPoints
-
-              == resource.data.totalUsedPoints
-
-                + (
-
-                  resource.data.currentPoints
-
-                  - request.resource.data.currentPoints
-
-                )
-
-
-
-            && request.resource.data.totalEarnedPoints
-
-              == resource.data.totalEarnedPoints
-
-            && request.resource.data.totalExpiredPoints
-
-              == resource.data.totalExpiredPoints
-
-
-
-            && request.resource.data.lastEarnedAt
-
-              == resource.data.lastEarnedAt
-
-            && request.resource.data.lastExpiredAt
-
-              == resource.data.lastExpiredAt
-
-
-
-            && request.resource.data.lastUsedAt is timestamp
-
-            && request.resource.data.updatedAt is timestamp
-
-          );
+        allow update: if false;
 
 
 
         // 點數帳戶不允許直接刪除
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -4877,7 +4432,7 @@ allow update: if
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopMember(shopId)
 
@@ -4887,7 +4442,7 @@ allow update: if
 
             && resource.data.userId == request.auth.uid
 
-          );
+          ));
 
 
 
@@ -4897,157 +4452,13 @@ allow update: if
 
         // 會員本人只能建立「點數兌換」扣點流水。
 
-        allow create: if
-
-          isRootAdmin()
-
-          || isShopMember(shopId)
-
-          || (
-
-            signedIn()
-
-
-
-            // 限制只能寫入既定欄位
-
-                       && request.resource.data.keys().hasOnly([
-
-              'shopId',
-
-              'userId',
-
-              'type',
-
-              'points',
-
-              'balanceBefore',
-
-              'balanceAfter',
-
-              'reason',
-
-              'operatorUid',
-
-              'sourceId',
-
-              'bookingId',
-
-              'rewardId',
-
-              'couponId',
-
-              'redemptionId',
-
-              'expireAt',
-
-              'note',
-
-              'createdAt'
-
-            ])
-
-
-
-            // 必須是本人自己的流水
-
-            && request.resource.data.shopId == shopId
-
-            && request.resource.data.userId == request.auth.uid
-
-            && request.resource.data.operatorUid == request.auth.uid
-
-
-
-            // 會員只能建立兌換扣點紀錄
-
-            && request.resource.data.type == 'rewardExchange'
-
-            && request.resource.data.points is int
-
-            && request.resource.data.points < 0
-
-
-
-            // 扣點後餘額不可小於零
-
-            && request.resource.data.balanceBefore is int
-
-            && request.resource.data.balanceAfter is int
-
-            && request.resource.data.balanceAfter >= 0
-
-
-
-            // points 為負數，所以：
-
-            // balanceAfter = balanceBefore + points
-
-            && request.resource.data.balanceAfter
-
-              == request.resource.data.balanceBefore
-
-                + request.resource.data.points
-
-
-
-                        // 兌換時必須綁定點數商品
-
-            && request.resource.data.rewardId is string
-
-            && request.resource.data.rewardId.size() > 0
-
-            && request.resource.data.sourceId
-
-              == request.resource.data.rewardId
-
-
-
-            // 優惠券商品使用 couponId；
-
-            // 實體商品使用 redemptionId。
-
-            && request.resource.data.couponId is string
-
-            && request.resource.data.redemptionId is string
-
-
-
-            // 兩個欄位至少要有一個有效 ID
-
-            && (
-
-              request.resource.data.couponId.size() > 0
-
-              || request.resource.data.redemptionId.size() > 0
-
-            )
-
-
-
-            // 點數兌換不綁訂單與點數到期日
-
-            && request.resource.data.bookingId == ''
-
-            && request.resource.data.expireAt == null
-
-
-
-            && request.resource.data.reason is string
-
-            && request.resource.data.reason.size() > 0
-
-            && request.resource.data.note is string
-
-            && request.resource.data.createdAt is timestamp
-
-          );
+        allow create: if false;
 
 
 
         // 流水建立後不可修改或刪除
 
-        allow update, delete: if false;
+        allow update, delete: if accountAccess() && (false);
 
       }
 
@@ -5069,9 +4480,9 @@ allow update: if
 
         allow read: if
 
-          settingId == 'points'
+          accountAccess() && (settingId == 'points'
 
-          && signedIn();
+          && signedIn());
 
 
 
@@ -5079,7 +4490,7 @@ allow update: if
 
         allow create: if
 
-          settingId == 'points'
+          accountAccess() && (settingId == 'points'
 
           && (
 
@@ -5153,7 +4564,7 @@ allow update: if
 
           && request.resource.data.createdBy == request.auth.uid
 
-          && request.resource.data.updatedBy == request.auth.uid;
+          && request.resource.data.updatedBy == request.auth.uid);
 
 
 
@@ -5161,7 +4572,7 @@ allow update: if
 
         allow update: if
 
-          settingId == 'points'
+          accountAccess() && (settingId == 'points'
 
           && (
 
@@ -5239,13 +4650,13 @@ allow update: if
 
           && request.resource.data.pointName.size() <= 10
 
-          && request.resource.data.description is string;
+          && request.resource.data.description is string);
 
 
 
         // 點數制度設定不直接刪除
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5255,11 +4666,11 @@ allow update: if
 
       match /policies/{policyId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update: if isShopMember(shopId) || isRootAdmin();
+        allow create, update: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5267,11 +4678,11 @@ allow update: if
 
       match /daycare_settings/{docId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update: if isShopMember(shopId) || isRootAdmin();
+        allow create, update: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5279,13 +4690,13 @@ allow update: if
 
       match /daycare_capacity/{dateKey} {
 
-        allow read, write: if false;
+        allow read, write: if accountAccess() && (false);
 
 
 
         match /reservations/{bookingId} {
 
-          allow read, write: if false;
+          allow read, write: if accountAccess() && (false);
 
         }
 
@@ -5297,13 +4708,13 @@ allow update: if
 
       match /campaign_usage/{campaignId} {
 
-        allow read, write: if false;
+        allow read, write: if accountAccess() && (false);
 
 
 
         match /reservations/{bookingId} {
 
-          allow read, write: if false;
+          allow read, write: if accountAccess() && (false);
 
         }
 
@@ -5329,7 +4740,7 @@ allow update: if
 
         allow read: if
 
-          isShopMember(shopId)
+          accountAccess() && (isShopMember(shopId)
 
           || isRootAdmin()
 
@@ -5349,13 +4760,13 @@ allow update: if
 
             )
 
-          );
+          ));
 
 
 
         allow create, update: if
 
-          (isShopMember(shopId) || isRootAdmin())
+          accountAccess() && ((isShopMember(shopId) || isRootAdmin())
 
           && (serviceType == 'accommodation' || serviceType == 'daycare')
 
@@ -5400,11 +4811,11 @@ allow update: if
 
           && request.resource.data.inheritAccommodation is bool
 
-          && request.resource.data.updatedBy == request.auth.uid;
+          && request.resource.data.updatedBy == request.auth.uid);
 
 
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5412,9 +4823,9 @@ allow update: if
 
       match /daycare_date_overrides/{dateId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
-        allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
       }
 
@@ -5422,11 +4833,11 @@ allow update: if
 
       match /daycare_policy_versions/{versionId} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow create, update: if isShopMember(shopId) || isRootAdmin();
+        allow create, update: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5434,9 +4845,9 @@ allow update: if
 
       match /daycare_ops/{opId} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow create, update, delete: if false;
+        allow create, update, delete: if accountAccess() && (false);
 
       }
 
@@ -5444,9 +4855,9 @@ allow update: if
 
       match /room_occupancies/{occId} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin() || signedIn();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin() || signedIn());
 
-        allow create, update, delete: if false;
+        allow create, update, delete: if accountAccess() && (false);
 
       }
 
@@ -5456,15 +4867,15 @@ match /announcements/{announcementId} {
 
   // Public clients must query published documents. Drafts stay with content managers.
 
-  allow read: if (resource.data.get('isPublished', false) == true && canReadShopFront())
+  allow read: if accountAccess() && ((resource.data.get('isPublished', false) == true && canReadShopFront())
 
     || isShopOwnerUid(shopId)
 
-    || hasShopPermissionKey(shopId, 'manage_frontend_content');
+    || hasShopPermissionKey(shopId, 'manage_frontend_content'));
 
-  allow create, update, delete: if isShopOwnerUid(shopId)
+  allow create, update, delete: if accountAccess() && (isShopOwnerUid(shopId)
 
-    || hasShopPermissionKey(shopId, 'manage_frontend_content');
+    || hasShopPermissionKey(shopId, 'manage_frontend_content'));
 
 }
 
@@ -5476,15 +4887,15 @@ match /faqs/{faqId} {
 
   // Public clients must query published documents. Drafts stay with content managers.
 
-  allow read: if (resource.data.get('isPublished', false) == true && canReadShopFront())
+  allow read: if accountAccess() && ((resource.data.get('isPublished', false) == true && canReadShopFront())
 
     || isShopOwnerUid(shopId)
 
-    || hasShopPermissionKey(shopId, 'manage_frontend_content');
+    || hasShopPermissionKey(shopId, 'manage_frontend_content'));
 
-  allow create, update, delete: if isShopOwnerUid(shopId)
+  allow create, update, delete: if accountAccess() && (isShopOwnerUid(shopId)
 
-    || hasShopPermissionKey(shopId, 'manage_frontend_content');
+    || hasShopPermissionKey(shopId, 'manage_frontend_content'));
 
 }
 
@@ -5494,9 +4905,9 @@ match /faqs/{faqId} {
 
       match /policy_versions/{versionId} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow create, update, delete: if isShopMember(shopId) || isRootAdmin();
+        allow create, update, delete: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
       }
 
@@ -5506,11 +4917,11 @@ match /faqs/{faqId} {
 
       match /policy_acceptances/{acceptanceId} {
 
-        allow read: if isShopMember(shopId) || isRootAdmin();
+        allow read: if accountAccess() && (isShopMember(shopId) || isRootAdmin());
 
-        allow create: if signedIn();
+        allow create: if accountAccess() && (signedIn());
 
-        allow update, delete: if false;
+        allow update, delete: if accountAccess() && (false);
 
       }
 
@@ -5532,17 +4943,17 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || canViewInventory(shopId)
 
-          || isShopMember(shopId);
+          || isShopMember(shopId));
 
 
 
         allow create: if
 
-          signedIn()
+          accountAccess() && (signedIn()
 
           && (
 
@@ -5566,13 +4977,13 @@ match /faqs/{faqId} {
 
           && request.resource.data.currentStock <= 0
 
-          && request.resource.data.enabled is bool;
+          && request.resource.data.enabled is bool);
 
 
 
         allow update: if
 
-          request.resource.data.shopId == shopId
+          accountAccess() && (request.resource.data.shopId == shopId
 
           && (
 
@@ -5584,23 +4995,23 @@ match /faqs/{faqId} {
 
             || isShopMember(shopId)
 
-          );
+          ));
 
 
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
 
 
         match /batches/{batchId} {
 
-          allow read: if isRootAdmin() || isShopMember(shopId);
+          allow read: if accountAccess() && (isRootAdmin() || isShopMember(shopId));
 
 
 
           allow create: if
 
-            (isRootAdmin() || isShopMember(shopId))
+            accountAccess() && ((isRootAdmin() || isShopMember(shopId))
 
             && request.resource.data.shopId == shopId
 
@@ -5608,13 +5019,13 @@ match /faqs/{faqId} {
 
             && request.resource.data.quantityReceived is number
 
-            && request.resource.data.quantityReceived > 0;
+            && request.resource.data.quantityReceived > 0);
 
 
 
-          allow update: if isRootAdmin() || isShopMember(shopId);
+          allow update: if accountAccess() && (isRootAdmin() || isShopMember(shopId));
 
-          allow delete: if false;
+          allow delete: if accountAccess() && (false);
 
         }
 
@@ -5622,13 +5033,13 @@ match /faqs/{faqId} {
 
         match /movements/{movementId} {
 
-          allow read: if isRootAdmin() || isShopMember(shopId) || canViewInventory(shopId);
+          allow read: if accountAccess() && (isRootAdmin() || isShopMember(shopId) || canViewInventory(shopId));
 
 
 
           allow create: if
 
-            signedIn()
+            accountAccess() && (signedIn()
 
             && (isRootAdmin() || isShopMember(shopId))
 
@@ -5642,11 +5053,11 @@ match /faqs/{faqId} {
 
             && request.resource.data.stockBefore is number
 
-            && request.resource.data.stockAfter is number;
+            && request.resource.data.stockAfter is number);
 
 
 
-          allow update, delete: if false;
+          allow update, delete: if accountAccess() && (false);
 
         }
 
@@ -5660,15 +5071,15 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
-          || isShopMember(shopId);
+          || isShopMember(shopId));
 
 
 
         allow create: if
 
-          signedIn()
+          accountAccess() && (signedIn()
 
           && (isRootAdmin() || isShopMember(shopId))
 
@@ -5678,11 +5089,11 @@ match /faqs/{faqId} {
 
           && request.resource.data.operation in ['deduct', 'return']
 
-          && request.resource.data.status == 'completed';
+          && request.resource.data.status == 'completed');
 
 
 
-        allow update, delete: if false;
+        allow update, delete: if accountAccess() && (false);
 
       }
 
@@ -5692,23 +5103,23 @@ match /faqs/{faqId} {
 
       match /booking_supply_settings/{settingId} {
 
-        allow read: if isRootAdmin() || isShopMember(shopId);
+        allow read: if accountAccess() && (isRootAdmin() || isShopMember(shopId));
 
 
 
         allow create, update: if
 
-          (isRootAdmin() || canManageInventory(shopId) || isShopOwner(shopId) || isShopMember(shopId))
+          accountAccess() && ((isRootAdmin() || canManageInventory(shopId) || isShopOwner(shopId) || isShopMember(shopId))
 
           && request.resource.data.shopId == shopId
 
           && request.resource.data.name is string
 
-          && request.resource.data.name.size() > 0;
+          && request.resource.data.name.size() > 0);
 
 
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5718,13 +5129,13 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopMember(shopId)
 
           || isShopOwnerUid(shopId)
 
-          || resource.data.enabled == true;
+          || resource.data.enabled == true);
 
 
 
@@ -5736,7 +5147,7 @@ match /faqs/{faqId} {
 
         allow create, update: if
 
-          signedIn()
+          accountAccess() && (signedIn()
 
           && request.resource.data.shopId == shopId
 
@@ -5758,19 +5169,19 @@ match /faqs/{faqId} {
 
             || canManageStoreProducts(shopId)
 
-          );
+          ));
 
 
 
         allow delete: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopOwner(shopId)
 
           || isShopOwnerUid(shopId)
 
-          || canManageStoreProducts(shopId);
+          || canManageStoreProducts(shopId));
 
       }
 
@@ -5780,7 +5191,7 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopOwner(shopId)
 
@@ -5794,13 +5205,13 @@ match /faqs/{faqId} {
 
             && resource.data.archived != true
 
-          );
+          ));
 
 
 
         allow create, update: if
 
-          signedIn()
+          accountAccess() && (signedIn()
 
           && request.resource.data.shopId == shopId
 
@@ -5816,17 +5227,17 @@ match /faqs/{faqId} {
 
             || canManageStoreProducts(shopId)
 
-          );
+          ));
 
 
 
         allow delete: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopOwner(shopId)
 
-          || canManageStoreProducts(shopId);
+          || canManageStoreProducts(shopId));
 
       }
 
@@ -5834,23 +5245,23 @@ match /faqs/{faqId} {
 
       match /store_categories/{categoryId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
 
 
         allow create, update: if
 
-          canManageStoreProducts(shopId)
+          accountAccess() && (canManageStoreProducts(shopId)
 
           && request.resource.data.shopId == shopId
 
           && request.resource.data.name is string
 
-          && request.resource.data.name.size() > 0;
+          && request.resource.data.name.size() > 0);
 
 
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5860,13 +5271,13 @@ match /faqs/{faqId} {
 
       match /store_settings/{settingId} {
 
-        allow read: if canReadShopFront();
+        allow read: if accountAccess() && (canReadShopFront());
 
 
 
-        allow create, update: if canManageStoreSettings(shopId);
+        allow create, update: if accountAccess() && (canManageStoreSettings(shopId));
 
-        allow delete: if false;
+        allow delete: if accountAccess() && (false);
 
       }
 
@@ -5876,19 +5287,19 @@ match /faqs/{faqId} {
 
         allow read, create, update: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || isShopMember(shopId)
 
-          || (signedIn() && request.auth.uid == userId);
+          || (signedIn() && request.auth.uid == userId));
 
 
 
         allow delete: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
-          || (signedIn() && request.auth.uid == userId);
+          || (signedIn() && request.auth.uid == userId));
 
       }
 
@@ -5898,15 +5309,15 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || canViewStoreOrders(shopId)
 
-          || (signedIn() && resource.data.userId == request.auth.uid);
+          || (signedIn() && resource.data.userId == request.auth.uid));
 
 
 
-        allow create, update, delete: if false;
+        allow create, update, delete: if accountAccess() && (false);
 
       }
 
@@ -5916,15 +5327,15 @@ match /faqs/{faqId} {
 
         allow read: if
 
-          isRootAdmin()
+          accountAccess() && (isRootAdmin()
 
           || canViewStoreOrders(shopId)
 
-          || (signedIn() && resource.data.userId == request.auth.uid);
+          || (signedIn() && resource.data.userId == request.auth.uid));
 
 
 
-        allow create, update, delete: if false;
+        allow create, update, delete: if accountAccess() && (false);
 
       }
 
@@ -5932,9 +5343,9 @@ match /faqs/{faqId} {
 
       match /store_counters/{counterId} {
 
-        allow read: if isRootAdmin() || isShopMember(shopId);
+        allow read: if accountAccess() && (isRootAdmin() || isShopMember(shopId));
 
-        allow create, update, delete: if false;
+        allow create, update, delete: if accountAccess() && (false);
 
       }
 
@@ -5946,11 +5357,13 @@ match /faqs/{faqId} {
 
 match /action_logs/{logId} {
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
-      isShopMember(resource.data.shopId) ||
+      (hasShopPermissionKey(resource.data.shopId, 'view_action_logs')
+        || managerCanManageStaff(resource.data.shopId)
+        || (resource.data.get('bookingId', '') != '' && canManageShopBookings(resource.data.shopId))) ||
 
       isRootAdmin() ||
 
@@ -5982,11 +5395,11 @@ match /action_logs/{logId} {
 
       )
 
-    );
+    ));
 
 
 
-  allow create: if signedIn() &&
+  allow create: if accountAccess() && (signedIn() &&
 
     (
 
@@ -6012,11 +5425,11 @@ match /action_logs/{logId} {
 
       )
 
-    );
+    ));
 
 
 
-  allow update, delete: if false;
+  allow update, delete: if accountAccess() && (false);
 
 }
 
@@ -6026,7 +5439,7 @@ match /action_logs/{logId} {
 
 match /member_link_requests/{requestId} {
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
@@ -6034,11 +5447,11 @@ match /member_link_requests/{requestId} {
 
       isRootAdmin()
 
-    );
+    ));
 
 
 
-  allow create: if signedIn() &&
+  allow create: if accountAccess() && (signedIn() &&
 
     (
 
@@ -6046,11 +5459,11 @@ match /member_link_requests/{requestId} {
 
       isRootAdmin()
 
-    );
+    ));
 
 
 
- allow update: if signedIn() &&
+ allow update: if accountAccess() && (signedIn() &&
 
   (
 
@@ -6058,9 +5471,9 @@ match /member_link_requests/{requestId} {
 
     isRootAdmin()
 
-  );
+  ));
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -6072,15 +5485,15 @@ match /account_delete_requests/{requestId} {
 
 
 
-  allow create: if signedIn()
+  allow create: if accountAccess() && (signedIn()
 
     && request.resource.data.uid == request.auth.uid
 
-    && request.resource.data.status == 'pending';
+    && request.resource.data.status == 'pending');
 
 
 
-  allow read: if signedIn()
+  allow read: if accountAccess() && (signedIn()
 
     && (
 
@@ -6088,11 +5501,11 @@ match /account_delete_requests/{requestId} {
 
       || resource.data.uid == request.auth.uid
 
-    );
+    ));
 
 
 
-  allow update, delete: if isRootAdmin();
+  allow update, delete: if accountAccess() && (isRootAdmin());
 
 }
 
@@ -6100,11 +5513,11 @@ match /account_delete_requests/{requestId} {
 
 match /booking_counters/{shopId} {
 
-  allow read: if signedIn();
+  allow read: if accountAccess() && (signedIn());
 
 
 
-  allow create, update: if signedIn()
+  allow create, update: if accountAccess() && (signedIn()
 
     && (
 
@@ -6134,11 +5547,11 @@ match /booking_counters/{shopId} {
 
       )
 
-    );
+    ));
 
 
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -6150,7 +5563,7 @@ match /booking_counters/{shopId} {
 
 match /reports/{reportId} {
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
@@ -6158,11 +5571,11 @@ match /reports/{reportId} {
 
       isRootAdmin()
 
-    );
+    ));
 
 
 
-  allow create: if signedIn() &&
+  allow create: if accountAccess() && (signedIn() &&
 
     (
 
@@ -6170,11 +5583,11 @@ match /reports/{reportId} {
 
       isRootAdmin()
 
-    );
+    ));
 
 
 
-  allow update, delete: if false;
+  allow update, delete: if accountAccess() && (false);
 
 }
 
@@ -6184,11 +5597,11 @@ match /reports/{reportId} {
 
 match /reviews/{reviewId} {
 
-  allow read: if true;
+  allow read: if accountAccess() && (true);
 
 
 
-  allow create: if signedIn()
+  allow create: if accountAccess() && (signedIn()
 
   && request.resource.data.userId == request.auth.uid
 
@@ -6222,11 +5635,11 @@ match /reviews/{reviewId} {
 
   && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.shopId == request.resource.data.shopId
 
-  && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'completed';
+  && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'completed');
 
 
 
-  allow update: if isRootAdmin()
+  allow update: if accountAccess() && (isRootAdmin()
 
     ||
 
@@ -6274,11 +5687,11 @@ match /reviews/{reviewId} {
 
       && request.resource.data.replyBy == request.auth.uid
 
-    );
+    ));
 
 
 
-  allow delete: if isRootAdmin();
+  allow delete: if accountAccess() && (isRootAdmin());
 
 }
 
@@ -6410,54 +5823,6 @@ function shopBookingUpdateAllowed() {
 
     ]);
 
-  let confirmDeposit = keys.hasAny(['depositStatus'])
-
-    && request.resource.data.depositStatus == 'confirmed'
-
-    && keys.hasAny(['depositPaid'])
-
-    && request.resource.data.depositPaid == true
-
-    && keys.hasAny(['paymentStatus'])
-
-    && request.resource.data.paymentStatus in ['unpaid', 'partial', 'paid']
-
-    && keys.hasOnly([
-
-      'depositPaid',
-
-      'depositStatus',
-
-      'depositPaidAt',
-
-      'paidAmount',
-
-      'remainingAmount',
-
-      'paymentStatus',
-
-      'updatedAt',
-
-      'status',
-
-      'confirmedAt'
-
-    ])
-
-    && (
-
-      !keys.hasAny(['status'])
-
-      || (
-
-        resource.data.status in ['pending', 'pending_confirmation', 'unpaid']
-
-        && request.resource.data.status == 'confirmed'
-
-      )
-
-    );
-
   let forms = keys.hasOnly([
 
     'adminCustomFormAnswers',
@@ -6486,7 +5851,7 @@ function shopBookingUpdateAllowed() {
 
   return (manage && (
 
-      confirmStatus || checkIn || cancel || confirmDeposit || forms || contact
+      confirmStatus || checkIn || cancel || forms || contact
 
       || (
 
@@ -6584,7 +5949,7 @@ function shopBookingUpdateAllowed() {
 
 
 
-allow read: if signedIn() && (
+allow read: if accountAccess() && (signedIn() && (
 
   (
 
@@ -6598,35 +5963,15 @@ allow read: if signedIn() && (
 
   || canReadAllBookings()
 
-);
+));
 
 
 
-allow create: if signedIn() && !request.resource.data.keys().hasAny(['careEntryPolicy'])
-
-  && !request.resource.data.keys().hasAny(['medication', 'medicationRequest', 'careServiceRecords', 'careTaskPhotos'])
-
-  && validCatBooking(request.resource.data)
-
-  &&
-
-  request.resource.data.shopId is string
-
-  &&
-
-  request.resource.data.status == 'pending'
-
-  &&
-
-  request.resource.data.source != 'admin'
-
-  &&
-
-  request.resource.data.userId == request.auth.uid;
+allow create: if false;
 
 
 
-allow update: if signedIn() &&
+allow update: if accountAccess() && (signedIn() &&
 
   !request.resource.data.diff(resource.data).affectedKeys().hasAny(['careServiceRecords', 'careTaskPhotos', 'careEntryPolicy']) &&
 
@@ -6772,11 +6117,11 @@ allow update: if signedIn() &&
 
     shopBookingUpdateAllowed()
 
-  );
+  ));
 
 
 
-allow delete: if false;
+allow delete: if accountAccess() && (false);
 
 
 
@@ -6784,7 +6129,7 @@ allow delete: if false;
 
 
 
-    allow read: if signedIn() &&
+    allow read: if accountAccess() && (signedIn() &&
 
   (
 
@@ -6804,11 +6149,11 @@ allow delete: if false;
 
     isRootAdmin()
 
-  );
+  ));
 
 
 
-    allow create: if signedIn()
+    allow create: if accountAccess() && (signedIn()
 
       &&
 
@@ -6834,11 +6179,11 @@ allow delete: if false;
 
         isRootAdmin()
 
-      );
+      ));
 
 
 
-    allow update, delete: if false;
+    allow update, delete: if accountAccess() && (false);
 
   }
 
@@ -6849,164 +6194,91 @@ allow delete: if false;
        // 📮 店主 / 店家聯絡平台
 
     match /platform_contact_requests/{requestId} {
-
-      allow read: if signedIn() &&
-
-  (
-
-    isRootAdmin() ||
-
-    (
-
-      resource.data.shopId is string &&
-
-      isShopMember(resource.data.shopId)
-
-    ) ||
-
-    resource.data.userId == request.auth.uid
-
-  );
-
-      allow create: if signedIn() &&
-
-        request.resource.data.source == 'shop_owner' &&
-
-        request.resource.data.shopId is string &&
-
-        isShopMember(request.resource.data.shopId) &&
-
-        request.resource.data.userId == request.auth.uid &&
-
-        request.resource.data.status == 'open';
-
-
-
-      allow update: if isRootAdmin();
-
-
-
-      allow delete: if false;
-
-
-
-            // 💬 聯絡平台對話紀錄
-
-      match /messages/{messageId} {
-
-        allow read: if signedIn() &&
-
-          (
-
-            isRootAdmin() ||
-
-            isShopMember(get(/databases/$(database)/documents/platform_contact_requests/$(requestId)).data.shopId)
-
-          );
-
-
-
-        allow create: if signedIn() &&
-
-  get(/databases/$(database)/documents/platform_contact_requests/$(requestId)).data.status != 'closed' &&
-
-  (
-
-    (
-
-      isRootAdmin() &&
-
-      request.resource.data.senderType == 'platform'
-
-    ) ||
-
-    (
-
-      request.resource.data.senderType == 'shop_owner' &&
-
-      isShopMember(get(/databases/$(database)/documents/platform_contact_requests/$(requestId)).data.shopId)
-
-    )
-
-  ) &&
-
-  request.resource.data.senderUid == request.auth.uid;
-
-
-
-        allow update, delete: if false;
-
+      function registeredContactMember() {
+        return signedIn() && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
       }
-
+      function ownsMemberContact(data) {
+        return registeredContactMember() && data.get('source', '') == 'member'
+          && data.get('userId', '') == request.auth.uid;
+      }
+      function ownsShopContact(data) {
+        return signedIn() && data.get('source', '') == 'shop_owner'
+          && data.get('shopId', '') is string && isShopMember(data.shopId);
+      }
+      allow read: if accountAccess() && (signedIn() && (isRootAdmin() || ownsShopContact(resource.data)
+        || (registeredContactMember() && resource.data.get('userId', '') == request.auth.uid)));
+      allow create: if accountAccess() && (signedIn() && (
+        (request.resource.data.source == 'shop_owner' && request.resource.data.shopId is string
+          && isShopMember(request.resource.data.shopId) && request.resource.data.userId == request.auth.uid
+          && request.resource.data.status == 'open')
+        || (ownsMemberContact(request.resource.data)
+          && request.resource.data.keys().hasOnly(['source','userId','userName','userEmail','shopId','category','title','content','status','imageUrls','imageCount','lastMessage','lastSenderType','createdAt','updatedAt'])
+          && request.resource.data.category in ['帳號協助','異常回報','隱私與安全','意見建議']
+          && request.resource.data.shopId is string
+          && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100
+          && request.resource.data.content is string && request.resource.data.content.size() >= 10 && request.resource.data.content.size() <= 3000
+          && request.resource.data.status == 'open' && request.resource.data.lastSenderType == 'member'
+          && request.resource.data.lastMessage == request.resource.data.content
+          && request.resource.data.imageUrls == [] && request.resource.data.imageCount == 0
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time)
+      ));
+      allow update: if accountAccess() && (isRootAdmin() || (
+        ownsMemberContact(resource.data) && resource.data.status != 'closed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['imageUrls','imageCount','lastMessage','lastMessageAt','lastSenderType','updatedAt'])
+        && request.resource.data.imageUrls is list && request.resource.data.imageUrls.size() <= 3
+        && request.resource.data.imageCount == request.resource.data.imageUrls.size()
+        && request.resource.data.lastSenderType == 'member'
+        && request.resource.data.lastMessage is string && request.resource.data.lastMessage.size() <= 4000
+      ));
+      allow delete: if accountAccess() && (false);
+      match /messages/{messageId} {
+        function parentContact() {
+          return get(/databases/$(database)/documents/platform_contact_requests/$(requestId)).data;
+        }
+        allow read: if accountAccess() && (signedIn() && (isRootAdmin() || ownsShopContact(parentContact()) || ownsMemberContact(parentContact())));
+        allow create: if accountAccess() && (signedIn() && parentContact().status != 'closed'
+          && request.resource.data.senderUid == request.auth.uid && (
+            (isRootAdmin() && request.resource.data.senderType == 'platform')
+            || (ownsShopContact(parentContact()) && request.resource.data.senderType == 'shop_owner')
+            || (ownsMemberContact(parentContact()) && request.resource.data.senderType == 'member'
+              && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 4000)
+          ));
+        allow update, delete: if accountAccess() && (false);
+      }
     }
-
-
 
 // 📨 店家重要資料修改申請
 
 match /shop_change_requests/{requestId} {
-
-
-
-  allow read: if signedIn() &&
-
-    (
-
-      isRootAdmin() ||
-
-      (
-
-        resource.data.shopId is string &&
-
-        isShopMember(resource.data.shopId)
-
-      )
-
-    );
-
-
-
-  allow create: if signedIn() &&
-
-    (
-
-      request.resource.data.shopId is string &&
-
-      isShopMember(request.resource.data.shopId) &&
-
-      request.resource.data.status == 'pending' &&
-
-      request.resource.data.applicantUid == request.auth.uid
-
-    );
-
-
-
-  allow update: if isRootAdmin();
-
-
-
-  allow delete: if isRootAdmin();
-
+  allow read: if accountAccess() && signedIn() && (
+    hasPlatformPermission('review_shop_requests') ||
+    (resource.data.shopId is string &&
+      (isShopOwnerUid(resource.data.shopId) || isShopOwner(resource.data.shopId)))
+  );
+  allow create, delete: if false;
+  allow update: if accountAccess() && signedIn()
+    && (isShopOwnerUid(resource.data.shopId) || isShopOwner(resource.data.shopId))
+    && resource.data.status in ['pending','supplement']
+    && request.resource.data.status == 'cancelled'
+    && request.resource.data.reviewNote == '店家自行取消申請'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedAt']);
 }
-
-
 
     // 📜 平台條款
 
    match /platform_policies/{policyId} {
 
-  allow read: if true;
+  allow read: if accountAccess() && (true);
 
-  allow create, update, delete: if isRootAdmin();
+  allow create, update, delete: if accountAccess() && (isRootAdmin());
 
 
 
   match /versions/{versionId} {
 
-    allow read: if true;
+    allow read: if accountAccess() && (true);
 
-    allow create, update, delete: if isRootAdmin();
+    allow create, update, delete: if accountAccess() && (isRootAdmin());
 
   }
 
@@ -7018,11 +6290,11 @@ match /shop_change_requests/{requestId} {
 
 match /platform_counters/{counterId} {
 
-  allow read: if isRootAdmin() || (signedIn() && counterId == 'shops');
+  allow read: if accountAccess() && (isRootAdmin() || (signedIn() && counterId == 'shops'));
 
 
 
-  allow create, update: if signedIn()
+  allow create, update: if accountAccess() && (signedIn()
 
     && counterId == 'shops'
 
@@ -7044,11 +6316,11 @@ match /platform_counters/{counterId} {
 
         resource.data.current + 1
 
-    );
+    ));
 
 
 
-  allow delete: if isRootAdmin();
+  allow delete: if accountAccess() && (isRootAdmin());
 
 }
 
@@ -7062,19 +6334,19 @@ match /activation_codes/{codeId} {
 
   // 登入後可查詢激活碼
 
-  allow read: if signedIn();
+  allow read: if accountAccess() && (signedIn());
 
 
 
   // 只有平台可建立 / 刪除激活碼
 
-  allow create, delete: if isRootAdmin();
+  allow create, delete: if accountAccess() && (isRootAdmin());
 
 
 
   // 使用次數只由後端交易更新，避免客戶端重複扣次或超用。
 
-  allow update: if isRootAdmin();
+  allow update: if accountAccess() && (isRootAdmin());
 
 
 
@@ -7082,13 +6354,13 @@ match /activation_codes/{codeId} {
 
   match /usage_logs/{logId} {
 
-    allow read: if isRootAdmin()
+    allow read: if accountAccess() && (isRootAdmin()
 
-      || hasPlatformPermission('manage_activation_codes');
+      || hasPlatformPermission('manage_activation_codes'));
 
 
 
-    allow create, update, delete: if isRootAdmin();
+    allow create, update, delete: if accountAccess() && (isRootAdmin());
 
   }
 
@@ -7098,7 +6370,7 @@ match /activation_codes/{codeId} {
 
 match /activation_code_keys/{codeKey} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7106,7 +6378,7 @@ match /activation_code_keys/{codeKey} {
 
 match /shop_commercial/{shopId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7114,7 +6386,7 @@ match /shop_commercial/{shopId} {
 
 match /platform_sales_rep_uids/{uid} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7122,7 +6394,7 @@ match /platform_sales_rep_uids/{uid} {
 
 match /activation_code_conflicts/{codeKey} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7130,7 +6402,7 @@ match /activation_code_conflicts/{codeKey} {
 
 match /commercial_migration/{docId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7138,11 +6410,11 @@ match /commercial_migration/{docId} {
 
 match /sales_summary_passes/{passId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
   match /seen/{entryId} {
 
-    allow read, write: if false;
+    allow read, write: if accountAccess() && (false);
 
   }
 
@@ -7152,7 +6424,7 @@ match /sales_summary_passes/{passId} {
 
 match /sales_summary_rebuilds/{rowId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7160,7 +6432,7 @@ match /sales_summary_rebuilds/{rowId} {
 
 match /platform_sales_reps/{repId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7168,7 +6440,7 @@ match /platform_sales_reps/{repId} {
 
 match /sales_shop_create_requests/{requestId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7176,7 +6448,7 @@ match /sales_shop_create_requests/{requestId} {
 
 match /sales_owner_locks/{uid} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7184,7 +6456,7 @@ match /sales_owner_locks/{uid} {
 
 match /sales_summary_events/{eventId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7192,7 +6464,7 @@ match /sales_summary_events/{eventId} {
 
 match /sales_month_summaries/{summaryId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7200,7 +6472,7 @@ match /sales_month_summaries/{summaryId} {
 
 match /shop_subscription_payments/{paymentId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7208,7 +6480,7 @@ match /shop_subscription_payments/{paymentId} {
 
 match /shop_entitlement_adjustments/{adjustmentId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7216,7 +6488,7 @@ match /shop_entitlement_adjustments/{adjustmentId} {
 
 match /shop_attribution_events/{eventId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7224,7 +6496,7 @@ match /shop_attribution_events/{eventId} {
 
 match /commission_rules/{ruleId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7232,7 +6504,7 @@ match /commission_rules/{ruleId} {
 
 match /commission_entries/{entryId} {
 
-  allow read, write: if false;
+  allow read, write: if accountAccess() && (false);
 
 }
 
@@ -7242,15 +6514,15 @@ match /commission_entries/{entryId} {
 
     match /platform_media_library/{assetId} {
 
-      allow read: if signedIn() && (
+      allow read: if accountAccess() && (signedIn() && (
 
         resource.data.enabled == true
 
         || canManagePlatformMedia()
 
-      );
+      ));
 
-      allow create, update, delete: if canManagePlatformMedia();
+      allow create, update, delete: if accountAccess() && (canManagePlatformMedia());
 
     }
 
@@ -7268,7 +6540,7 @@ match /platform_users/{platformUid} {
 
   // 具管理平台人員權限的啟用帳號可查看其他平台人員，仍不能直接改文件。
 
-  allow read: if isRootAdmin()
+  allow read: if accountAccess() && (isRootAdmin()
 
     || isSelf(platformUid)
 
@@ -7290,13 +6562,13 @@ match /platform_users/{platformUid} {
 
       )
 
-    );
+    ));
 
 
 
   // 只有根管理員可以新增平台人員。
 
-  allow create: if isRootAdmin()
+  allow create: if accountAccess() && (isRootAdmin()
 
     && request.resource.data.uid == platformUid
 
@@ -7318,7 +6590,7 @@ match /platform_users/{platformUid} {
 
       )
 
-    );
+    ));
 
 
 
@@ -7326,7 +6598,7 @@ match /platform_users/{platformUid} {
 
   // 不能把一般帳號提升為最高管理員，也不能新增加入最高管理員專屬權限。
 
-  allow update: if isRootAdmin()
+  allow update: if accountAccess() && (isRootAdmin()
 
     && request.resource.data.uid == platformUid
 
@@ -7358,7 +6630,7 @@ match /platform_users/{platformUid} {
 
     )
 
-    && !platformUpdateAddsSuperOnly();
+    && !platformUpdateAddsSuperOnly());
 
 
 
@@ -7366,9 +6638,9 @@ match /platform_users/{platformUid} {
 
   // 但永遠不能透過 App 刪除根管理員。
 
-  allow delete: if isRootAdmin()
+  allow delete: if accountAccess() && (isRootAdmin()
 
-    && platformUid != '7FNrECQeqAca9Vu8lBBzTSdcJcg1';
+    && platformUid != '7FNrECQeqAca9Vu8lBBzTSdcJcg1');
 
 }
 
@@ -7378,7 +6650,7 @@ match /platform_users/{platformUid} {
 
     match /platform_policy_versions/{versionId} {
 
-      allow read, write: if isRootAdmin();
+      allow read, write: if accountAccess() && (isRootAdmin());
 
     }
 
@@ -7394,7 +6666,7 @@ match /notifications/{notificationId} {
 
   // Root Admin 可查看全部
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
@@ -7402,19 +6674,19 @@ match /notifications/{notificationId} {
 
       resource.data.userId == request.auth.uid
 
-    );
+    ));
 
 
 
   // 只能由 Cloud Functions(Admin SDK) 建立
 
-  allow create: if false;
+  allow create: if accountAccess() && (false);
 
 
 
   // 本人只能修改已讀狀態
 
-  allow update: if signedIn()
+  allow update: if accountAccess() && (signedIn()
 
     && resource.data.userId == request.auth.uid
 
@@ -7424,13 +6696,13 @@ match /notifications/{notificationId} {
 
       'readAt'
 
-    ]);
+    ]));
 
 
 
   // 不允許刪除
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -7440,7 +6712,7 @@ match /notifications/{notificationId} {
 
 match /shop_notifications/{notificationId} {
 
-  allow read: if signedIn() &&
+  allow read: if accountAccess() && (signedIn() &&
 
     (
 
@@ -7454,17 +6726,17 @@ match /shop_notifications/{notificationId} {
 
       )
 
-    );
+    ));
 
 
 
-  allow create, delete: if isRootAdmin();
+  allow create, delete: if accountAccess() && (isRootAdmin());
 
 
 
 allow update: if
 
-  isRootAdmin()
+  accountAccess() && (isRootAdmin()
 
   ||
 
@@ -7492,7 +6764,7 @@ allow update: if
 
     request.resource.data.createdAt == resource.data.createdAt
 
-  );
+  ));
 
 }
 
@@ -7602,7 +6874,7 @@ match /daily_care_records/{recordId} {
 
   // 店家人員、Root Admin、該訂單會員可以讀取
 
-  allow read: if signedIn()
+  allow read: if accountAccess() && (signedIn()
 
     && (
 
@@ -7646,13 +6918,13 @@ match /daily_care_records/{recordId} {
 
       )
 
-    );
+    ));
 
 
 
   // 只有店家人員 / Root Admin 可以新增
 
-  allow create: if signedIn()
+  allow create: if accountAccess() && (signedIn()
 
     && request.resource.data.shopId is string
 
@@ -7673,7 +6945,7 @@ match /daily_care_records/{recordId} {
 
       || isShopMember(request.resource.data.shopId)
 
-    );
+    ));
 
 
 
@@ -7681,7 +6953,7 @@ match /daily_care_records/{recordId} {
 
   // 不允許把紀錄轉移到別家店 / 別張訂單 / 別房間
 
-  allow update: if signedIn()
+  allow update: if accountAccess() && (signedIn()
 
     && (
 
@@ -7718,13 +6990,13 @@ match /daily_care_records/{recordId} {
 
     && request.resource.data.recordDate == resource.data.recordDate
 
-    && request.resource.data.sessionIndex == resource.data.sessionIndex;
+    && request.resource.data.sessionIndex == resource.data.sessionIndex);
 
 
 
   // 照護紀錄保留作為住宿紀錄，不由 App 直接刪除
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -7748,7 +7020,7 @@ match /daily_care_photos/{photoId} {
 
   // 店家人員、Root Admin、該訂單會員可以查看
 
-  allow read: if signedIn()
+  allow read: if accountAccess() && (signedIn()
 
     && (
 
@@ -7792,13 +7064,13 @@ match /daily_care_photos/{photoId} {
 
       )
 
-    );
+    ));
 
 
 
   // 只有店家人員 / Root Admin 可以建立照片紀錄
 
-  allow create: if signedIn() && !photoId.matches('task_.*')
+  allow create: if accountAccess() && (signedIn() && !photoId.matches('task_.*')
     && !request.resource.data.keys().hasAny(['taskKey'])
 
     && request.resource.data.shopId is string
@@ -7826,19 +7098,19 @@ match /daily_care_photos/{photoId} {
 
       || isShopMember(request.resource.data.shopId)
 
-    );
+    ));
 
 
 
   // 前端目前不需要直接修改照片 metadata
 
-  allow update: if false;
+  allow update: if accountAccess() && (false);
 
 
 
   // 店員誤傳照片時允許刪除；訂單結清／完成後不可刪。
 
-  allow delete: if signedIn() && !photoId.matches('task_.*')
+  allow delete: if accountAccess() && (signedIn() && !photoId.matches('task_.*')
     && !resource.data.keys().hasAny(['taskKey'])
 
     && (
@@ -7867,7 +7139,7 @@ match /daily_care_photos/{photoId} {
 
       resource.data.shopId
 
-    );
+    ));
 
 }
 
@@ -7897,7 +7169,7 @@ match /daily_care_photo_downloads/{photoId} {
 
   // 目前只有店家人員 / Root Admin 可以讀取高清資料。
 
-allow read: if signedIn()
+allow read: if accountAccess() && (signedIn()
 
   && (
 
@@ -7969,7 +7241,7 @@ allow read: if signedIn()
 
     )
 
-  );
+  ));
 
 
 
@@ -7987,7 +7259,7 @@ allow read: if signedIn()
 
   // - booking 必須正在 checked_in
 
-  allow create: if signedIn()
+  allow create: if accountAccess() && (signedIn()
 
 
 
@@ -8069,13 +7341,13 @@ allow read: if signedIn()
 
       || isShopMember(request.resource.data.shopId)
 
-    );
+    ));
 
   // 退房後只允許店家 / Root Admin 更新下載期限。
 
   // 其他高清資料不可修改，也不能新增 downloadUrl。
 
-  allow update: if signedIn()
+  allow update: if accountAccess() && (signedIn()
 
 
 
@@ -8151,11 +7423,11 @@ allow read: if signedIn()
 
 
 
-    && request.resource.data.expiresAt is timestamp;
+    && request.resource.data.expiresAt is timestamp);
 
   // 高清下載 metadata 只允許店家 / Root Admin 刪除。
 
-  allow delete: if signedIn()
+  allow delete: if accountAccess() && (signedIn()
 
     && (
 
@@ -8171,7 +7443,7 @@ allow read: if signedIn()
 
       )
 
-    );
+    ));
 
 }
 
@@ -8197,7 +7469,7 @@ match /payments/{paymentId} {
 
 
 
-  allow read: if signedIn()
+  allow read: if accountAccess() && (signedIn()
 
     && (
 
@@ -8231,7 +7503,7 @@ match /payments/{paymentId} {
 
       )
 
-    );
+    ));
 
 
 
@@ -8241,7 +7513,7 @@ match /payments/{paymentId} {
 
   // Cloud Functions 使用 Admin SDK，不受 Firestore Rules 限制。
 
-  allow create, update, delete: if false;
+  allow create, update, delete: if accountAccess() && (false);
 
 }
 
@@ -8249,7 +7521,7 @@ match /payments/{paymentId} {
 
 match /{path=**}/store_orders/{orderId} {
 
-  allow read: if isRootAdmin()
+  allow read: if accountAccess() && (isRootAdmin()
 
     || (
 
@@ -8267,11 +7539,11 @@ match /{path=**}/store_orders/{orderId} {
 
       && canViewStoreOrders(resource.data.shopId)
 
-    );
+    ));
 
 
 
-  allow create, update, delete: if false;
+  allow create, update, delete: if accountAccess() && (false);
 
 }
 
@@ -8281,9 +7553,9 @@ match /{path=**}/store_orders/{orderId} {
 
 match /legal_pet_businesses/{govId} {
 
-  allow read: if canViewLegalPetDirectory();
+  allow read: if accountAccess() && (canViewLegalPetDirectory());
 
-  allow write: if false;
+  allow write: if accountAccess() && (false);
 
 }
 
@@ -8291,11 +7563,11 @@ match /legal_pet_businesses/{govId} {
 
 match /legal_pet_business_contacts/{govId} {
 
-  allow read: if canViewLegalPetDirectory();
+  allow read: if accountAccess() && (canViewLegalPetDirectory());
 
 
 
-  allow create, update: if canViewLegalPetDirectory()
+  allow create, update: if accountAccess() && (canViewLegalPetDirectory()
 
     && request.resource.data.govId == govId
 
@@ -8335,11 +7607,11 @@ match /legal_pet_business_contacts/{govId} {
 
       'updatedAt'
 
-    ]);
+    ]));
 
 
 
-  allow delete: if false;
+  allow delete: if accountAccess() && (false);
 
 }
 
@@ -8347,9 +7619,9 @@ match /legal_pet_business_contacts/{govId} {
 
 match /legal_pet_sync/{syncId} {
 
-  allow read: if canViewLegalPetDirectory();
+  allow read: if accountAccess() && (canViewLegalPetDirectory());
 
-  allow write: if false;
+  allow write: if accountAccess() && (false);
 
 }
 
@@ -8357,9 +7629,9 @@ match /legal_pet_sync/{syncId} {
 
 match /legal_pet_license_links/{linkId} {
 
-  allow read: if canViewLegalPetDirectory();
+  allow read: if accountAccess() && (canViewLegalPetDirectory());
 
-  allow write: if false;
+  allow write: if accountAccess() && (false);
 
 }
 
@@ -8369,15 +7641,33 @@ match /legal_pet_license_links/{linkId} {
 
     // Platform merchant orders and short-lived checkout authorizations are
     // backend-only. Neither owners nor staff can forge paid receipts.
-    match /platform_billing_orders/{billingId} { allow read, write: if false; }
-    match /platform_billing_accounts/{billingId} { allow read, write: if false; }
-    match /platform_billing_requests/{billingId} { allow read, write: if false; }
-    match /platform_billing_test_receipts/{billingId} { allow read, write: if false; }
-    match /platform_billing_state/{billingId} { allow read, write: if false; }
+    match /platform_billing_orders/{billingId} { allow read, write: if accountAccess() && (false); }
+    match /platform_billing_accounts/{billingId} { allow read, write: if accountAccess() && (false); }
+    match /platform_billing_requests/{billingId} { allow read, write: if accountAccess() && (false); }
+    match /platform_billing_test_receipts/{billingId} { allow read, write: if accountAccess() && (false); }
+    match /platform_billing_state/{billingId} { allow read, write: if accountAccess() && (false); }
+
+    match /platform_shop_change_notices/{noticeId} {
+      allow read: if accountAccess() && signedIn() && hasPlatformPermission('view_platform_logs');
+      allow write: if false;
+    }
+
+    // 公開付款開關文件僅存 enabled/ecpayEnabled 等非敏感設定。
+    // 與付款後端共用 platform_settings/payment；不得存放商店密鑰。
+    match /platform_settings/payment {
+      allow get: if accountAccess() && signedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // LINE Pay credential versions, redirect tokens and attempt locks are backend-only.
+    match /line_pay_credentials/{path=**} { allow read, write: if false; }
+    match /line_pay_requests/{path=**} { allow read, write: if false; }
+    match /line_pay_order_locks/{path=**} { allow read, write: if false; }
+    match /line_pay_review_logs/{path=**} { allow read, write: if false; }
 
     match /{document=**} {
 
-      allow read, write: if false;
+      allow read, write: if accountAccess() && (false);
 
     }
 

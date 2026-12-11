@@ -151,6 +151,8 @@ function effectiveMethodIds(shop, opsOverride) {
       ids.push("cvs_code");
     }
   }
+  const linePay = data.linePaySetting || {};
+  if (linePay.reviewStatus === "approved" && linePay.enabled === true && linePay.platformSuspended !== true && ["sandbox", "production"].includes(linePay.environment)) ids.push("line_pay");
   return ids;
 }
 
@@ -233,7 +235,7 @@ function isSettlementTopUpMethod(paymentMethod) {
   return id === "cash" ||
     id === "transfer" ||
     id === "credit_card" ||
-    id === "atm";
+    id === "atm" || id === "line_pay";
 }
 
 function isSettlementTopUpMethodAvailable(shop, paymentMethod) {

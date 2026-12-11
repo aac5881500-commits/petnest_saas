@@ -307,6 +307,13 @@ class ShopPaymentMethods {
         ids.add(PaymentMethodType.convenienceStoreCode);
       }
     }
+    final linePay = mapOf(shopData['linePaySetting']);
+    if (linePay['reviewStatus'] == 'approved' &&
+        linePay['enabled'] == true &&
+        linePay['platformSuspended'] != true &&
+        ['sandbox', 'production'].contains(linePay['environment'])) {
+      ids.add(PaymentMethodType.linePay);
+    }
     return ids;
   }
 
@@ -411,6 +418,15 @@ class ShopPaymentMethods {
         ),
       );
     }
+    if (ids.contains(PaymentMethodType.linePay)) {
+      methods.add(
+        const ShopPaymentMethodOption(
+          id: PaymentMethodType.linePay,
+          title: 'LINE Pay',
+          subtitle: '前往 LINE Pay 官方頁面付款',
+        ),
+      );
+    }
     return ShopPaymentCatalog(
       methods: methods,
       isDepositMode: depositMode,
@@ -423,7 +439,8 @@ class ShopPaymentMethods {
     return id == PaymentMethodType.cash ||
         id == PaymentMethodType.bankTransfer ||
         id == PaymentMethodType.creditCard ||
-        id == PaymentMethodType.atm;
+        id == PaymentMethodType.atm ||
+        id == PaymentMethodType.linePay;
   }
 
   static ShopPaymentCatalog settlementTopUpCatalog({

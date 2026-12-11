@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 // 檔案名稱：lib/features/shop/pages/shop_custom_form_editor_page.dart
 // 功能說明：店家自訂表單編輯頁：送出訂單與手動訂單表單共用。
 
@@ -442,7 +443,8 @@ class _ShopCustomFormEditorPageState extends State<ShopCustomFormEditorPage>
           navigator.pop();
         }
       },
-      child: Scaffold(
+      child: HotelAdminScaffold(
+        wide: false,
         appBar: AppBar(
           title: Text(
             widget.formType.defaultTitle,

@@ -16,7 +16,9 @@ List<String> resolveShopDashboardModules({
       can(ShopPermissionKeys.editBusinessInfo) ||
       can(ShopPermissionKeys.editMedia) ||
       can(ShopPermissionKeys.manageFrontendContent) ||
-      can(ShopPermissionKeys.manageReviews);
+      can(ShopPermissionKeys.manageReviews) ||
+      can(ShopPermissionKeys.manageStaff) ||
+      can(ShopPermissionKeys.viewActionLogs);
   final canSeeCatHotel =
       can(ShopPermissionKeys.manageBookings) ||
       can(ShopPermissionKeys.manageBookingSettings) ||

@@ -47,7 +47,7 @@ async function assertShopStaff(db, uid, shopId) {
   const member = await db.collection("shop_members")
       .doc(shopId + "_" + uid)
       .get();
-  if (!member.exists) {
+  if (!member.exists || member.get('shopId') !== shopId || member.get('uid') !== uid) {
     throw new HttpsError("permission-denied", "沒有這間店的權限");
   }
   return shop;

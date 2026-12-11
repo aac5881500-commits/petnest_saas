@@ -4,6 +4,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:petnest_saas/core/services/operator_display.dart';
 import 'package:petnest_saas/core/constants/shop_roles.dart';
 import 'package:petnest_saas/core/services/shop_permission_catalog.dart';
 
@@ -73,7 +74,7 @@ class PermissionActionLogList extends StatelessWidget {
                 timeText: timeText,
                 payload: payload,
               );
-          final String operatorEmail = log['operatorEmail']?.toString() ?? '';
+
           final String operatorRole = ShopRoles.label(
             log['operatorRole']?.toString() ?? '',
           );
@@ -86,8 +87,10 @@ class PermissionActionLogList extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      if (operatorEmail.isNotEmpty)
-                        Text('操作者：$operatorEmail｜$operatorRole'),
+                      OperatorActorLabel(shopId: (log['shopId'] ?? '').toString(), log: log, prefix: '操作者：'),
+                      Text('角色：$operatorRole'),
+                      if (payload['memberNickname'] != null)
+                        Text('員工名稱／暱稱：${payload['previousNickname'] ?? ''} → ${payload['memberNickname']}'),
                       Text(
                         createdAt == null
                             ? '時間未記錄'

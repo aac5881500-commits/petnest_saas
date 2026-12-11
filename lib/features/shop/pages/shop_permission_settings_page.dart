@@ -48,6 +48,8 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
 
   late final TabController _tabController;
 
+  final TextEditingController _nicknameController = TextEditingController();
+  String _baselineNickname = '';
   String _selectedRole = ShopRoles.staff;
   String _baselineRole = ShopRoles.staff;
   String? _editingMemberId;
@@ -61,17 +63,22 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
   late Map<String, bool> _baseline;
 
   bool get _isOwner => widget.currentUserRole == ShopRoles.owner;
-  bool get _canEdit =>
-      widget.currentUserRole == ShopRoles.owner ||
-      widget.currentUserRole == ShopRoles.manager;
+  Map<String, dynamic>? _operator;
+  bool get _canEdit => _isOwner ||
+      (widget.currentUserRole == ShopRoles.manager &&
+       ShopMemberPermissionService.instance.hasPermission(_operator, ShopPermissionKeys.manageStaff));
+  bool get _canReadLogs => _canEdit ||
+      ShopMemberPermissionService.instance.hasPermission(_operator, ShopPermissionKeys.viewActionLogs);
   bool get _dirty =>
       _editingMemberId != null &&
-      (_selectedRole != _baselineRole ||
+      (_nicknameController.text.trim() != _baselineNickname ||
+          _selectedRole != _baselineRole ||
           !ShopPermissionCatalog.sameGrantable(_baseline, _permissions));
   bool get _editorCanEdit {
     final Map<String, dynamic>? member = _editingMember;
     if (!_canEdit || member == null) return false;
     if (member['role']?.toString() == ShopRoles.owner) return false;
+    if (!_isOwner && member['role']?.toString() == ShopRoles.manager) return false;
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
     if (widget.currentUserRole == ShopRoles.manager &&
         member['uid']?.toString() == uid) {
@@ -94,6 +101,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
   @override
   void dispose() {
     _tabController.dispose();
+    _nicknameController.dispose();
     super.dispose();
   }
 
@@ -117,6 +125,9 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
     setState(() {
       _editingMemberId = member['id']?.toString();
       _editingMember = member;
+      _baselineNickname = PermissionMemberListCard.displayName(member);
+      if (_baselineNickname == '未設定名稱') _baselineNickname = '';
+      _nicknameController.text = _baselineNickname;
       _selectedRole = role;
       _baselineRole = role;
       _permissions = draft;
@@ -288,6 +299,11 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
     final User? user = FirebaseAuth.instance.currentUser;
     final String? memberId = _editingMemberId;
     if (user == null || memberId == null || !_editorCanEdit) return;
+    final String nickname = _nicknameController.text.trim();
+    if (nickname.isEmpty || nickname.length > 40) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('請設定 1 至 40 字的員工名稱／暱稱')));
+      return;
+    }
     final Map<String, bool> effective = Map<String, bool>.from(_permissions);
     if (!_isOwner) {
       for (final ShopPermissionItem item in ShopPermissionCatalog.items) {
@@ -303,7 +319,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
       effective,
     );
     final bool roleChanged = _selectedRole != _baselineRole;
-    if (!roleChanged && changes.isEmpty && !_storedOwnerOnly) {
+    if (nickname == _baselineNickname && !roleChanged && changes.isEmpty && !_storedOwnerOnly) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('沒有需要儲存的修改')));
@@ -324,6 +340,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
           title: const Text('確認儲存'),
           content: Text(
             '${roleChanged ? '角色：${ShopRoles.label(_baselineRole)} → ${ShopRoles.label(_selectedRole)}\n' : ''}'
+            '名稱／暱稱：$nickname\n'
             '新增：${opened.isEmpty ? '無' : opened}\n'
             '移除：${closed.isEmpty ? '無' : closed}'
             '${_storedOwnerOnly ? '\n金流與收款設定會關閉，這項僅店主可使用。' : ''}',
@@ -352,17 +369,20 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
         operatorUid: user.uid,
         operatorRole: widget.currentUserRole ?? ShopRoles.owner,
         baseline: _baseline,
+        nickname: nickname,
       );
       if (!mounted) return;
       setState(() {
         _permissions = Map<String, bool>.from(effective);
         _baseline = Map<String, bool>.from(effective);
         _baselineRole = _selectedRole;
+        _baselineNickname = nickname;
         _storedOwnerOnly = false;
         if (_editingMember != null) {
           _editingMember = <String, dynamic>{
             ..._editingMember!,
             'role': _selectedRole,
+            'nickname': nickname,
           };
         }
       });
@@ -383,6 +403,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
     setState(() {
       _permissions = Map<String, bool>.from(_baseline);
       _selectedRole = _baselineRole;
+      _nicknameController.text = _baselineNickname;
     });
   }
 
@@ -435,6 +456,14 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
                 BuildContext context,
                 AsyncSnapshot<List<Map<String, dynamic>>> memberSnap,
               ) {
+                if (memberSnap.hasError) return const Center(child: Text('無法讀取員工資料，請確認權限後重試'));
+                if (!memberSnap.hasData) return const Center(child: CircularProgressIndicator());
+                final members = memberSnap.data!;
+                _operator = null;
+                for (final member in members) {
+                  if (member['uid'] == FirebaseAuth.instance.currentUser?.uid) _operator = member;
+                }
+                if (!_canEdit) return _body(members, const []);
                 return StreamBuilder<List<Map<String, dynamic>>>(
                   stream: ShopService.instance.streamShopMemberInvites(
                     widget.shopId,
@@ -444,6 +473,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
                         BuildContext context,
                         AsyncSnapshot<List<Map<String, dynamic>>> inviteSnap,
                       ) {
+                        if (inviteSnap.hasError) return const Center(child: Text('無法讀取員工邀請，請確認權限後重試'));
                         final List<Map<String, dynamic>> members =
                             memberSnap.data ?? const <Map<String, dynamic>>[];
                         final List<Map<String, dynamic>> invites =
@@ -472,7 +502,8 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
         ? ShopRoles.manager
         : ShopRoles.staff;
     final Map<String, bool> draft = _draftFrom(live);
-    if (role == _baselineRole &&
+    if (PermissionMemberListCard.displayName(live) == _baselineNickname &&
+        role == _baselineRole &&
         ShopPermissionCatalog.sameGrantable(draft, _baseline)) {
       return;
     }
@@ -504,7 +535,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
             .length;
     final Set<String> lockedKeys = _lockedKeys(members);
     final bool watchLogs =
-        _tabController.index == 2 || _editingMemberId != null;
+        _canReadLogs && (_tabController.index == 2 || _editingMemberId != null);
     return Column(
       children: <Widget>[
         Padding(
@@ -546,6 +577,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
                         BuildContext context,
                         AsyncSnapshot<List<Map<String, dynamic>>> logSnap,
                       ) {
+                        if (logSnap.hasError) return const Center(child: Text('無法讀取操作紀錄，請確認權限後重試'));
                         return _tabs(
                           members,
                           invites,
@@ -608,7 +640,7 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
         _permissionTab(members, invites, lockedKeys),
         ListView(
           padding: const EdgeInsets.all(16),
-          children: <Widget>[PermissionActionLogList(logs: logs)],
+          children: <Widget>[_canReadLogs ? PermissionActionLogList(logs: logs) : const Text('尚未授權查看操作紀錄')],
         ),
       ],
     );
@@ -700,7 +732,23 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
       members: members,
       invites: invites,
     );
-    return ShopPermissionV2Editor(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: _nicknameController,
+            enabled: _editorCanEdit && !_saving,
+            maxLength: 40,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: '員工名稱／暱稱（必填）',
+              helperText: '客戶照護回報會顯示此名稱',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        Expanded(child: ShopPermissionV2Editor(
       role: _selectedRole,
       permissions: _permissions,
       canEdit: _editorCanEdit && !_saving,
@@ -723,6 +771,8 @@ class _ShopPermissionSettingsPageState extends State<ShopPermissionSettingsPage>
           }
         });
       },
+    )),
+      ],
     );
   }
 }

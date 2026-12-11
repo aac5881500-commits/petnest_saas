@@ -63,12 +63,16 @@ exports.manageBookingMedication = onCall({region}, async (req) => {
       const snap = await tx.get(ref); const booking = snap.data();
       assert(booking && booking.shopId === original.shopId && booking.userId === original.userId, "failed-precondition", "訂單已變動，請重新整理");
       assert(!["cancelled", "completed"].includes(booking.status) && !booking.settlementConfirmed && !booking.settlementLocked && !booking.settledAt, "failed-precondition", "訂單已取消或結算，無法再變更用藥");
+      const staff = customer ? {} : (await tx.get(db.collection("shop_members").doc(`${original.shopId}_${uid}`))).data() || {};
+      const staffName = [staff.nickname, staff.name, staff.displayName, staff.staffName]
+          .map((v) => String(v || "").trim()).find(Boolean);
+      const resolvedActorName = staffName || String((req.auth.token || {}).name || (customer ? "訂購人" : "店家人員")).slice(0, 100);
       const m = booking.medication;
       if (action === "prepareEarlyCheckout") {
         assert(booking.status === "checked_in", "failed-precondition", "僅入住中的訂單可提早退房");
         assert(data.confirm === true, "invalid-argument", "請確認將後續未填寫項目記為未執行");
         const prepared = prepareEarlyCheckout(booking, Date.now(), uid,
-            String((req.auth.token || {}).name || "店家人員").slice(0, 100));
+            resolvedActorName);
         const count = prepared.medicationIds.length + prepared.serviceIds.length;
         if (!count) return {ok: true, medicationCount: 0, serviceCount: 0};
         assert(Buffer.byteLength(JSON.stringify({...booking, ...prepared.patch}), "utf8") < 850000,
@@ -114,7 +118,7 @@ exports.manageBookingMedication = onCall({region}, async (req) => {
         return {ok: true, ...result, agreedAmount: m.agreedAmount == null ? null : m.agreedAmount, revision: m.revision};
       }
       const now = new Date().toISOString();
-      const actorName = String((req.auth.token || {}).name || (customer ? "訂購人" : "店家人員")).slice(0, 100);
+      const actorName = resolvedActorName;
       const history = (m.history || []).slice();
       assert(history.length < 600, "resource-exhausted", "用藥紀錄已達上限，請聯繫管理員");
       let next = {...m}; let patch = {};

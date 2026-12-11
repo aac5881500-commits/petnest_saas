@@ -5,6 +5,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_editor_layout.dart';
+import 'package:petnest_saas/core/services/promotion_copy_suggestions.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_copy_suggestion.dart';
 import 'package:flutter/services.dart';
 import 'package:petnest_saas/core/debug/chat_error_probe.dart';
 import 'package:petnest_saas/core/models/policy_applicable_service.dart';
@@ -166,6 +169,19 @@ class _ShopSpecialDateSurchargeFormPageState
     };
     return '$_serviceLabel｜${_dateText(_startDate)}–${_dateText(_endDate)}｜$amountPart｜${_enabled ? '啟用中' : '未啟用'}';
   }
+
+  PromotionCopy get _suggestedCopy => PromotionCopySuggestions.surcharge(
+    start: _startDate,
+    end: _endDate,
+    services: _daycareOn
+        ? _applicableServices
+        : PolicyApplicableService.accommodationOnly,
+    stayAmount: _parseAmount(_stayAmount),
+    daycareAmount: _parseAmount(_daycareAmount),
+    allRooms: _applyToAllRoomTypes,
+    allowCampaign: _allowCampaignDiscount,
+    allowCoupon: _allowCoupon,
+  );
 
   Future<void> _pickStart() async {
     final DateTime now = DateTime.now();
@@ -352,239 +368,235 @@ class _ShopSpecialDateSurchargeFormPageState
               _daycareOn && (both ? _previewDaycare : daycare && !stay),
         );
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: promotionCanvas,
       appBar: AppBar(
         titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(widget.surcharge == null ? '新增特殊日期加價' : '編輯特殊日期加價'),
-            Text(
-              _headlineSummary,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Colors.black54,
-              ),
-            ),
-          ],
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          widget.surcharge == null ? '新增特殊日期加價' : '編輯特殊日期加價',
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: promotionInk,
+          ),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-            children: <Widget>[
-              _card('基本資料', <Widget>[
-                TextField(
-                  controller: _name,
-                  decoration: _input('名稱', hint: '例如：中秋連假加價'),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _description,
-                  maxLines: 2,
-                  decoration: _input('說明', hint: '例如：連假期間住宿每晚加價'),
-                ),
-                const SizedBox(height: 8),
-                _enabledRow(),
-              ]),
+      body: PromotionEditorLayout(
+        preview: DiscountPromoPreviewCard.fromResult(
+          preview,
+          header: both ? _previewSwitch() : null,
+          fallbackNote: _daycareOn ? null : '實際金額依訂單日期、房型、加購與優惠資格計算。',
+        ),
+        children: <Widget>[
+          const PromotionSectionHeading(
+            number: '01',
+            title: '設定加價條件',
+            subtitle: '選擇服務、日期與加價金額。',
+          ),
+          _card('適用服務與範圍', <Widget>[
+            DiscountServiceChoice(
+              services: _applicableServices,
+              showDaycare: _daycareOn,
+              onChanged: (List<String> value) {
+                setState(() {
+                  _applicableServices = value;
+                  _previewDaycare =
+                      value.length == 1 &&
+                      value.contains(PolicyApplicableService.daycare);
+                  if (_serviceGroup == 'daycare') {
+                    _applyToAllRoomTypes = true;
+                  }
+                });
+              },
+            ),
+            if (_serviceGroup != 'daycare') ...<Widget>[
               const SizedBox(height: 12),
-              _card('加價內容', <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _dateCard(
-                        label: '開始日期',
-                        value: _dateText(_startDate),
-                        onTap: _pickStart,
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '至',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Expanded(
-                      child: _dateCard(
-                        label: '結束日期',
-                        value: _dateText(_endDate),
-                        onTap: _pickEnd,
-                      ),
-                    ),
-                  ],
-                ),
-                if (_rangeDays != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Text(
-                    _rangeHint(_rangeDays!),
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                if (stay) ...<Widget>[
-                  const SizedBox(height: 14),
-                  _amountField(label: '每晚加價', controller: _stayAmount),
-                ],
-                if (daycare) ...<Widget>[
-                  const SizedBox(height: 14),
-                  _amountField(label: '每次安親加價', controller: _daycareAmount),
-                ],
-              ]),
-              const SizedBox(height: 12),
-              _card('適用服務與範圍', <Widget>[
-                DiscountServiceChoice(
-                  services: _applicableServices,
-                  showDaycare: _daycareOn,
-                  onChanged: (List<String> value) {
-                    setState(() {
-                      _applicableServices = value;
-                      _previewDaycare =
-                          value.length == 1 &&
-                          value.contains(PolicyApplicableService.daycare);
-                      if (_serviceGroup == 'daycare') {
-                        _applyToAllRoomTypes = true;
-                      }
-                    });
-                  },
-                ),
-                if (_serviceGroup != 'daycare') ...<Widget>[
-                  const SizedBox(height: 12),
-                  DiscountToggleCard(
-                    title: '全部房型／方案適用',
-                    subtitle: _daycareOn ? '關閉後可指定住宿房型或安親方案' : '關閉後可指定住宿房型',
-                    value: _applyToAllRoomTypes,
-                    onLabel: '全部適用',
-                    offLabel: '指定範圍',
-                    onChanged: (bool value) {
-                      setState(() {
-                        _applyToAllRoomTypes = value;
-                        if (value) {
-                          _roomTypeIds = <String>[];
-                        }
-                      });
-                    },
-                  ),
-                  if (!_applyToAllRoomTypes) ...<Widget>[
-                    if (both)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          '以下僅限制住宿房型。安親每次加價不套用住宿房型清單。',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
-                      ),
-                    FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                      future: FirebaseFirestore.instance
-                          .collection('shops')
-                          .doc(widget.shopId)
-                          .collection('room_types')
-                          .get(),
-                      builder:
-                          (
-                            BuildContext context,
-                            AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>>
-                            snapshot,
-                          ) {
-                            if (snapshot.hasError) {
-                              return const Text('房型讀取失敗，請稍後再試。');
-                            }
-                            if (!snapshot.hasData) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
-                            }
-                            return Column(
-                              children: snapshot.data!.docs.map((
-                                QueryDocumentSnapshot<Map<String, dynamic>> doc,
-                              ) {
-                                final String name =
-                                    (doc.data()['name'] ?? '未命名房型').toString();
-                                return CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  value: _roomTypeIds.contains(doc.id),
-                                  title: Text(name),
-                                  onChanged: (bool? value) {
-                                    setState(() {
-                                      if (value == true) {
-                                        _roomTypeIds.add(doc.id);
-                                      } else {
-                                        _roomTypeIds.remove(doc.id);
-                                      }
-                                    });
-                                  },
-                                );
-                              }).toList(),
-                            );
-                          },
-                    ),
-                  ],
-                ] else
+              DiscountToggleCard(
+                title: '全部房型／方案適用',
+                subtitle: _daycareOn ? '關閉後可指定住宿房型或安親方案' : '關閉後可指定住宿房型',
+                value: _applyToAllRoomTypes,
+                onLabel: '全部適用',
+                offLabel: '指定範圍',
+                onChanged: (bool value) {
+                  setState(() {
+                    _applyToAllRoomTypes = value;
+                    if (value) {
+                      _roomTypeIds = <String>[];
+                    }
+                  });
+                },
+              ),
+              if (!_applyToAllRoomTypes) ...<Widget>[
+                if (both)
                   Padding(
-                    padding: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      '安親加價依服務日每次加一次，不套用住宿房型。',
+                      '以下僅限制住宿房型。安親每次加價不套用住宿房型清單。',
                       style: TextStyle(
                         fontSize: 12,
                         color: Colors.grey.shade700,
                       ),
                     ),
                   ),
-              ]),
-              const SizedBox(height: 12),
-              _card('優惠併用規則', <Widget>[
-                DiscountToggleCard(
-                  title: '可與自動優惠併用',
-                  subtitle: _allowCampaignDiscount
-                      ? '符合特殊日期時，仍可套用自動優惠活動。'
-                      : '符合特殊日期加價時，不會再套用自動優惠活動。',
-                  value: _allowCampaignDiscount,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _allowCampaignDiscount = value;
-                    });
-                  },
+                FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  future: FirebaseFirestore.instance
+                      .collection('shops')
+                      .doc(widget.shopId)
+                      .collection('room_types')
+                      .get(),
+                  builder:
+                      (
+                        BuildContext context,
+                        AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>>
+                        snapshot,
+                      ) {
+                        if (snapshot.hasError) {
+                          return const Text('房型讀取失敗，請稍後再試。');
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        return Column(
+                          children: snapshot.data!.docs.map((
+                            QueryDocumentSnapshot<Map<String, dynamic>> doc,
+                          ) {
+                            final String name = (doc.data()['name'] ?? '未命名房型')
+                                .toString();
+                            return CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: _roomTypeIds.contains(doc.id),
+                              title: Text(name),
+                              onChanged: (bool? value) {
+                                setState(() {
+                                  if (value == true) {
+                                    _roomTypeIds.add(doc.id);
+                                  } else {
+                                    _roomTypeIds.remove(doc.id);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
                 ),
-                DiscountToggleCard(
-                  title: '可使用優惠券',
-                  subtitle: _allowCoupon
-                      ? '符合特殊日期時，會員可使用符合資格的優惠券。'
-                      : '符合特殊日期加價時，會員不可使用優惠券。',
-                  value: _allowCoupon,
-                  onChanged: (bool value) {
-                    setState(() {
-                      _allowCoupon = value;
-                    });
-                  },
+              ],
+            ] else
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '安親加價依服務日每次加一次，不套用住宿房型。',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                 ),
-              ]),
-              const SizedBox(height: 12),
-              DiscountPromoPreviewCard.fromResult(
-                preview,
-                header: both ? _previewSwitch() : null,
-                fallbackNote: _daycareOn ? null : '實際金額依訂單日期、房型、加購與優惠資格計算。',
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? '儲存中…' : '儲存'),
+          ]),
+          _card('加價內容', <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _dateCard(
+                    label: '開始日期',
+                    value: _dateText(_startDate),
+                    onTap: _pickStart,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    '至',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Expanded(
+                  child: _dateCard(
+                    label: '結束日期',
+                    value: _dateText(_endDate),
+                    onTap: _pickEnd,
+                  ),
+                ),
+              ],
+            ),
+            if (_rangeDays != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _rangeHint(_rangeDays!),
+                style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
+            if (stay) ...<Widget>[
+              const SizedBox(height: 14),
+              _amountField(label: '每晚加價', controller: _stayAmount),
+            ],
+            if (daycare) ...<Widget>[
+              const SizedBox(height: 14),
+              _amountField(label: '每次安親加價', controller: _daycareAmount),
+            ],
+          ]),
+          const PromotionSectionHeading(
+            number: '02',
+            title: '名稱與說明',
+            subtitle: '可選用建議文案，或自行填寫。',
           ),
-        ),
+          _card('名稱與說明', <Widget>[
+            PromotionCopySuggestion(
+              name: _suggestedCopy.name,
+              description: _suggestedCopy.description,
+              nameController: _name,
+              descriptionController: _description,
+              enabled: !_saving,
+            ),
+            TextField(
+              controller: _name,
+              decoration: _input('名稱', hint: '例如：中秋連假加價'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _description,
+              maxLines: 2,
+              decoration: _input('說明', hint: '例如：連假期間住宿每晚加價'),
+            ),
+            const SizedBox(height: 8),
+            _enabledRow(),
+          ]),
+          _card('優惠併用規則', <Widget>[
+            DiscountToggleCard(
+              title: '可與自動優惠併用',
+              subtitle: _allowCampaignDiscount
+                  ? '符合特殊日期時，仍可套用自動優惠活動。'
+                  : '符合特殊日期加價時，不會再套用自動優惠活動。',
+              value: _allowCampaignDiscount,
+              onChanged: (bool value) {
+                setState(() {
+                  _allowCampaignDiscount = value;
+                });
+              },
+            ),
+            DiscountToggleCard(
+              title: '可使用優惠券',
+              subtitle: _allowCoupon
+                  ? '符合特殊日期時，會員可使用符合資格的優惠券。'
+                  : '符合特殊日期加價時，會員不可使用優惠券。',
+              value: _allowCoupon,
+              onChanged: (bool value) {
+                setState(() {
+                  _allowCoupon = value;
+                });
+              },
+            ),
+          ]),
+        ],
+      ),
+      bottomNavigationBar: PromotionSaveBar(
+        summary: _headlineSummary,
+        label: '儲存加價規則',
+        onSave: _save,
+        saving: _saving,
       ),
     );
   }

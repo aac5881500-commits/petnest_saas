@@ -5,6 +5,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_editor_layout.dart';
+import 'package:petnest_saas/core/services/promotion_copy_suggestions.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_copy_suggestion.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/models/daycare_plan_model.dart';
@@ -585,7 +588,7 @@ class _ShopDiscountCampaignFormPageState
 
   Future<void> _saveCampaign() async {
     FocusScope.of(context).unfocus();
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (!validatePromotionForm(_formKey)) {
       return;
     }
     if (!_validateSpecialConditions()) {
@@ -737,7 +740,11 @@ class _ShopDiscountCampaignFormPageState
     );
   }
 
-  Widget _card(String title, List<Widget> children) {
+  Widget _card(
+    String title,
+    List<Widget> children, {
+    bool collapsible = false,
+  }) {
     return Card(
       elevation: 0,
       color: Colors.white,
@@ -745,20 +752,49 @@ class _ShopDiscountCampaignFormPageState
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: Colors.grey.shade200),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+      margin: EdgeInsets.zero,
+      child: collapsible
+          ? ExpansionTile(
+              maintainState: true,
+              initiallyExpanded: widget.campaign != null,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 4,
+              ),
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: promotionInk,
+                ),
+              ),
+              subtitle: const Text(
+                '使用次數與優惠券併用',
+                style: TextStyle(fontSize: 12, color: Color(0xFF6B7588)),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              children: children,
+            )
+          : Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...children,
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            ...children,
-          ],
-        ),
-      ),
     );
   }
 
@@ -917,7 +953,17 @@ class _ShopDiscountCampaignFormPageState
   }
 
   Widget _buildBasicCard() {
-    return _card('基本資料', <Widget>[
+    final PromotionCopy copy = PromotionCopySuggestions.campaign(
+      _previewCampaign,
+    );
+    return _card('名稱與說明', <Widget>[
+      PromotionCopySuggestion(
+        name: copy.name,
+        description: copy.description,
+        nameController: _nameController,
+        descriptionController: _descriptionController,
+        enabled: !_saving,
+      ),
       TextFormField(
         controller: _nameController,
         decoration: _input('優惠名稱', hint: '例如：暑假住房優惠'),
@@ -1581,7 +1627,7 @@ class _ShopDiscountCampaignFormPageState
           });
         },
       ),
-    ]);
+    ], collapsible: true);
   }
 
   Widget _previewCard() {
@@ -1615,21 +1661,23 @@ class _ShopDiscountCampaignFormPageState
     );
   }
 
-  Widget _formCards() {
-    return Column(
-      children: <Widget>[
-        _buildBasicCard(),
-        const SizedBox(height: 12),
-        _buildDiscountCard(),
-        const SizedBox(height: 12),
-        _buildServiceCard(),
-        const SizedBox(height: 12),
-        _buildTypeConditionCard(),
-        const SizedBox(height: 12),
-        _buildLimitCard(),
-      ],
-    );
-  }
+  List<Widget> _formSections() => <Widget>[
+    const PromotionSectionHeading(
+      number: '01',
+      title: '設定優惠條件',
+      subtitle: '先決定適用服務、資格與優惠內容。',
+    ),
+    _buildServiceCard(),
+    _buildTypeConditionCard(),
+    _buildDiscountCard(),
+    const PromotionSectionHeading(
+      number: '02',
+      title: '寫下活動文案',
+      subtitle: '可選用依條件產生的建議，也能自行編輯。',
+    ),
+    _buildBasicCard(),
+    _buildLimitCard(),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1637,111 +1685,50 @@ class _ShopDiscountCampaignFormPageState
       widget.campaignType,
     );
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: promotionCanvas,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         titleSpacing: 0,
         leading: IconButton(
+          tooltip: widget.onBackToTypePicker == null ? '關閉' : '返回優惠類型',
           icon: Icon(
             widget.onBackToTypePicker == null ? Icons.close : Icons.arrow_back,
           ),
           onPressed: widget.onBackToTypePicker ?? _leave,
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              widget.campaign == null
-                  ? '建立${_campaignTypeLabel()}'
-                  : '編輯${_campaignTypeLabel()}',
-            ),
-            Text(
-              _headlineSummary,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Colors.black54,
-              ),
-            ),
-          ],
+        title: Text(
+          widget.campaign == null
+              ? '建立${_campaignTypeLabel()}'
+              : '編輯${_campaignTypeLabel()}',
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: promotionInk,
+          ),
         ),
         actions: <Widget>[
           if (widget.onBackToTypePicker != null)
-            IconButton(icon: const Icon(Icons.close), onPressed: _leave),
+            IconButton(
+              tooltip: '關閉',
+              icon: const Icon(Icons.close),
+              onPressed: _leave,
+            ),
         ],
       ),
       body: Form(
         key: _formKey,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final bool split = constraints.maxWidth >= 760;
-            final Widget preview = _previewCard();
-            if (!split) {
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    children: <Widget>[
-                      _typeBanner(meta),
-                      const SizedBox(height: 12),
-                      _formCards(),
-                      const SizedBox(height: 12),
-                      preview,
-                    ],
-                  ),
-                ),
-              );
-            }
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(
-                        flex: 11,
-                        child: ListView(
-                          children: <Widget>[
-                            _typeBanner(meta),
-                            const SizedBox(height: 12),
-                            _formCards(),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 360,
-                        child: SingleChildScrollView(child: preview),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+        child: PromotionEditorLayout(
+          header: _typeBanner(meta),
+          preview: _previewCard(),
+          children: _formSections(),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: FilledButton.icon(
-            onPressed: _saving ? null : _saveCampaign,
-            icon: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check),
-            label: Text(
-              _saving ? '儲存中…' : (widget.campaign == null ? '確認建立優惠' : '儲存變更'),
-            ),
-          ),
-        ),
+      bottomNavigationBar: PromotionSaveBar(
+        summary: _headlineSummary,
+        label: widget.campaign == null ? '建立優惠活動' : '儲存變更',
+        onSave: _saveCampaign,
+        saving: _saving,
       ),
     );
   }
@@ -1750,7 +1737,7 @@ class _ShopDiscountCampaignFormPageState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: meta.tint,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: meta.accent.withValues(alpha: 0.28)),
       ),

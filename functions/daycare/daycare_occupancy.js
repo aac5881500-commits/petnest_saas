@@ -33,6 +33,11 @@ function occupiesInventory(data) {
   if (!ACTIVE_STATUSES.includes(status)) {
     return false;
   }
+  if (resolveBookingKind(data) !== BOOKING_KIND_DAYCARE &&
+      (data.stayRoomReleased === true ||
+        data.checkOutAt || data.checkedOutAt)) {
+    return false;
+  }
   if (resolveBookingKind(data) === BOOKING_KIND_DAYCARE) {
     if (data.settlementConfirmed === true || data.settledAt) {
       return false;
@@ -230,7 +235,8 @@ function calendarBlocksRoom(status) {
     value === "cleaning" ||
     value === "maintenance" ||
     value === "closed" ||
-    value === "unavailable";
+    value === "unavailable" ||
+    value === "disabled";
 }
 
 /**

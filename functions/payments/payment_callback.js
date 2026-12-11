@@ -122,6 +122,12 @@ exports.ecpayPaymentCallback = onRequest(
         });
 
         const payment = paymentSnapshot.data() || {};
+        // A signed ECPay notification must never settle another gateway's payment.
+        if (normalizeString(payment.gateway) !== "ecpay") {
+          sendCallbackResponse(res, "0|GatewayMismatch");
+          return;
+        }
+
 
         const savedMerchantTradeNo = normalizeString(
             payment.merchantTradeNo,

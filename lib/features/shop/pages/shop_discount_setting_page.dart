@@ -5,6 +5,7 @@ import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/promotion_editor_layout.dart';
 import 'package:petnest_saas/core/debug/chat_error_probe.dart';
 import 'package:petnest_saas/core/models/coupon_template_model.dart';
 import 'package:petnest_saas/core/models/discount_campaign_model.dart';
@@ -49,10 +50,10 @@ class ShopDiscountSettingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget content = _DiscountSettingHub(shopId: shopId);
     if (embedded) {
-      return ColoredBox(color: Colors.grey.shade100, child: content);
+      return ColoredBox(color: promotionCanvas, child: content);
     }
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: promotionCanvas,
       appBar: AppBar(title: const Text('優惠設定')),
       body: content,
     );
@@ -387,6 +388,10 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
   }
 
   void _selectTab(_LeftTab tab) {
+    if (!_desktopLayout) {
+      _showMobilePreview(tab);
+      return;
+    }
     setState(() {
       _leftTab = tab;
     });
@@ -645,10 +650,13 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Expanded(flex: 42, child: overview),
+                      Expanded(
+                        flex: _workspace == null ? 60 : 36,
+                        child: overview,
+                      ),
                       const SizedBox(width: 20),
                       Expanded(
-                        flex: 58,
+                        flex: _workspace == null ? 40 : 64,
                         child: _workspace == null
                             ? SingleChildScrollView(child: tools)
                             : ClipRRect(
@@ -668,6 +676,20 @@ class _DiscountSettingHubState extends State<_DiscountSettingHub> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             children: <Widget>[
+              const Text(
+                '優惠設定',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: promotionInk,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '管理價格、活動與會員優惠',
+                style: TextStyle(color: Color(0xFF6B7588)),
+              ),
+              const SizedBox(height: 20),
               _MobileStats(
                 snapshot: _snapshot,
                 onSurcharge: () => _showMobilePreview(_LeftTab.price),
@@ -807,7 +829,7 @@ class _MiniStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: color.withValues(alpha: 0.08),
+      color: Colors.white,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -1315,18 +1337,49 @@ class _ManageCard extends StatelessWidget {
                       Switch(value: enabled, onChanged: onToggle),
                   ],
                 ),
-                ...lines.map(
-                  (String line) => Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      line,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade800,
+                ...lines
+                    .take(3)
+                    .map(
+                      (String line) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          line,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
                       ),
                     ),
+                if (lines.length > 3)
+                  ExpansionTile(
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      '查看完整條件',
+                      style: TextStyle(fontSize: 12, color: promotionAccent),
+                    ),
+                    children: [
+                      for (final line in lines.skip(3))
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Text(
+                              line,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF596579),
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
                 Row(
                   children: <Widget>[
                     if (showEdit)
@@ -1425,11 +1478,11 @@ class _ToolsColumn extends StatelessWidget {
                 ? '設定連假、節日或指定日期的住宿／安親加價規則。'
                 : '設定連假、節日或指定日期的住宿加價規則。',
             color: Colors.deepOrange,
-            expanded: desktop || expandedGroups.contains('price'),
+            expanded: true,
             desktop: desktop,
             onHeaderTap: () => onToggleGroup('price'),
             children: <Widget>[
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.add_circle_outline,
                 color: Colors.deepOrange,
                 title: '特殊日期加價',
@@ -1454,11 +1507,11 @@ class _ToolsColumn extends StatelessWidget {
             title: '優惠與優惠券',
             description: '自動優惠在訂單符合條件時套用；優惠券須先發放給會員後使用。',
             color: Colors.green,
-            expanded: desktop || expandedGroups.contains('promo'),
+            expanded: true,
             desktop: desktop,
             onHeaderTap: () => onToggleGroup('promo'),
             children: <Widget>[
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.local_offer_outlined,
                 color: Colors.green,
                 title: '自動優惠活動',
@@ -1472,7 +1525,45 @@ class _ToolsColumn extends StatelessWidget {
                 actionLabel: '新增優惠活動',
                 onAction: onCreateCampaign,
               ),
-              _ToolRow(
+              if (!desktop && snapshot.enabledCampaigns.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: Column(
+                    children: [
+                      for (final item in snapshot.enabledCampaigns.take(2))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Material(
+                            color: promotionCanvas,
+                            borderRadius: BorderRadius.circular(12),
+                            child: ListTile(
+                              dense: true,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              title: Text(
+                                item.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: promotionInk,
+                                ),
+                              ),
+                              subtitle: Text(
+                                DiscountCampaignCustomerCopy.benefitLine(item),
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: onSelectCampaigns,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: Divider(height: 16),
+              ),
+              PromotionManagementRow(
                 icon: Icons.confirmation_number_outlined,
                 color: Colors.deepPurple,
                 title: '優惠券模板',
@@ -1501,7 +1592,7 @@ class _ToolsColumn extends StatelessWidget {
             desktop: desktop,
             onHeaderTap: () => onToggleGroup('points'),
             children: <Widget>[
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.redeem_outlined,
                 color: Colors.blue,
                 title: '點數兌換中心',
@@ -1519,7 +1610,7 @@ class _ToolsColumn extends StatelessWidget {
                   );
                 },
               ),
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.inventory_2_outlined,
                 color: Colors.blue,
                 title: '實體商品核銷中心',
@@ -1535,7 +1626,7 @@ class _ToolsColumn extends StatelessWidget {
                   );
                 },
               ),
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.history_outlined,
                 color: Colors.blue,
                 title: '點數兌換紀錄',
@@ -1557,7 +1648,7 @@ class _ToolsColumn extends StatelessWidget {
                   );
                 },
               ),
-              _ToolRow(
+              PromotionManagementRow(
                 icon: Icons.receipt_long_outlined,
                 color: Colors.blue,
                 title: '點數流水',
@@ -1617,7 +1708,7 @@ class _GroupCard extends StatelessWidget {
       child: Column(
         children: <Widget>[
           InkWell(
-            onTap: desktop ? null : onHeaderTap,
+            onTap: desktop || id != 'points' ? null : onHeaderTap,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -1634,19 +1725,21 @@ class _GroupCard extends StatelessWidget {
                             color: color.shade800,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          description,
-                          style: TextStyle(
-                            color: Colors.grey.shade700,
-                            height: 1.4,
-                            fontSize: 13,
+                        if (id == 'points') ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            description,
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              height: 1.4,
+                              fontSize: 13,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
-                  if (!desktop)
+                  if (!desktop && id == 'points')
                     Icon(
                       expanded ? Icons.expand_less : Icons.expand_more,
                       color: color.shade700,
@@ -1657,104 +1750,6 @@ class _GroupCard extends StatelessWidget {
           ),
           if (expanded) ...children,
         ],
-      ),
-    );
-  }
-}
-
-class _ToolRow extends StatelessWidget {
-  const _ToolRow({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.description,
-    required this.badge,
-    required this.onTap,
-    this.actionLabel,
-    this.onAction,
-    this.secondaryActionLabel,
-    this.onSecondaryAction,
-  });
-
-  final IconData icon;
-  final MaterialColor color;
-  final String title;
-  final String description;
-  final String badge;
-  final VoidCallback onTap;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  final String? secondaryActionLabel;
-  final VoidCallback? onSecondaryAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 8, 14),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color.shade700),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade700,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      badge,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: color.shade800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (secondaryActionLabel != null && onSecondaryAction != null)
-              TextButton(
-                onPressed: onSecondaryAction,
-                child: Text(secondaryActionLabel!),
-              ),
-            if (actionLabel != null && onAction != null)
-              FilledButton(onPressed: onAction, child: Text(actionLabel!))
-            else if (secondaryActionLabel == null)
-              const Icon(Icons.chevron_right),
-          ],
-        ),
       ),
     );
   }

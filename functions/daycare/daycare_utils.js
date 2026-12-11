@@ -315,7 +315,8 @@ async function getShopMember(shopId, uid) {
   if (!snap.exists) {
     return null;
   }
-  return snap.data() || {};
+  const data = snap.data() || {};
+  return data.shopId === shopId && data.uid === uid ? data : null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import '../../../core/widgets/totp_verification_dialog.dart';
 import 'package:petnest_saas/core/services/shop_sharing_service.dart';
 // 檔案名稱：lib/features/auth/pages/login_page.dart
 // 功能說明：登入頁 LoginPage
@@ -8,6 +9,7 @@ import 'package:petnest_saas/core/services/shop_sharing_service.dart';
 // - 登入後檢查平台會員條款版本
 
 import 'dart:async';
+import 'package:petnest_saas/features/auth/widgets/account_security_gate.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -187,6 +189,7 @@ class _LoginPageState extends State<LoginPage> {
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
         shopBindingTicket: _shopBindingTicket,
+        resolveMfa: (error) => resolveTotpLogin(context, error),
       );
 
       final prefs = await SharedPreferences.getInstance();
@@ -231,6 +234,7 @@ class _LoginPageState extends State<LoginPage> {
 
       final result = await AuthService.instance.signInWithGoogle(
         shopBindingTicket: _shopBindingTicket,
+        resolveMfa: (error) => resolveTotpLogin(context, error),
       );
 
       if (result == null) return;
@@ -264,6 +268,7 @@ class _LoginPageState extends State<LoginPage> {
       });
       final UserCredential? result = await AuthService.instance.signInWithApple(
         shopBindingTicket: _shopBindingTicket,
+        resolveMfa: (error) => resolveTotpLogin(context, error),
       );
       if (result == null || !mounted) {
         return;
@@ -556,6 +561,16 @@ class _LoginPageState extends State<LoginPage> {
                 TextButton(
                   onPressed: _loading ? null : _openReset,
                   child: const Text('忘記密碼？'),
+                ),
+                TextButton(
+                  onPressed: _loading
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AccountRecoveryPage(),
+                          ),
+                        ),
+                  child: const Text('帳號已鎖定？使用註冊信箱復原'),
                 ),
               ],
             ),

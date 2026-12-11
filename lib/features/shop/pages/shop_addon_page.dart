@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_addons_helper.dart';
 import 'package:petnest_saas/features/medication/medication_widgets.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
@@ -941,7 +942,8 @@ class _ShopAddonPageState extends State<ShopAddonPage>
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool desktop = constraints.maxWidth >= _desktopMin;
           return dashboardGuard(
-            Scaffold(
+            HotelAdminScaffold(
+              wide: true,
               backgroundColor: const Color(0xFFF6F8FB),
               appBar: AppBar(
                 title: const Text('加購服務設定'),

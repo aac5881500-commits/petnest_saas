@@ -1,17 +1,19 @@
+import '../widgets/admin_manual_campaign_list.dart';
 // 檔案名稱：lib/features/admin/pages/admin_create_booking_page.dart
 // 功能說明：店家可搜尋會員，後續會接快速建立會員、建立寵物與建立訂單
 // 🧾 後台手動新增訂單頁
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:petnest_saas/core/services/shop_service.dart';
-import 'package:petnest_saas/features/shop/widgets/booking/booking_calendar_dialog.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/front_calendar_helper.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/front_calendar_payload.dart';
 import 'package:petnest_saas/core/services/booking_service.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_quick_create_pet_dialog.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_quick_create_member_dialog.dart';
-import 'package:petnest_saas/features/admin/widgets/admin_create_booking_addon_section.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_addon_section.dart';
+import 'package:petnest_saas/features/shop/widgets/booking/booking_addons_helper.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_create_booking_confirm_section.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_member_search_section.dart';
 import 'package:petnest_saas/features/admin/widgets/admin_selected_member_card.dart';
@@ -63,6 +65,7 @@ class AdminCreateBookingPage extends StatefulWidget {
 }
 
 class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
+  int _memberSelectionVersion = 0;
   final TextEditingController _keywordController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
 
@@ -72,10 +75,9 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   final _medicationFormKey = GlobalKey<FormState>();
   Map<String, dynamic> _medicationDraft = {};
 
-  List<Map<String, dynamic>> get _medicationPreferences =>
-      medList(_medicationDraft['preferences'])
-          .where((entry) => _selectedPetIds.contains(entry['petId']))
-          .toList();
+  List<Map<String, dynamic>> get _medicationPreferences => medList(
+    _medicationDraft['preferences'],
+  ).where((entry) => _selectedPetIds.contains(entry['petId'])).toList();
 
   int? _medicationEstimate(Map<String, dynamic> setting) {
     final start = _startDate;
@@ -89,20 +91,18 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   }
 
   int _advanceMedicationAmount(Map<String, dynamic> setting) =>
-      medicationCollectsAdvance(setting) ? _medicationEstimate(setting) ?? 0 : 0;
+      medicationCollectsAdvance(setting)
+      ? _medicationEstimate(setting) ?? 0
+      : 0;
 
-  late final String _bookingRequestId =
-      FirebaseFirestore.instance.collection('bookings').doc().id;
+  late final String _bookingRequestId = FirebaseFirestore.instance
+      .collection('bookings')
+      .doc()
+      .id;
   final Set<String> _selectedPetIds = <String>{};
   DateTime? _startDate;
   DateTime? _endDate;
-  DateTime? _tempStartDate;
-  DateTime? _tempEndDate;
 
-  DateTime _calendarMonth = DateTime.now();
-  Future<FrontCalendarPayload>? _calendarFuture;
-
-  String _rangeMessage = '';
   String _adminOrderSource = '電話預約';
   CustomFormModel? _adminForm;
   Map<String, dynamic> _adminFormAnswers = <String, dynamic>{};
@@ -136,10 +136,13 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   String? _policySignMethod;
   bool _policyError = false;
   final GlobalKey _policyKey = GlobalKey();
-  final ScrollController _scrollController = ScrollController();
+  final ScrollController _scrollController = ScrollController(
+    keepScrollOffset: false,
+  );
   bool _addonLoading = true;
   Map<String, dynamic>? _addonData;
   bool _campaignsLoading = true;
+  bool _campaignsFailed = false;
 
   List<SpecialDateSurchargeModel> _enabledSpecialDateSurcharges =
       const <SpecialDateSurchargeModel>[];
@@ -158,6 +161,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   bool _isFirstBooking = false;
   bool _firstBookingLoading = false;
   Map<String, dynamic>? _selectedTimeAddon;
+  Map<String, dynamic>? _selectedDepartureAddon;
   DailyCareSettingModel _dailyCareSetting = const DailyCareSettingModel();
   String? _selectedDailyCareAddonId;
   final List<Map<String, dynamic>> _selectedValueServices = [];
@@ -168,6 +172,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   _selectedDailyTimedServices = {};
 
   final List<Map<String, dynamic>> _pets = [];
+  final List<Map<String, dynamic>> _tempPetCatalog = [];
 
   @override
   void initState() {
@@ -253,6 +258,15 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     });
   }
 
+  void _goToStep(int step) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _step = step);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.minScrollExtent);
+    });
+  }
+
   Future<void> _advanceStep() async {
     if (_submitting) {
       return;
@@ -262,22 +276,26 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
         return;
       }
       setState(() {
-        _step = 1;
         _selectedRoomType = null;
       });
+      _goToStep(1);
       return;
     }
     if (_step == 1) {
       if (_startDate == null || _endDate == null) {
         return;
       }
-      setState(() => _step = 2);
+      _goToStep(2);
       return;
     }
     if (_step == 2) {
       if (_selectedRoomType == null) {
         return;
       }
+      _goToStep(3);
+      return;
+    }
+    if (_step == 3) {
       if (_medicationFormKey.currentState?.validate() == false) {
         final fieldContext = _medicationFormKey.currentContext;
         if (fieldContext != null) {
@@ -285,15 +303,18 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
         }
         return;
       }
-      setState(() => _step = 3);
+      _goToStep(4);
       return;
     }
-    if (_step == 3) {
+    if (_step == 4) {
       if (_paymentMethod == null) {
         return;
       }
       if (_policyRequired &&
-          (_policySignMethod == null || _policySignMethod!.isEmpty)) {
+          !PolicySignMethods.isAllowed(
+            _policySignMethod,
+            allowMemberOnline: !ShopMemberKind.isManualMember(_selectedMember),
+          )) {
         setState(() => _policyError = true);
         await _scrollToPolicy();
         return;
@@ -311,10 +332,10 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
           return;
         }
       }
-      setState(() => _step = 4);
+      _goToStep(5);
       return;
     }
-    if (_step == 4) {
+    if (_step == 5) {
       await _submitBooking();
     }
   }
@@ -460,6 +481,12 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   }
 
   Future<void> _loadDiscountCampaigns() async {
+    if (mounted) {
+      setState(() {
+        _campaignsLoading = true;
+        _campaignsFailed = false;
+      });
+    }
     try {
       final List<DiscountCampaignModel> campaigns =
           await DiscountCampaignService.instance.getEnabledCampaigns(
@@ -482,6 +509,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
       setState(() {
         _enabledCampaigns = const <DiscountCampaignModel>[];
         _campaignsLoading = false;
+        _campaignsFailed = true;
       });
 
       debugPrint('手動訂單讀取優惠失敗：$error');
@@ -539,7 +567,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
       }
       return '';
     }
-    if (_step == 3) {
+    if (_step == 4) {
       if (_paymentMethod == null ||
           !ShopPaymentMethods.isAdminCreateSelectable(_paymentMethod!)) {
         return '請選擇付款方式';
@@ -551,7 +579,10 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
   bool get _policyMissing =>
       _policyRequired &&
-      (_policySignMethod == null || _policySignMethod!.isEmpty);
+      !PolicySignMethods.isAllowed(
+        _policySignMethod,
+        allowMemberOnline: !ShopMemberKind.isManualMember(_selectedMember),
+      );
 
   bool get _stayCanAdvance => _stayHint.isEmpty && !_submitting;
 
@@ -560,282 +591,357 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     const List<String> titles = <String>[
       '會員與寵物',
       '日期',
-      '房型與加購',
+      '房型',
+      '加值服務',
       '費用與條款',
       '確認建立',
     ];
     return StreamBuilder<Map<String, dynamic>?>(
       stream: ShopService.instance.streamShop(widget.shopId),
-      builder:
-          (BuildContext context, AsyncSnapshot<Map<String, dynamic>?> snap) {
-            final HomeThemeModel theme = HomeBannerService.instance
-                .themeFromShop(snap.data);
-            final int nights = _startDate != null && _endDate != null
-                ? _endDate!.difference(_startDate!).inDays
-                : 0;
-            final Map<String, dynamic>? discountInfo =
-                _selectedRoomType != null && nights > 0
-                ? _calculateAdminDiscountInfo(
-                    roomType: _selectedRoomType!,
-                    nights: nights,
-                  )
-                : null;
-            final medicationSetting = medMap(snap.data?['medicationSetting']);
-            final advanceMedication = _advanceMedicationAmount(medicationSetting);
-            final String totalText = discountInfo == null
-                ? ''
-                : 'NT\$${((discountInfo['finalTotal'] as num?)?.toInt() ?? 0) + advanceMedication}';
-            return AdminCreateFlowScaffold(
-              title: '手動新增住宿訂單',
-              theme: theme,
-              stepIndex: _step,
-              stepTitles: titles,
-              primaryLabel: _step == 4 ? '建立訂單' : '下一步',
-              primaryEnabled: _stayCanAdvance,
-              hint: _stayHint,
-              actionHint: (_step == 3 && _policyMissing) ? '請先選擇住宿條款確認方式' : '',
-              onActionHint: (_step == 3 && _policyMissing)
-                  ? _scrollToPolicy
-                  : null,
-              busy: _submitting,
-              onBackStep: _step == 0 ? null : () => setState(() => _step -= 1),
-              onPrimary: _advanceStep,
-              summary: AdminCreateFeeSummaryCard(
-                theme: theme,
-                lines: <String>[
-                  if (_selectedMember != null)
-                    '會員：${(_selectedMember!['name'] ?? '').toString()}',
-                  if (_selectedPetIds.isNotEmpty)
-                    '寵物：${_selectedPetIds.length} 隻',
-                  if (_startDate != null && _endDate != null) '住宿：$nights 晚',
-                  if (_selectedRoomType != null)
-                    '房型：${(_selectedRoomType!['name'] ?? '').toString()}',
-                ],
-                totalLabel: '預估總額',
-                totalAmount: totalText,
-              ),
-              body: ListView(
-                controller: _scrollController,
-                padding: EdgeInsets.fromLTRB(16, 8, 16, _step == 3 ? 140 : 24),
-                children: <Widget>[
-                  if (_step > 0 && _selectedMember != null) ...<Widget>[
-                    _selectedMemberCard(),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_step == 0) ...<Widget>[
-                    BookingThemedCard(
-                      theme: theme,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            '會員與寵物',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: theme.textColor,
-                            ),
+      builder: (BuildContext context, AsyncSnapshot<Map<String, dynamic>?> snap) {
+        final HomeThemeModel theme = HomeBannerService.instance.themeFromShop(
+          snap.data,
+        );
+        final int nights = _startDate != null && _endDate != null
+            ? _endDate!.difference(_startDate!).inDays
+            : 0;
+        final Map<String, dynamic>? discountInfo =
+            _selectedRoomType != null && nights > 0
+            ? _calculateAdminDiscountInfo(
+                roomType: _selectedRoomType!,
+                nights: nights,
+              )
+            : null;
+        final medicationSetting = medMap(snap.data?['medicationSetting']);
+        final advanceMedication = _advanceMedicationAmount(medicationSetting);
+        final String totalText = discountInfo == null
+            ? ''
+            : 'NT\$${PointSettingModel.payableAfterPoints(afterCoupon: (discountInfo['finalTotal'] as num?)?.toInt() ?? 0, pointAmount: _pointDiscountNtd) + advanceMedication}';
+        return AdminCreateFlowScaffold(
+          title: '手動新增住宿訂單',
+          theme: theme,
+          stepIndex: _step,
+          stepTitles: titles,
+          primaryLabel: _step == 5
+              ? '建立訂單'
+              : _step == 1
+              ? '選擇房型'
+              : _step == 2
+              ? '選擇加值服務'
+              : _step == 3
+              ? '確認費用'
+              : '下一步',
+          primaryEnabled: _stayCanAdvance,
+          hint: _stayHint,
+          actionHint: (_step == 4 && _policyMissing) ? '請先選擇住宿條款確認方式' : '',
+          onActionHint: (_step == 4 && _policyMissing) ? _scrollToPolicy : null,
+          busy: _submitting,
+          onBack: _backWithinOrder,
+          onBackStep: _step == 0 ? null : () => setState(() => _step -= 1),
+          onPrimary: _advanceStep,
+          summary: AdminCreateFeeSummaryCard(
+            theme: theme,
+            lines: <String>[
+              if (_selectedMember != null)
+                '會員：${(_selectedMember!['name'] ?? '').toString()}',
+              if (_selectedPetIds.isNotEmpty) '寵物：${_selectedPetIds.length} 隻',
+              if (_startDate != null && _endDate != null) '住宿：$nights 晚',
+              if (_selectedRoomType != null)
+                '房型：${(_selectedRoomType!['name'] ?? '').toString()}',
+              if (discountInfo != null) ...[
+                '費用小計：NT\$ ${discountInfo['originalTotal']}',
+                if (((discountInfo['discountAmount'] ?? 0) as num) > 0)
+                  '自動優惠：- NT\$ ${discountInfo['discountAmount']}（${discountInfo['discountBase'] == 'total' ? '含加值服務，不含用藥' : '依活動適用範圍'}）',
+                if (_pointDiscountNtd > 0) '點數折抵：- NT\$ $_pointDiscountNtd',
+                if (advanceMedication > 0) '用藥另加：NT\$ $advanceMedication',
+              ],
+            ],
+            benefitText: ((discountInfo?['discountAmount'] ?? 0) as num) > 0
+                ? '已優惠 NT\$ ${discountInfo!['discountAmount']}'
+                : '',
+            totalLabel: '預估總額',
+            totalAmount: totalText,
+          ),
+          body: ListView(
+            key: ValueKey('manual-stay-step-$_step'),
+            controller: _scrollController,
+            padding: EdgeInsets.fromLTRB(16, 8, 16, _step == 4 ? 140 : 24),
+            children: <Widget>[
+              if (_step > 0 && _selectedMember != null) ...<Widget>[
+                _selectedMemberCard(theme: theme),
+                const SizedBox(height: 12),
+              ],
+              if (_step == 0) ...<Widget>[
+                if (_selectedMember == null) ...<Widget>[
+                  BookingThemedCard(
+                    theme: theme,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '會員與寵物',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: theme.textColor,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '可輸入姓名或電話搜尋會員。沒有會員時，可快速建立會員。',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.textColor.withValues(alpha: 0.7),
-                            ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '搜尋既有會員，或建立無 APP 客人資料。',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: theme.textColor.withValues(alpha: 0.7),
                           ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: _keywordController,
-                            decoration: InputDecoration(
-                              hintText: '搜尋會員姓名 / 電話',
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: _keyword.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      icon: const Icon(Icons.clear),
-                                      onPressed: () {
-                                        setState(() {
-                                          _keywordController.clear();
-                                          _keyword = '';
-                                          _selectedMember = null;
-                                          _selectedPetIds.clear();
-                                          _step = 0;
-                                        });
-                                      },
-                                    ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _keywordController,
+                          inputFormatters: [
+                            TextInputFormatter.withFunction((
+                              oldValue,
+                              newValue,
+                            ) {
+                              final text = newValue.text;
+                              return RegExp(r'^\d+$').hasMatch(text) &&
+                                      text.length > 10
+                                  ? oldValue
+                                  : newValue;
+                            }),
+                          ],
+                          decoration: InputDecoration(
+                            hintText: '搜尋姓名或電話',
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: theme.primaryColor,
+                            ),
+                            filled: true,
+                            fillColor: theme.cardColor,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: theme.cardBorderColor,
                               ),
                             ),
-                            onChanged: (String value) {
-                              setState(() => _keyword = value.trim());
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: _quickCreateMember,
-                              icon: const Icon(Icons.person_add_alt_1),
-                              label: const Text('沒有會員？快速建立會員'),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: theme.primaryColor,
+                                width: 1.5,
+                              ),
+                            ),
+                            suffixIcon: _keyword.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    onPressed: () {
+                                      setState(() {
+                                        _keywordController.clear();
+                                        _keyword = '';
+                                        _selectedMember = null;
+                                        _selectedPetIds.clear();
+                                        _step = 0;
+                                      });
+                                    },
+                                  ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (_selectedMember != null) _selectedMemberCard(),
-                    const SizedBox(height: 12),
-                    _memberSearchResult(),
-                    if (_selectedMember != null) ...<Widget>[
-                      const SizedBox(height: 12),
-                      _petSection(),
-                    ],
-                  ],
-                  if (_step == 1) _dateSection(),
-                  if (_step == 2) ...<Widget>[
-                    _roomTypeSection(),
-                    const SizedBox(height: 12),
-                    _addonSection(),
-                    if (medicationSetting['enabled'] == true &&
-                        _startDate != null &&
-                        _endDate != null &&
-                        _selectedPets.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Form(
-                        key: _medicationFormKey,
-                        child: BookingMedicationRequestSection(
-                          theme: theme,
-                          pets: _selectedPets,
-                          setting: medicationSetting,
-                          startDate: _startDate!,
-                          endDate: _endDate!,
-                          initial: _medicationDraft,
-                          onChanged: (draft) =>
-                              setState(() => _medicationDraft = draft),
+                          onChanged: (String value) {
+                            setState(() => _keyword = value.trim());
+                          },
                         ),
-                      ),
-                    ],
-                    if (_selectedRoomType != null)
-                      DailyCareUpgradeCard(
-                        setting: _dailyCareSetting,
-                        isDaycare: false,
-                        shopDaycareOn: true,
-                        offerId:
-                            (_selectedRoomType!['roomTypeId'] ??
-                                    _selectedRoomType!['id'] ??
-                                    '')
-                                .toString(),
-                        offerName: (_selectedRoomType!['name'] ?? '')
-                            .toString(),
-                        nights: _startDate != null && _endDate != null
-                            ? _endDate!.difference(_startDate!).inDays
-                            : 1,
-                        startDate: _startDate,
-                        endDate: _endDate,
-                        selectedPlanId: _selectedDailyCareAddonId,
-                        onChanged: (String? id) {
-                          setState(() {
-                            _selectedDailyCareAddonId = id;
-                          });
-                        },
-                      ),
-                  ],
-                  if (_step == 3) ...<Widget>[
-                    _confirmSection(),
-                    const SizedBox(height: 12),
-                    AdminCreateCustomFormSection(
-                      form: _adminForm,
-                      answers: _adminFormAnswers,
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _quickCreateMember,
+                            icon: const Icon(Icons.person_add_alt_1),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: theme.primaryColor,
+                              side: BorderSide(
+                                color: theme.primaryColor.withValues(alpha: .4),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            label: const Text('建立無 APP 客人資料'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _memberSearchResult(theme),
+                ] else ...<Widget>[
+                  _selectedMemberCard(theme: theme, allowChange: true),
+                ],
+                if (_selectedMember != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _petSection(theme),
+                ],
+              ],
+              if (_step >= 2 && _step <= 3)
+                AdminManualCampaignList(
+                  campaigns: _enabledCampaigns,
+                  discountInfo: discountInfo,
+                  loading: _campaignsLoading,
+                  failed: _campaignsFailed,
+                  onRetry: _loadDiscountCampaigns,
+                  activeId: (discountInfo?['discountCampaignId'] ?? '')
+                      .toString(),
+                  theme: theme,
+                ),
+              if (_step == 1) _dateSection(),
+              if (_step == 2) ...<Widget>[_roomTypeSection()],
+              if (_step == 3) ...<Widget>[
+                _addonSection(theme),
+                if (medicationSetting['enabled'] == true &&
+                    _startDate != null &&
+                    _endDate != null &&
+                    _selectedPets.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Form(
+                    key: _medicationFormKey,
+                    child: BookingMedicationRequestSection(
                       theme: theme,
-                      fieldKeys: _adminFormKeys,
                       pets: _selectedPets,
-                      petAnswersByPetId: _adminPetFormAnswers,
-                      onChanged: (Map<String, dynamic> next) {
-                        setState(() => _adminFormAnswers = next);
-                      },
-                      onPetChanged: (String petId, Map<String, dynamic> next) {
+                      setting: medicationSetting,
+                      startDate: _startDate!,
+                      endDate: _endDate!,
+                      initial: _medicationDraft,
+                      onChanged: (draft) =>
+                          setState(() => _medicationDraft = draft),
+                    ),
+                  ),
+                ],
+                if (_selectedRoomType != null)
+                  DailyCareUpgradeCard(
+                    setting: _dailyCareSetting,
+                    isDaycare: false,
+                    shopDaycareOn: true,
+                    offerId:
+                        (_selectedRoomType!['roomTypeId'] ??
+                                _selectedRoomType!['id'] ??
+                                '')
+                            .toString(),
+                    offerName: (_selectedRoomType!['name'] ?? '').toString(),
+                    nights: _startDate != null && _endDate != null
+                        ? _endDate!.difference(_startDate!).inDays
+                        : 1,
+                    startDate: _startDate,
+                    endDate: _endDate,
+                    selectedPlanId: _selectedDailyCareAddonId,
+                    onChanged: (String? id) {
+                      setState(() {
+                        _selectedDailyCareAddonId = id;
+                      });
+                    },
+                  ),
+              ],
+              if (_step == 4) ...<Widget>[
+                _confirmSection(),
+                const SizedBox(height: 12),
+                AdminCreateCustomFormSection(
+                  form: _adminForm,
+                  answers: _adminFormAnswers,
+                  theme: theme,
+                  fieldKeys: _adminFormKeys,
+                  pets: _selectedPets,
+                  petAnswersByPetId: _adminPetFormAnswers,
+                  onChanged: (Map<String, dynamic> next) {
+                    setState(() => _adminFormAnswers = next);
+                  },
+                  onPetChanged: (String petId, Map<String, dynamic> next) {
+                    setState(() {
+                      _adminPetFormAnswers = <String, Map<String, dynamic>>{
+                        ..._adminPetFormAnswers,
+                        petId: next,
+                      };
+                    });
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (_policyRequired)
+                  KeyedSubtree(
+                    key: _policyKey,
+                    child: PolicySignMethodField(
+                      allowMemberOnline: !ShopMemberKind.isManualMember(
+                        _selectedMember,
+                      ),
+                      value: _policySignMethod,
+                      title: '住宿條款簽署方式',
+                      serviceLabel: '住宿條款',
+                      showError: _policyError,
+                      theme: theme,
+                      onChanged: (String value) {
                         setState(() {
-                          _adminPetFormAnswers = <String, Map<String, dynamic>>{
-                            ..._adminPetFormAnswers,
-                            petId: next,
-                          };
+                          _policySignMethod = value;
+                          _policyError = false;
                         });
                       },
                     ),
-                    const SizedBox(height: 12),
-                    if (_policyRequired)
-                      KeyedSubtree(
-                        key: _policyKey,
-                        child: PolicySignMethodField(
-                          value: _policySignMethod,
-                          title: '住宿條款簽署方式',
-                          serviceLabel: '住宿條款',
-                          showError: _policyError,
-                          theme: theme,
-                          onChanged: (String value) {
-                            setState(() {
-                              _policySignMethod = value;
-                              _policyError = false;
-                            });
-                          },
-                        ),
-                      ),
-                    if (_policyRequired) const SizedBox(height: 72),
-                  ],
-                  if (_step == 4)
-                    BookingThemedCard(
-                      theme: theme,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            '確認建立',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: theme.textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '請確認會員、日期、房型、加購與付款資料無誤。建立後會進入既有店主訂單詳細頁。',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: theme.textColor.withValues(alpha: 0.72),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            '${(_selectedMember?['name'] ?? '').toString()} ｜ '
-                            '${_selectedPetIds.length} 隻寵物 ｜ '
-                            '${_selectedRoomType?['name'] ?? ''} ｜ '
-                            '${totalText.isEmpty ? '' : totalText}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: theme.textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
+                  ),
+                if (_policyRequired) const SizedBox(height: 72),
+              ],
+              if (_step == 5) _confirmSection(reviewOnly: true),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Widget _selectedMemberCard() {
+  Widget _selectedMemberCard({
+    HomeThemeModel? theme,
+    bool allowChange = false,
+  }) {
     final member = _selectedMember;
 
     if (member == null) {
       return const SizedBox();
     }
 
-    return AdminSelectedMemberCard(member: member, shopId: widget.shopId);
+    return AdminSelectedMemberCard(
+      member: member,
+      shopId: widget.shopId,
+      theme: theme,
+      onChangeMember: allowChange ? _changeMember : null,
+    );
+  }
+
+  void _changeMember() {
+    setState(() {
+      _memberSelectionVersion++;
+      _selectedMember = null;
+      _selectedPetIds.clear();
+      _pets.clear();
+      _tempPetCatalog.clear();
+      _keywordController.clear();
+      _keyword = '';
+      _requestedPoints = 0;
+      _pointDiscountNtd = 0;
+      _medicationDraft = {};
+      _adminFormAnswers = {};
+      _adminPetFormAnswers = {};
+      _memberCampaignUsage = {};
+      _memberCampaignUsedNights = {};
+      _memberJoinedAt = null;
+      _isFirstBooking = false;
+      _firstBookingLoading = false;
+    });
+  }
+
+  void _backWithinOrder() {
+    if (_step > 0) {
+      setState(() => _step -= 1);
+    } else if (_selectedMember != null) {
+      _changeMember();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 
   Future<void> _quickCreateMember() async {
@@ -855,9 +961,13 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
       return;
     }
+    if (!mounted) return;
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => AdminQuickCreateMemberDialog(defaultPhone: _keyword),
+      builder: (_) => AdminQuickCreateMemberDialog(
+        defaultPhone: _keyword,
+        theme: HomeBannerService.instance.themeFromShop(shop),
+      ),
     );
 
     if (result == null) return;
@@ -887,6 +997,9 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     final DateTime joinedAt = DateTime.now();
 
     setState(() {
+      _tempPetCatalog.clear();
+      _pets.clear();
+      _selectedPetIds.clear();
       _selectedMember = {
         'userId': FirebaseFirestore.instance
             .collection('user_profiles')
@@ -931,7 +1044,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
   Future<void> _loadMemberCampaignUsage(String userId) async {
     if (userId.isEmpty) {
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       setState(() {
         _memberCampaignUsage = <String, int>{};
@@ -953,14 +1066,14 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
             ),
           ]);
 
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       setState(() {
         _memberCampaignUsage = results[0];
         _memberCampaignUsedNights = results[1];
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       setState(() {
         _memberCampaignUsage = <String, int>{};
@@ -973,7 +1086,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
   Future<void> _loadFirstBookingStatus(String userId) async {
     if (userId.isEmpty) {
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       setState(() {
         _isFirstBooking = false;
@@ -1005,14 +1118,14 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
             status == 'completed';
       });
 
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       setState(() {
         _isFirstBooking = !hasValidBooking;
         _firstBookingLoading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _selectedMember?['userId'] != userId) return;
 
       // 查詢失敗時不套用首次預約優惠，避免錯誤折扣。
       setState(() {
@@ -1024,11 +1137,13 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     }
   }
 
-  Widget _memberSearchResult() {
+  Widget _memberSearchResult(HomeThemeModel theme) {
     return AdminMemberSearchSection(
+      theme: theme,
       shopId: widget.shopId,
       keyword: _keyword,
       onSelectMember: (userId, data) async {
+        final selectionVersion = ++_memberSelectionVersion;
         final DocumentSnapshot<Map<String, dynamic>> memberDoc =
             await FirebaseFirestore.instance
                 .collection('shops')
@@ -1045,13 +1160,14 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
           memberJoinedAt = rawCreatedAt.toDate();
         }
 
-        if (!mounted) return;
+        if (!mounted || selectionVersion != _memberSelectionVersion) return;
 
         setState(() {
           _selectedMember = {'userId': userId, ...data};
 
           _selectedPetIds.clear();
           _pets.clear();
+          _tempPetCatalog.clear();
 
           _memberJoinedAt = memberJoinedAt;
           _memberCampaignUsage = <String, int>{};
@@ -1074,7 +1190,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     );
   }
 
-  Future<void> _quickCreatePet() async {
+  Future<void> _quickCreatePet([HomeThemeModel? theme]) async {
     final member = _selectedMember;
     if (member == null) return;
 
@@ -1083,7 +1199,10 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const AdminQuickCreatePetDialog(),
+      builder: (_) => AdminQuickCreatePetDialog(
+        theme: theme,
+        memberName: (member['name'] ?? '').toString(),
+      ),
     );
 
     if (result == null) return;
@@ -1144,6 +1263,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
         'litterType': result['litterType'],
         'note': result['note'],
       });
+      _tempPetCatalog.add(Map<String, dynamic>.from(_pets.last));
     });
 
     if (!mounted) return;
@@ -1153,13 +1273,14 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     ).showSnackBar(const SnackBar(content: Text('已建立寵物')));
   }
 
-  Widget _petSection() {
+  Widget _petSection(HomeThemeModel theme) {
     return AdminPetSection(
+      theme: theme,
       shopId: widget.shopId,
       member: _selectedMember,
       selectedPetIds: _selectedPetIds,
-      tempPets: _pets,
-      onCreatePet: _quickCreatePet,
+      tempPets: _tempPetCatalog,
+      onCreatePet: () => _quickCreatePet(theme),
       onTogglePet: ({required petId, required petData, required selected}) {
         setState(() {
           if (selected) {
@@ -1184,10 +1305,6 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     return '${date.year}-${two(date.month)}-${two(date.day)}';
   }
 
-  DateTime _dateOnly(DateTime date) {
-    return DateTime(date.year, date.month, date.day);
-  }
-
   Future<FrontCalendarPayload> _buildFrontCalendarPayload({
     required Map<String, dynamic> shop,
     required DateTime firstDate,
@@ -1201,157 +1318,32 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     );
   }
 
-  Future<void> _openCalendarDialog(Map<String, dynamic> shop) async {
-    final today = _dateOnly(DateTime.now());
-
-    _tempStartDate = _startDate;
-    _tempEndDate = _endDate;
-
-    final firstDay = DateTime(_calendarMonth.year, _calendarMonth.month, 1);
-    final lastDay = DateTime(_calendarMonth.year, _calendarMonth.month + 1, 0);
-
-    _calendarFuture = _buildFrontCalendarPayload(
-      shop: shop,
-      firstDate: firstDay,
-      lastDate: lastDay,
-    );
-
-    showDialog(
-      context: context,
-      builder: (_) {
-        return StatefulBuilder(
-          builder: (context, setInnerState) {
-            return FutureBuilder<FrontCalendarPayload>(
-              future: _calendarFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (snapshot.hasError) {
-                  return Center(child: Text('日曆載入失敗：${snapshot.error}'));
-                }
-
-                if (!snapshot.hasData) {
-                  return const Center(child: Text('沒有資料'));
-                }
-
-                final payload = snapshot.data!;
-
-                return BookingCalendarDialog(
-                  payload: payload,
-                  calendarMonth: _calendarMonth,
-                  today: today,
-                  maxDays: 365,
-                  tempStartDate: _tempStartDate,
-                  tempEndDate: _tempEndDate,
-                  rangeMessage: _rangeMessage,
-                  onMonthChanged: (newMonth) {
-                    final firstDay = DateTime(newMonth.year, newMonth.month, 1);
-
-                    final lastDay = DateTime(
-                      newMonth.year,
-                      newMonth.month + 1,
-                      0,
-                    );
-
-                    setState(() {
-                      _calendarMonth = newMonth;
-                      _calendarFuture = _buildFrontCalendarPayload(
-                        shop: shop,
-                        firstDate: firstDay,
-                        lastDate: lastDay,
-                      );
-                    });
-
-                    setInnerState(() {});
-                  },
-                  onDayTap: (date) async {
-                    _handleCalendarTap(date);
-                    setInnerState(() {});
-                  },
-                  onCancel: () {
-                    Navigator.pop(context);
-                  },
-                  onConfirm: () {
-                    if (_tempStartDate == null || _tempEndDate == null) {
-                      setState(() {
-                        _rangeMessage = '請選擇入住日與退房日';
-                      });
-                      setInnerState(() {});
-                      return;
-                    }
-
-                    setState(() {
-                      if (_startDate != _tempStartDate ||
-                          _endDate != _tempEndDate) {
-                        _medicationDraft = {};
-                      }
-                      _startDate = _tempStartDate;
-                      _endDate = _tempEndDate;
-                      _selectedDailyCareAddonId = null;
-                      _rangeMessage = '';
-                    });
-
-                    Navigator.pop(context);
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _handleCalendarTap(DateTime date) {
-    final tapped = _dateOnly(date);
-
-    if (_tempStartDate == null ||
-        (_tempStartDate != null && _tempEndDate != null)) {
-      setState(() {
-        _tempStartDate = tapped;
-        _tempEndDate = null;
-        _rangeMessage = '';
-      });
-      return;
-    }
-
-    if (!tapped.isAfter(_tempStartDate!)) {
-      setState(() {
-        _tempStartDate = tapped;
-        _tempEndDate = null;
-        _rangeMessage = '';
-      });
-      return;
-    }
-
-    setState(() {
-      _tempEndDate = tapped;
-      _rangeMessage = '';
-    });
-  }
-
   Widget _dateSection() {
     return StreamBuilder<Map<String, dynamic>?>(
       stream: ShopService.instance.streamShop(widget.shopId),
       builder: (context, snapshot) {
+        if (snapshot.hasError) return const Text('店家日期設定暫時無法載入，請稍後再試。');
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-
-        final shop = snapshot.data;
-        if (shop == null) {
-          return const Text('找不到店家資料');
-        }
-
+        final shop = snapshot.data!;
         return AdminBookingDateSection(
           startDate: _startDate,
           endDate: _endDate,
-          formatDate: _formatDate,
-          onOpenCalendar: () {
-            _openCalendarDialog(shop);
-          },
+          theme: HomeBannerService.instance.themeFromShop(shop),
+          loadCalendar: (month) => _buildFrontCalendarPayload(
+            shop: shop,
+            firstDate: DateTime(month.year, month.month, 1),
+            lastDate: DateTime(month.year, month.month + 1, 0),
+          ),
+          onRangeChanged: (start, end) => setState(() {
+            if (_startDate != start || _endDate != end) {
+              _medicationDraft = {};
+              _selectedDailyCareAddonId = null;
+            }
+            _startDate = start;
+            _endDate = end;
+          }),
         );
       },
     );
@@ -1382,13 +1374,32 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     );
   }
 
-  Widget _addonSection() {
-    return AdminCreateBookingAddonSection(
+  Widget _addonSection(HomeThemeModel theme) {
+    return BookingAddonSection(
+      theme: theme,
+      showAddons: true,
+      onToggleShowAddons: () {},
+      selectedPetIds: _selectedPetIds.toList(),
+      selectedDepartureAddon: _selectedDepartureAddon,
+      selectedValueServices: _selectedValueServices,
+      addonTotal: _buildAdminAddons().fold<int>(
+        0,
+        (amount, item) => amount + ((item['total'] as num?)?.toInt() ?? 0),
+      ),
+      onToggleCustomService: (item) {
+        final name = item['name'].toString();
+        setState(() {
+          if (_selectedCustomServices.containsKey(name)) {
+            _selectedCustomServices.remove(name);
+          } else {
+            _selectedCustomServices[name] = _selectedPetIds.toList();
+          }
+        });
+      },
       addonLoading: _addonLoading,
       addonData: _addonData,
       pets: _pets,
       selectedTimeAddon: _selectedTimeAddon,
-      selectedAddonNames: _selectedAddonNames,
       selectedCustomServices: _selectedCustomServices,
       startDate: _startDate,
       endDate: _endDate,
@@ -1401,16 +1412,28 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
         final price = item['price'] ?? 0;
 
         setState(() {
-          _selectedTimeAddon = {
-            ...item,
-            'name': label,
-            'type': 'time',
-            'count': 1,
-            'total': price,
-          };
+          final choice = BookingAddonsHelper.selectTimeAddon(item);
+          final selection = choice == null
+              ? null
+              : <String, dynamic>{
+                  ...item,
+                  'name': label,
+                  'type': 'time',
+                  'timeKind': BookingAddonsHelper.isDepartureTimeAddon(item)
+                      ? 'departure'
+                      : 'arrival',
+                  'count': 1,
+                  'total': price,
+                };
+          if (BookingAddonsHelper.isDepartureTimeAddon(item)) {
+            _selectedDepartureAddon = selection;
+          } else {
+            _selectedTimeAddon = selection;
+          }
         });
       },
-      onToggleValueService: (item, selected) {
+      onToggleValueService: (item) {
+        final selected = !_selectedAddonNames.contains(item['name']);
         final name = item['name']?.toString() ?? '';
         final price = item['price'] ?? 0;
 
@@ -1429,28 +1452,30 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
           }
         });
       },
-      onToggleCustomPet:
-          ({required serviceName, required petId, required selected}) {
-            setState(() {
-              _selectedCustomServices.putIfAbsent(serviceName, () => []);
+      onToggleCustomPet: (serviceName, petId, selected) {
+        setState(() {
+          _selectedCustomServices.putIfAbsent(serviceName, () => []);
 
-              if (selected) {
-                if (!_selectedCustomServices[serviceName]!.contains(petId)) {
-                  _selectedCustomServices[serviceName]!.add(petId);
-                }
-              } else {
-                _selectedCustomServices[serviceName]!.remove(petId);
-              }
-            });
-          },
+          if (selected) {
+            if (!_selectedCustomServices[serviceName]!.contains(petId)) {
+              _selectedCustomServices[serviceName]!.add(petId);
+            }
+          } else {
+            _selectedCustomServices[serviceName]!.remove(petId);
+          }
+        });
+      },
     );
   }
 
   List<Map<String, dynamic>> _buildAdminAddons() {
     final addons = <Map<String, dynamic>>[];
 
-    if (_selectedTimeAddon != null) {
-      addons.add({..._selectedTimeAddon!});
+    for (final option in [
+      _selectedTimeAddon,
+      _selectedDepartureAddon,
+    ].nonNulls) {
+      addons.add({...option});
     }
 
     addons.addAll(
@@ -1722,7 +1747,9 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     /// 特殊日期加價視為住宿價格的一部分。
     final int roomTotal = baseRoomTotal + specialDateSurchargeAmount;
 
-    final timeTotal = (_selectedTimeAddon?['total'] ?? 0) as int;
+    final timeTotal =
+        ((_selectedTimeAddon?['total'] ?? 0) as int) +
+        ((_selectedDepartureAddon?['total'] ?? 0) as int);
 
     final valueTotal = _selectedValueServices.fold<int>(
       0,
@@ -1924,6 +1951,11 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
   Future<void> _submitBooking() async {
     /// 🔒 防止卡頓連點或其他入口重複呼叫
     if (_submitting) return;
+    if (_policyMissing) {
+      setState(() => _policyError = true);
+      _goToStep(4);
+      return;
+    }
 
     setState(() {
       _submitting = true;
@@ -2069,7 +2101,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
             'breed': pet['breed'] ?? '',
             'gender': pet['gender'] ?? '',
             'age': pet['age'] ?? '',
-            'isNeutered': pet['isNeutered'] ?? false,
+            'isNeutered': pet['isNeutered'],
             'species': pet['species'] ?? pet['type'],
             'type': pet['species'] ?? pet['type'],
             'careHabits': pet['careHabits'] ?? <String, String>{},
@@ -2325,7 +2357,8 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
       if (mounted) {
         final message = StayBookingFunctionException.from(e);
-        final roomUnavailable = message.contains('房型') &&
+        final roomUnavailable =
+            message.contains('房型') &&
             (message.contains('可用') || message.contains('可連續入住'));
         if (roomUnavailable) {
           setState(() {
@@ -2333,9 +2366,9 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
             _selectedRoomType = null;
           });
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) {
@@ -2346,7 +2379,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
     }
   }
 
-  Widget _confirmSection() {
+  Widget _confirmSection({bool reviewOnly = false}) {
     final nights = _startDate != null && _endDate != null
         ? _endDate!.difference(_startDate!).inDays
         : 0;
@@ -2367,11 +2400,13 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             AdminCreateBookingConfirmSection(
+              reviewOnly: reviewOnly,
               advanceMedicationAmount: advanceMedication,
               medicationEstimate: _medicationPreferences.isEmpty
                   ? null
                   : _medicationEstimate(medicationSetting),
-              hasMedication: medicationSetting['enabled'] == true &&
+              hasMedication:
+                  medicationSetting['enabled'] == true &&
                   _medicationPreferences.isNotEmpty,
               member: _selectedMember,
               roomType: _selectedRoomType,
@@ -2379,6 +2414,7 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
               endDate: _endDate,
               selectedPetIds: _selectedPetIds,
               selectedTimeAddon: _selectedTimeAddon,
+              selectedDepartureAddon: _selectedDepartureAddon,
               selectedValueServices: _selectedValueServices,
               selectedCustomServices: _selectedCustomServices,
               selectedDailyTimedServices: _selectedDailyTimedServices,
@@ -2389,9 +2425,17 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
               adminOrderSource: _adminOrderSource,
               applyLongStayDiscount: _applyLongStayDiscount,
               onApplyLongStayDiscountChanged: (value) {
+                final hadPoints = _requestedPoints > 0 || _pointDiscountNtd > 0;
                 setState(() {
                   _applyLongStayDiscount = value;
+                  _requestedPoints = 0;
+                  _pointDiscountNtd = 0;
                 });
+                if (hadPoints) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('優惠已變更，點數折抵已重設；可回費用頁重新選擇。')),
+                  );
+                }
               },
               discountInfo: discountInfo,
               noteController: _noteController,
@@ -2399,17 +2443,22 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
 
               depositAmount: _payAmountType == 'full'
                   ? PointSettingModel.payableAfterPoints(
-                      afterCoupon: (discountInfo?['finalTotal'] ?? 0) as int,
-                      pointAmount: _pointDiscountNtd,
-                    ) + advanceMedication
+                          afterCoupon:
+                              (discountInfo?['finalTotal'] ?? 0) as int,
+                          pointAmount: _pointDiscountNtd,
+                        ) +
+                        advanceMedication
                   : _calculateDepositAmount(
-                      roomSubtotal:
-                          ((_selectedRoomType?['price'] ?? 0) as int) * nights,
-                      finalTotal: PointSettingModel.payableAfterPoints(
-                        afterCoupon: (discountInfo?['finalTotal'] ?? 0) as int,
-                        pointAmount: _pointDiscountNtd,
-                      ),
-                    ) + advanceMedication,
+                          roomSubtotal:
+                              ((_selectedRoomType?['price'] ?? 0) as int) *
+                              nights,
+                          finalTotal: PointSettingModel.payableAfterPoints(
+                            afterCoupon:
+                                (discountInfo?['finalTotal'] ?? 0) as int,
+                            pointAmount: _pointDiscountNtd,
+                          ),
+                        ) +
+                        advanceMedication,
 
               payAmountType: _payAmountType,
 
@@ -2437,27 +2486,35 @@ class _AdminCreateBookingPageState extends State<AdminCreateBookingPage> {
                 });
               },
             ),
-            BookingPointsRedeemSection(
-              shopId: widget.shopId,
-              userId: (_selectedMember?['userId'] ?? '').toString(),
-              channel: 'stay',
-              payableAfterCoupon: (discountInfo?['finalTotal'] ?? 0) as int,
-              requestedPoints: _requestedPoints,
-              onRequestedPointsChanged: (int value) {
-                if (_requestedPoints != value) {
-                  setState(() => _requestedPoints = value);
-                }
-              },
-              onPreview: (int ntd, int used) {
-                if (_pointDiscountNtd != ntd || _requestedPoints != used) {
-                  setState(() {
-                    _pointDiscountNtd = ntd;
-                    _requestedPoints = used;
-                  });
-                }
-              },
-              member: _selectedMember,
-            ),
+            if (reviewOnly && _policyRequired)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  '條款簽署：${PolicySignMethods.label(_policySignMethod ?? '')}',
+                ),
+              ),
+            if (!reviewOnly)
+              BookingPointsRedeemSection(
+                shopId: widget.shopId,
+                userId: (_selectedMember?['userId'] ?? '').toString(),
+                channel: 'stay',
+                payableAfterCoupon: (discountInfo?['finalTotal'] ?? 0) as int,
+                requestedPoints: _requestedPoints,
+                onRequestedPointsChanged: (int value) {
+                  if (_requestedPoints != value) {
+                    setState(() => _requestedPoints = value);
+                  }
+                },
+                onPreview: (int ntd, int used) {
+                  if (_pointDiscountNtd != ntd || _requestedPoints != used) {
+                    setState(() {
+                      _pointDiscountNtd = ntd;
+                      _requestedPoints = used;
+                    });
+                  }
+                },
+                member: _selectedMember,
+              ),
           ],
         );
       },

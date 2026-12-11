@@ -2,6 +2,7 @@
 // 功能說明：後台商城訂單卡
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/core/services/store_pickup_workflow.dart';
 import 'package:petnest_saas/core/constants/store_constants.dart';
 import 'package:petnest_saas/core/models/store_order_model.dart';
 import 'package:petnest_saas/features/shop/widgets/store/store_status_chip.dart';
@@ -46,10 +47,22 @@ class StoreOrderCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (order.status == StoreConstants.statusReadyForPickup) ...[
+                const SizedBox(height: 6),
+                Text(
+                  StorePickupWorkflow.waitingLabel(order),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: StorePickupWorkflow.needsAttention(order)
+                        ? Colors.deepOrange
+                        : null,
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
               Text(order.customerName.isEmpty ? '會員' : order.customerName),
               Text(
-                '${order.itemCount} 件　應付 NT\$ ${order.totalAmount}',
+                '購買 ${order.itemCount} 件　應付 NT\$ ${order.totalAmount}',
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
               ),
               Text(

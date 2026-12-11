@@ -2,6 +2,7 @@
 // 功能說明：認證送件與核准的純規則。不信任客戶端自稱查核成功。
 
 const {text, normalizeLicense, compareAddress} = require("./normalize");
+const {isDeepStrictEqual} = require("node:util");
 const {TAIWAN_PLACES} = require("./taiwan_places");
 
 /**
@@ -156,24 +157,7 @@ function planFullVerifyApproval(input, note) {
     shopPatch.taxIdVerified = true;
   }
   if (input.applyProposedAddress === true) {
-    const proposed = request.proposedAddress || {};
-    if (!text(proposed.city) || !text(proposed.district) ||
-        !text(proposed.address)) {
-      return {error: "擬更正地址不完整"};
-    }
-    const districts = TAIWAN_PLACES[text(proposed.city)] || [];
-    if (districts.indexOf(text(proposed.district)) < 0) {
-      return {error: "擬更正地址的縣市或區域無法對應"};
-    }
-    shopPatch.city = text(proposed.city);
-    shopPatch.district = text(proposed.district);
-    shopPatch.address = text(proposed.address);
-    shopPatch.addressSetupCompleted = true;
-    if (shop.licenseVerified === true && approveLicense !== true) {
-      shopPatch.licenseVerified = false;
-      shopPatch.isPublic = false;
-      clearLinkId = normalizeLicense(shop.licenseNumber);
-    }
+    return {error:"營業地址須由店主另提地址修改申請"};
   }
   const licenseWillBeVerified = shopPatch.licenseVerified === true ||
     (shop.licenseVerified === true && shopPatch.licenseVerified !== false);
@@ -217,9 +201,23 @@ function planFieldApproval(input, note) {
   const request = input.request || {};
   const shop = input.shop || {};
   const type = request.requestType;
+  if ([2,3].includes(request.policyVersion)) {
+    if (request.policyVersion === 2 && (request.mfaVerification !== "native_totp_v1" || !request.mfaVerifiedAt)) return {error:"原申請的驗證紀錄不完整，請重新申請"};
+    if (request.policyVersion === 3 && request.verificationMethod !== "owner_session_v1") return {error:"申請來源不正確，請重新申請"};
+    for (const [key,value] of Object.entries(request.before || {})) {
+      if (!isDeepStrictEqual(shop[key] ?? null,value)) return {error:"正式資料已在送件後變更，請重新申請，不能覆蓋"};
+    }
+  }
   const shopPatch = {};
   let clearLinkId = "";
-  if (type === "address") {
+  if (type === "bank") {
+    if (![2,3].includes(request.policyVersion) || !request.newBank) return {error:"請由店主透過收款帳戶頁重新申請"};
+    const bank = request.newBank;
+    if (!text(bank.bankName) || !text(bank.accountName) || !/^\d{5,30}$/.test(text(bank.accountNumber))) return {error:"銀行帳號資料不完整"};
+    shopPatch.bankName = text(bank.bankName);
+    shopPatch.accountName = text(bank.accountName);
+    shopPatch.accountNumber = text(bank.accountNumber);
+  } else if (type === "address") {
     const city = text(request.newCity);
     const district = text(request.newDistrict);
     const address = text(request.newAddress);
@@ -234,6 +232,7 @@ function planFieldApproval(input, note) {
     shopPatch.district = district;
     shopPatch.address = address;
     shopPatch.addressSetupCompleted = true;
+    shopPatch.mapLocation = null;
     if (shop.licenseVerified === true) {
       shopPatch.licenseVerified = false;
       shopPatch.isPublic = false;

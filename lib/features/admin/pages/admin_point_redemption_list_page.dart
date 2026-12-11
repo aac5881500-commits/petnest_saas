@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_feature_tour.dart';
 // 檔案名稱：lib/features/admin/pages/admin_point_redemption_list_page.dart
 // 功能說明：櫃台實體商品交付工作台。搜尋領取碼或會員、核對後完成交付。
@@ -537,11 +538,15 @@ class _AdminPointRedemptionListPageState
   @override
   Widget build(BuildContext context) {
     if (_loadingPermission) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const HotelAdminScaffold(
+        wide: true,
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (!_hasPermission) {
-      return Scaffold(
+      return HotelAdminScaffold(
+        wide: true,
         appBar: AppBar(title: const Text('權限限制')),
         body: const Center(
           child: Padding(
@@ -554,7 +559,10 @@ class _AdminPointRedemptionListPageState
 
     final String shopId = widget.shopId.trim();
     if (shopId.isEmpty) {
-      return const Scaffold(body: Center(child: Text('找不到目前店家資料')));
+      return const HotelAdminScaffold(
+        wide: true,
+        body: Center(child: Text('找不到目前店家資料')),
+      );
     }
 
     return ShopTourPage(
@@ -562,7 +570,8 @@ class _AdminPointRedemptionListPageState
       shopId: widget.shopId,
       child: DefaultTabController(
         length: 4,
-        child: Scaffold(
+        child: HotelAdminScaffold(
+          wide: true,
           backgroundColor: Colors.grey.shade100,
           appBar: AppBar(title: const Text('實體商品領取')),
           body: _RedemptionWorkbench(

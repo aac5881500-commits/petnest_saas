@@ -89,6 +89,7 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
               bool pending,
               DateTime? actual,
               String note,
+              String reporterName,
               bool medication,
               String review,
               List<({String name, String result})> medicineOutcomes,
@@ -111,6 +112,7 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   actual: t.actualAt,
                   note:
                       '${BookingServiceTask.maps((b['medication'] as Map?)?['tasks']).where((r) => r['id'] == t.id).firstOrNull?['note'] ?? ''}',
+                  reporterName: '${BookingServiceTask.maps((b['medication'] as Map?)?['tasks']).where((r) => r['id'] == t.id).firstOrNull?['byName'] ?? ''}',
                   medication: true,
                   review: t.reviewLabel,
                   medicineOutcomes: t.medicineOutcomes,
@@ -128,6 +130,7 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                   pending: t.pending,
                   actual: t.actualAt,
                   note: '${t.record['note'] ?? ''}',
+                  reporterName: '${t.record['byName'] ?? ''}',
                   medication: false,
                   review: '',
                   medicineOutcomes: const <({String name, String result})>[],
@@ -476,6 +479,8 @@ class _BookingCareActivityState extends State<BookingCareActivity> {
                             ],
                           ],
                         ),
+                        if (!row.pending)
+                          Padding(padding: const EdgeInsets.only(top: 8), child: Text('回報人員：${row.reporterName.isEmpty ? '未記錄' : row.reporterName}')),
                         if (row.actual case final time?)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),

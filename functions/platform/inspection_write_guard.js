@@ -60,7 +60,8 @@ async function authorizeInspectionRead(request, db, customer = false) {
  * @param {Function} handler Original handler.
  * @return {Function} Guarded Firebase callable.
  */
-function onCall(options, handler) {
+function createOnCall(getDb) {
+return function onCall(options, handler) {
   if (typeof options === "function") {
     handler = options;
     options = {};
@@ -75,11 +76,18 @@ function onCall(options, handler) {
         Array.isArray(inspectionReadActions) &&
         inspectionReadActions.includes(action);
       if (!allowed) rejectInspectionWrite(request);
+    }
+    await require("../security/account_security").requireAccountAccess(
+        request, getDb(), https.HttpsError);
+    if (request.auth && request.auth.token &&
+        request.auth.token.petnestInspection === true) {
       request = await authorizeInspectionRead(request,
           require("firebase-admin").firestore(), inspectionCustomer);
     }
     return handler(request, response);
   });
 }
-module.exports = {...https, onCall, rejectInspectionWrite,
+}
+const onCall = createOnCall(() => require("firebase-admin").firestore());
+module.exports = {...https, onCall, createOnCall, rejectInspectionWrite,
   authorizeInspectionRead};

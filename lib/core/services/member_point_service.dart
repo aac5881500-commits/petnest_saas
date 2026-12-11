@@ -1,10 +1,10 @@
-import 'package:petnest_saas/core/services/inspection_owner_context.dart';
 // 檔案名稱：lib/core/services/member_point_service.dart
 // 功能說明：讀取、監聽與安全調整會員在指定店家的點數餘額
 // 🪙 會員點數 Service
 // 並支援手動加扣點與訂單完成自動發點
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/member_point_log_model.dart';
@@ -225,43 +225,7 @@ class MemberPointService {
     required String shopId,
     required String userId,
   }) async {
-    if (InspectionOwnerContext.active) {
-      return getMemberPoint(shopId: shopId, userId: userId);
-    }
-    final String normalizedShopId = shopId.trim();
-    final String normalizedUserId = userId.trim();
-
-    _validateIds(shopId: normalizedShopId, userId: normalizedUserId);
-
-    final DocumentReference<Map<String, dynamic>> reference =
-        _memberPointReference(
-          shopId: normalizedShopId,
-          userId: normalizedUserId,
-        );
-
-    return _firestore.runTransaction((Transaction transaction) async {
-      final DocumentSnapshot<Map<String, dynamic>> snapshot = await transaction
-          .get(reference);
-
-      final Map<String, dynamic>? data = snapshot.data();
-
-      if (snapshot.exists && data != null) {
-        return MemberPointModel.fromMap(
-          shopId: normalizedShopId,
-          userId: normalizedUserId,
-          data: data,
-        );
-      }
-
-      final MemberPointModel memberPoint = MemberPointModel.empty(
-        shopId: normalizedShopId,
-        userId: normalizedUserId,
-      );
-
-      transaction.set(reference, memberPoint.toMap());
-
-      return memberPoint;
-    });
+    return getMemberPoint(shopId: shopId, userId: userId);
   }
 
   /// 後台手動增加會員點數
@@ -292,8 +256,6 @@ class MemberPointService {
       shopId: normalizedShopId,
       userId: normalizedUserId,
       pointsChange: points,
-      changeType: _PointChangeType.earn,
-      logType: MemberPointLogType.manualAdded,
       reason: normalizedReason,
       note: note.trim(),
     );
@@ -311,117 +273,8 @@ class MemberPointService {
     String note = '',
     DateTime? expireAt,
   }) async {
-    final String normalizedShopId = shopId.trim();
-    final String normalizedUserId = userId.trim();
-    final String normalizedBookingId = bookingId.trim();
-
-    _validateIds(shopId: normalizedShopId, userId: normalizedUserId);
-
-    if (normalizedBookingId.isEmpty) {
-      throw ArgumentError('缺少訂單 ID');
-    }
-
-    if (points <= 0) {
-      throw ArgumentError('訂單發放點數必須大於 0');
-    }
-
-    final DocumentReference<Map<String, dynamic>> bookingReference = _firestore
-        .collection('bookings')
-        .doc(normalizedBookingId);
-
-    final DocumentReference<Map<String, dynamic>> pointReference =
-        _memberPointReference(
-          shopId: normalizedShopId,
-          userId: normalizedUserId,
-        );
-
-    // 同一筆訂單固定使用同一個流水文件 ID，
-    // 再多一層防止同一訂單產生重複流水。
-    final DocumentReference<Map<String, dynamic>> logReference =
-        _memberPointLogsReference(
-          normalizedShopId,
-        ).doc('booking_$normalizedBookingId');
-
-    return _firestore.runTransaction((Transaction transaction) async {
-      final DocumentSnapshot<Map<String, dynamic>> bookingSnapshot =
-          await transaction.get(bookingReference);
-
-      if (!bookingSnapshot.exists) {
-        throw StateError('找不到訂單資料');
-      }
-
-      final Map<String, dynamic> bookingData =
-          bookingSnapshot.data() ?? <String, dynamic>{};
-
-      final bool rewardPointIssued = bookingData['rewardPointIssued'] == true;
-
-      final DocumentSnapshot<Map<String, dynamic>> pointSnapshot =
-          await transaction.get(pointReference);
-
-      final Map<String, dynamic>? currentData = pointSnapshot.data();
-
-      final MemberPointModel currentPoint =
-          pointSnapshot.exists && currentData != null
-          ? MemberPointModel.fromMap(
-              shopId: normalizedShopId,
-              userId: normalizedUserId,
-              data: currentData,
-            )
-          : MemberPointModel.empty(
-              shopId: normalizedShopId,
-              userId: normalizedUserId,
-            );
-
-      // 已經發過點數，直接回傳目前點數，不再重複增加。
-      if (rewardPointIssued) {
-        return currentPoint;
-      }
-
-      final int balanceBefore = currentPoint.currentPoints;
-      final int balanceAfter = balanceBefore + points;
-      final DateTime now = DateTime.now();
-
-      final MemberPointModel nextPoint = currentPoint.copyWith(
-        currentPoints: balanceAfter,
-        totalEarnedPoints: currentPoint.totalEarnedPoints + points,
-        lastEarnedAt: now,
-        updatedAt: now,
-      );
-
-      final MemberPointLogModel log = MemberPointLogModel(
-        id: logReference.id,
-        shopId: normalizedShopId,
-        userId: normalizedUserId,
-        type: MemberPointLogType.bookingEarned,
-        points: points,
-        balanceBefore: balanceBefore,
-        balanceAfter: balanceAfter,
-        reason: '完成住宿獲得點數',
-        operatorUid: currentOperatorUid,
-        sourceId: normalizedBookingId,
-        bookingId: normalizedBookingId,
-        expireAt: expireAt,
-        note: note.trim(),
-        createdAt: now,
-      );
-
-      transaction.set(
-        pointReference,
-        nextPoint.toMap(),
-        SetOptions(merge: true),
-      );
-
-      transaction.set(logReference, log.toMap());
-
-      transaction.update(bookingReference, <String, dynamic>{
-        'rewardPointIssued': true,
-        'rewardPointAmount': points,
-        'rewardPointIssuedAt': Timestamp.fromDate(now),
-        'updatedAt': Timestamp.fromDate(now),
-      });
-
-      return nextPoint;
-    });
+    // 訂單發點由後端 syncBookingPoints 計算，不能採信前端 points。
+    return getMemberPoint(shopId: shopId, userId: userId);
   }
 
   /// 後台手動扣除會員點數
@@ -453,8 +306,6 @@ class MemberPointService {
       shopId: normalizedShopId,
       userId: normalizedUserId,
       pointsChange: -points,
-      changeType: _PointChangeType.use,
-      logType: MemberPointLogType.manualDeducted,
       reason: normalizedReason,
       note: note.trim(),
     );
@@ -468,88 +319,25 @@ class MemberPointService {
     required String shopId,
     required String userId,
     required int pointsChange,
-    required _PointChangeType changeType,
-    required MemberPointLogType logType,
     required String reason,
-    String sourceId = '',
-    String bookingId = '',
-    String rewardId = '',
-    String couponId = '',
     String note = '',
-    DateTime? expireAt,
   }) async {
-    final DocumentReference<Map<String, dynamic>> pointReference =
-        _memberPointReference(shopId: shopId, userId: userId);
-
-    final DocumentReference<Map<String, dynamic>> logReference =
-        _memberPointLogsReference(shopId).doc();
-
-    return _firestore.runTransaction((Transaction transaction) async {
-      final DocumentSnapshot<Map<String, dynamic>> snapshot = await transaction
-          .get(pointReference);
-
-      final Map<String, dynamic>? currentData = snapshot.data();
-
-      final MemberPointModel currentPoint =
-          snapshot.exists && currentData != null
-          ? MemberPointModel.fromMap(
-              shopId: shopId,
-              userId: userId,
-              data: currentData,
-            )
-          : MemberPointModel.empty(shopId: shopId, userId: userId);
-
-      final int balanceBefore = currentPoint.currentPoints;
-      final int balanceAfter = balanceBefore + pointsChange;
-
-      if (balanceAfter < 0) {
-        throw StateError('會員點數不足');
-      }
-
-      final DateTime now = DateTime.now();
-
-      final MemberPointModel nextPoint = currentPoint.copyWith(
-        currentPoints: balanceAfter,
-        totalEarnedPoints: changeType == _PointChangeType.earn
-            ? currentPoint.totalEarnedPoints + pointsChange
-            : currentPoint.totalEarnedPoints,
-        totalUsedPoints: changeType == _PointChangeType.use
-            ? currentPoint.totalUsedPoints + pointsChange.abs()
-            : currentPoint.totalUsedPoints,
-        lastEarnedAt: changeType == _PointChangeType.earn ? now : null,
-        lastUsedAt: changeType == _PointChangeType.use ? now : null,
-        updatedAt: now,
-      );
-
-      final MemberPointLogModel log = MemberPointLogModel(
-        id: logReference.id,
-        shopId: shopId,
-        userId: userId,
-        type: logType,
-        points: pointsChange,
-        balanceBefore: balanceBefore,
-        balanceAfter: balanceAfter,
-        reason: reason,
-        operatorUid: currentOperatorUid,
-        sourceId: sourceId,
-        bookingId: bookingId,
-        rewardId: rewardId,
-        couponId: couponId,
-        expireAt: expireAt,
-        note: note,
-        createdAt: now,
-      );
-
-      transaction.set(
-        pointReference,
-        nextPoint.toMap(),
-        SetOptions(merge: true),
-      );
-
-      transaction.set(logReference, log.toMap());
-
-      return nextPoint;
-    });
+    final requestId = _firestore.collection('_ids').doc().id;
+    try {
+      await FirebaseFunctions.instanceFor(
+        region: 'asia-east1',
+      ).httpsCallable('adjustMemberPoints').call(<String, dynamic>{
+        'shopId': shopId,
+        'userId': userId,
+        'pointsChange': pointsChange,
+        'reason': reason,
+        'note': note,
+        'requestId': requestId,
+      });
+    } on FirebaseFunctionsException catch (error) {
+      throw StateError(error.message ?? '無法調整會員點數');
+    }
+    return getMemberPoint(shopId: shopId, userId: userId);
   }
 
   /// 取得目前登入者 UID
@@ -566,5 +354,3 @@ class MemberPointService {
     }
   }
 }
-
-enum _PointChangeType { earn, use }

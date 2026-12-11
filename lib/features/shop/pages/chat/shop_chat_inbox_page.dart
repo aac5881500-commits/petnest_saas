@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:petnest_saas/core/models/shop_chat_thread_model.dart';
 import 'package:petnest_saas/features/shop/pages/chat/shop_chat_thread_page.dart';
@@ -63,7 +64,8 @@ class _ShopChatInboxPageState extends State<ShopChatInboxPage> {
     return Theme(
       data: ShopChatStyle.theme(Theme.of(context)),
       child: Builder(
-        builder: (context) => Scaffold(
+        builder: (context) => HotelAdminScaffold(
+          wide: true,
           backgroundColor: const Color(0xFFF1F5F1),
           appBar: AppBar(
             backgroundColor: const Color(0xFFF5F8F4),

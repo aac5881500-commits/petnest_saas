@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_style.dart';
 import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 // 檔案名稱：lib/features/shop/pages/chat/shop_chat_thread_page.dart
@@ -25,7 +26,8 @@ class ShopChatThreadPage extends StatelessWidget {
         MediaQuery.sizeOf(context).width < ShopChatLayout.desktopMin;
     return Theme(
       data: ShopChatStyle.theme(Theme.of(context)),
-      child: Scaffold(
+      child: HotelAdminScaffold(
+        wide: true,
         appBar: AppBar(
           toolbarHeight: 44,
           automaticallyImplyLeading: false,

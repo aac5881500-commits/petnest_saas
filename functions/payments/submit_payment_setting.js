@@ -74,7 +74,7 @@ async function verifyShopOwner({
       member.role,
   ).toLowerCase();
 
-  if (role !== "owner") {
+  if (role !== "owner" || member.shopId !== shopId || member.uid !== userId) {
     throw new HttpsError(
         "permission-denied",
         "只有店主可以設定綠界金流。",

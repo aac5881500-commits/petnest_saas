@@ -4,6 +4,7 @@
 // 並集中管理訂金確認、取消、選房、更換房間與退房完成按鈕。
 
 import 'package:flutter/material.dart';
+import '../../../core/models/stay_booking_preparation.dart';
 import 'package:petnest_saas/core/services/booking_payment_labels.dart';
 import 'package:petnest_saas/core/services/booking_payment_status.dart';
 import 'package:petnest_saas/core/services/booking_settlement_math.dart';
@@ -78,7 +79,10 @@ StayBookingActionFlags stayBookingActionFlags({
     confirmAfterDeposit: isPending && depositAmount > 0 && depositPaid == true,
     assignNotice: isConfirmed && !isAssigned,
     assignRoom: isConfirmed && !isAssigned,
-    checkIn: isConfirmed && isAssigned,
+    checkIn:
+        isConfirmed &&
+        isAssigned &&
+        StayBookingPreparation.arrivalDateReached(data),
     changeRoom: isAssigned && canOperate && !isCheckedOut,
     cancel:
         isPending ||

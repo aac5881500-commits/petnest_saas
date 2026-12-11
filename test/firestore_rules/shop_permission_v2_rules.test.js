@@ -122,3 +122,33 @@ test("員工讀不到老闆專屬通知，但讀得到一般通知", async () =>
   const ownerVisible = await assertSucceeds(getDoc(doc(db("ownerA"), "shop_notifications/pay1")));
   assert.equal(ownerVisible.data().audience, "owner");
 });
+
+test("新員工可以讀自己尚不存在的正規文件、接受邀請並保留暱稱與原始權限", async () => {
+  const invite = {shopId: "shopA", emailKey: "new@example.com", role: "staff", nickname: "小花", status: "pending", permissions: {manage_room_dashboard: true}};
+  await testEnv.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "shop_member_invites/shopA_new@example.com"), invite));
+  const newDb = testEnv.authenticatedContext("newStaff", {email: "new@example.com"}).firestore();
+  const member = doc(newDb, "shop_members/shopA_newStaff");
+  await assertSucceeds(getDoc(member));
+  await assertFails(setDoc(member, {shopId: "shopA", uid: "newStaff", emailKey: "new@example.com", role: "staff", nickname: "假冒", permissions: invite.permissions}));
+  await assertSucceeds(setDoc(member, {shopId: "shopA", uid: "newStaff", emailKey: "new@example.com", role: "staff", nickname: "小花", permissions: invite.permissions}));
+  await assertFails(updateDoc(doc(newDb, "shop_member_invites/shopA_new@example.com"), {status: "accepted", permissions: {manage_staff: true}}));
+  await assertSucceeds(updateDoc(doc(newDb, "shop_member_invites/shopA_new@example.com"), {status: "accepted"}));
+});
+
+test("店長不能透過直接寫入授予自己沒有的權限，也不能修改員工信箱", async () => {
+  const target = doc(db("managerA"), "shop_members/shopA_staffA");
+  await assertFails(updateDoc(target, {permissions: {manage_bookings: true, manage_member_points: true}}));
+  await assertFails(updateDoc(target, {email: "forged@example.com"}));
+  await assertSucceeds(updateDoc(target, {nickname: "小花"}));
+  await assertFails(setDoc(doc(db("managerA"), "shop_member_invites/shopA_escalate@example.com"), {shopId: "shopA", emailKey: "escalate@example.com", role: "staff", permissions: {manage_member_points: true}}));
+});
+
+test("操作紀錄關閉時不能直接讀店家紀錄，授權後可讀，其他店不可讀", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), "action_logs/permission-change"), {shopId: "shopA", targetType: "shop_member", action: "update_member_permission"}));
+  await assertFails(getDoc(doc(db("staffA"), "action_logs/permission-change")));
+  await assertSucceeds(getDoc(doc(db("ownerA"), "action_logs/permission-change")));
+  await assertSucceeds(getDoc(doc(db("managerA"), "action_logs/permission-change")));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), "shop_members/shopA_staffA"), {permissions: {view_action_logs: true}}));
+  await assertSucceeds(getDoc(doc(db("staffA"), "action_logs/permission-change")));
+  await assertFails(getDoc(doc(db("outsider"), "action_logs/permission-change")));
+});

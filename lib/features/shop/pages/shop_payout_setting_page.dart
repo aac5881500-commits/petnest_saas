@@ -1,3 +1,6 @@
+import 'shop_line_pay_setting_page.dart';
+import '../widgets/ecpay_application_methods.dart';
+import '../../../core/services/owner_profile_change_service.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_navigation.dart';
 // 檔案名稱：lib/features/shop/pages/shop_payout_setting_page.dart
 // 功能說明：管理店家的銀行轉帳收款資料，並提供綠界金流資料填寫
@@ -84,6 +87,8 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
 
   // ⛔ 平台是否暫停此店家的綠界金流
   bool _platformSuspended = false;
+  Map<String, dynamic> _linePaySettingSnapshot = {};
+
   Map<String, dynamic> _paymentSettingSnapshot = <String, dynamic>{};
   bool _shopDepositEnabled = false;
   bool _daycareDepositMode = false;
@@ -156,6 +161,9 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
           ? Map<String, dynamic>.from(rawPaymentSetting)
           : <String, dynamic>{};
 
+      _linePaySettingSnapshot = ShopPaymentMethods.mapOf(
+        data['linePaySetting'],
+      );
       _paymentSettingSnapshot = paymentSetting;
       _merchantNameCtrl.text = (paymentSetting['merchantName'] ?? '')
           .toString();
@@ -239,6 +247,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
       'bankName': _bankNameCtrl.text.trim(),
       'accountName': _accountNameCtrl.text.trim(),
       'accountNumber': _accountNumberCtrl.text.trim(),
+      'linePaySetting': _linePaySettingSnapshot,
       'paymentSetting': <String, dynamic>{
         ..._paymentSettingSnapshot,
         'reviewStatus': _paymentReviewStatus,
@@ -313,15 +322,53 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
         _showMessage(ShopPaymentMethods.bankAccountIncompleteMessage);
         return;
       }
-      await FirebaseFirestore.instance
-          .collection('shops')
-          .doc(widget.shopId)
-          .update(<String, dynamic>{
-            'bankName': _bankNameCtrl.text.trim(),
-            'accountName': _accountNameCtrl.text.trim(),
-            'accountNumber': _accountNumberCtrl.text.trim(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+      final controller = TextEditingController();
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('申請變更收款帳號'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('送交平台審核，核准前仍使用原收款帳號。'),
+              TextField(
+                controller: controller,
+                maxLength: 1000,
+                decoration: const InputDecoration(labelText: '修改原因'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (controller.text.trim().isNotEmpty) {
+                  Navigator.pop(dialogContext, controller.text.trim());
+                }
+              },
+              child: const Text('確認申請內容'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (reason == null || !mounted) return;
+      final saved = await OwnerProfileChangeService.instance.save(
+        context,
+        shopId: widget.shopId,
+        kind: 'review',
+        requestType: 'bank',
+        reason: reason,
+        updates: {
+          'bankName': _bankNameCtrl.text.trim(),
+          'accountName': _accountNameCtrl.text.trim(),
+          'accountNumber': _accountNumberCtrl.text.trim(),
+        },
+      );
+      if (!saved) return;
 
       if (!mounted) {
         return;
@@ -329,8 +376,8 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('銀行收款資料已儲存')));
-      _dashboardSavedBank = _dashboardBank;
+      ).showSnackBar(const SnackBar(content: Text('收款帳號申請已送出，平台核准前維持原帳號。')));
+      await _loadData();
     } catch (error) {
       if (!mounted) {
         return;
@@ -676,7 +723,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
                   '銀行收款帳戶',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: Text('會員選擇銀行轉帳時使用此帳戶付款'),
+                subtitle: Text('核准前維持原帳戶；變更須經平台審核'),
               ),
 
               TextField(
@@ -724,7 +771,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.save_outlined),
-                  label: Text(_saving ? '儲存中...' : '儲存銀行帳戶'),
+                  label: Text(_saving ? '申請處理中…' : '申請變更收款帳戶'),
                 ),
               ),
 
@@ -923,7 +970,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
               SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '店家可在這裡申請綠界金流。設定完成後需送交平台審核，'
+                  '請先向綠界取得特店帳號與串接資料，再於此設定並送交 PetNest 平台審核，'
                   '核准後才會在會員付款頁顯示。',
                   style: TextStyle(
                     color: Colors.green,
@@ -1083,6 +1130,17 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
             ),
           ),
         ),
+        const SizedBox(height: 16),
+        EcpayApplicationMethods(
+          editable: editable && !_submittingEcpay,
+          creditCard: _creditCardEnabled,
+          atm: _atmEnabled,
+          cvs: _cvsCodeEnabled,
+          onCreditCardChanged: (value) =>
+              setState(() => _creditCardEnabled = value),
+          onAtmChanged: (value) => setState(() => _atmEnabled = value),
+          onCvsChanged: (value) => setState(() => _cvsCodeEnabled = value),
+        ),
         const SizedBox(height: 20),
         if (editable)
           SizedBox(
@@ -1118,7 +1176,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
     // 🏦 將收款設定分成銀行轉帳與綠界金流兩個分頁
     return dashboardGuard(
       DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('收款帳戶 / 金流設定'),
@@ -1127,11 +1185,21 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
               tabs: <Widget>[
                 Tab(icon: Icon(Icons.account_balance_outlined), text: '銀行轉帳'),
                 Tab(icon: Icon(Icons.credit_card_outlined), text: '綠界金流'),
+                Tab(icon: Icon(Icons.payment), text: 'LINE Pay'),
               ],
             ),
           ),
           body: TabBarView(
-            children: <Widget>[_buildBankTransferTab(), _buildEcpayTab()],
+            children: <Widget>[
+              _buildBankTransferTab(),
+              _buildEcpayTab(),
+              ShopLinePaySettingPage(
+                shopId: widget.shopId,
+                onSettingChanged: (value) {
+                  if (mounted) setState(() => _linePaySettingSnapshot = value);
+                },
+              ),
+            ],
           ),
         ),
       ),

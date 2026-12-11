@@ -1,0 +1,61 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const admin = require("firebase-admin");
+if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8198") throw new Error("Requires isolated local emulator");
+admin.initializeApp({projectId: "demo-petnest-ecpay"});
+const db = admin.firestore();
+const {submitEcpayPaymentSetting: submit} = require("./submit_payment_setting");
+const {approveEcpayPaymentSetting: approve, rejectEcpayPaymentSetting: reject} = require("./review_payment_setting");
+const {updatePaymentOperationSettings: operate} = require("./update_operation_settings");
+const {createEcpayPayment: create} = require("./create_payment");
+const {ecpayPaymentCallback: callback} = require("./payment_callback");
+const {createCheckMacValue} = require("./ecpay_mac");
+const shopId = "ECPAY_LOCAL_ONLY";
+const req = (uid, data) => ({auth: {uid, token:{}}, data});
+// 官方公開測試資料；僅寫入本機 demo 模擬器，絕不寫入正式店家。
+const setting = {shopId, merchantName:"LOCAL ECPay test", merchantId:"3002607", hashKey:"pwFHCqoQZGmho4w6", hashIv:"EkRm7iFT261dpevs",environment:"test",creditCardEnabled:true,atmEnabled:false,cvsCodeEnabled:false};
+async function notify(body) {
+  let response = "";
+  const res = {status(){return this;},type(){return this;},set(){return this;},send(x){response=x;return this;},end(x){response=x;return this;}};
+  await callback({method:"POST",body,headers:{},get(){return undefined;}},res);
+  return response;
+}
+test.after(async()=>{await admin.app().delete();});
+test("送審→退件→重送→核准→啟用→建立信用卡測試表單→簽章通知→訂單入帳與去重", async()=>{
+  await db.doc(`shops/${shopId}`).set({name:"Local only",ownerUid:"owner"});
+  await db.doc(`shop_members/${shopId}_owner`).set({shopId,uid:"owner",role:"owner"});
+  await db.doc("platform_users/reviewer").set({enabled:true,role:"super_admin"});
+  await db.doc("platform_settings/payment").set({enabled:true,ecpayEnabled:true});
+  await db.doc("bookings/ECPAY_LOCAL_BOOKING").set({shopId,userId:"customer",bookingCode:"LOCAL-001",status:"pending",totalPrice:100,totalPayableAmount:100,paidAmount:0,paymentStatus:"unpaid",depositAmount:100});
+  await assert.rejects(submit.run(req("stranger",setting)),/成員/);
+  await assert.rejects(submit.run(req("owner",{...setting,creditCardEnabled:false})),/至少選擇/);
+  await submit.run(req("owner",setting));
+  let shop=(await db.doc(`shops/${shopId}`).get()).data();
+  assert.equal(shop.paymentSetting.reviewStatus,"pending");assert.equal(shop.paymentSetting.hashKey,undefined);
+  await assert.rejects(approve.run(req("stranger",{shopId})),/平台管理員/);
+  await reject.run(req("reviewer",{shopId,rejectionReason:"local test correction"}));
+  assert.equal((await db.doc(`shops/${shopId}`).get()).data().paymentSetting.reviewStatus,"rejected");
+  await submit.run(req("owner",setting));
+  await approve.run(req("reviewer",{shopId}));
+  const data={shopId,bookingId:"ECPAY_LOCAL_BOOKING",paymentMethod:"credit_card",amountType:"full",paymentPurpose:"full",requestId:"local-ecpay-request"};
+  await assert.rejects(create.run(req("customer",data)),/未開啟/);
+  await operate.run(req("owner",{shopId,cashPaymentEnabled:true,ecpayEnabled:true,creditCardEnabled:true,atmEnabled:false,cvsCodeEnabled:false}));
+  await assert.rejects(create.run(req("stranger",data)),/權限/);
+  const result=await create.run(req("customer",data));
+  assert.equal(result.environment,"test");assert.equal(result.amount,100);
+  assert.match(result.paymentHtml,/payment-stage\.ecpay\.com\.tw/);
+  assert.doesNotMatch(result.paymentHtml,/pwFHCqoQZGmho4w6|EkRm7iFT261dpevs/);
+  const body={MerchantID:"3002607",MerchantTradeNo:result.merchantTradeNo,CustomField1:result.paymentId,TradeNo:"LOCAL_GATEWAY_001",TradeAmt:"100",RtnCode:"1",RtnMsg:"Succeeded",PaymentType:"Credit_CreditCard",PaymentDate:"2026/12/10 20:00:00",SimulatePaid:"0"};
+  body.CheckMacValue=createCheckMacValue({data:body,hashKey:setting.hashKey,hashIv:setting.hashIv});
+  assert.match(await notify({...body,CheckMacValue:"INVALID"}),/^0\|/);
+  assert.equal((await db.doc(`payments/${result.paymentId}`).get()).data().status,"pending");
+  assert.equal(await notify(body),"1|OK");
+  assert.equal(await notify(body),"1|OK");
+  const payment=(await db.doc(`payments/${result.paymentId}`).get()).data();
+  const booking=(await db.doc("bookings/ECPAY_LOCAL_BOOKING").get()).data();
+  assert.equal(payment.status,"paid");assert.equal(booking.paidAmount,100);
+  assert.equal(payment.gatewayTradeNo,"LOCAL_GATEWAY_001");
+  if(process.env.ECPAY_LOCAL_EVIDENCE){fs.writeFileSync(process.env.ECPAY_LOCAL_EVIDENCE,JSON.stringify({checkedAt:new Date().toISOString(),scope:"local emulator, synthetic signed callback; NOT an ECPay bank transaction",project:"demo-petnest-ecpay",steps:["invalid owner denied","missing method denied","submitted","rejected","resubmitted","approved","operation-off denied","operation enabled","wrong customer denied","sandbox HTML generated","bad signature denied","signed callback applied","duplicate callback idempotent"],environment:payment.environment,paymentStatus:payment.status,paidAmount:booking.paidAmount},null,2));}
+});

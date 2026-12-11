@@ -16,15 +16,16 @@ class OperatorDisplay {
     bool preferSystemIfNoUid = false,
   }) {
     final String email = (log['operatorEmail'] ?? '').toString().trim();
-    if (email.isNotEmpty) {
-      return email;
-    }
+
     final String displayName =
         (log['operatorDisplayName'] ?? log['operatorName'] ?? '')
             .toString()
             .trim();
     final String uid = (log['operatorUid'] ?? '').toString().trim();
-    if (uid.isEmpty) {
+    if (email.isNotEmpty && displayName.isNotEmpty && !_looksLikeUid(displayName)) {
+      return '$displayName（$email）';
+    }
+    if (uid.isEmpty && email.isEmpty) {
       if (preferSystemIfNoUid ||
           (log['operatorRole'] ?? '').toString() == 'system' ||
           (log['cancelBy'] ?? '').toString() == 'system') {
@@ -33,9 +34,13 @@ class OperatorDisplay {
       return systemOperator;
     }
     final String memberEmail = (member?['email'] ?? '').toString().trim();
-    if (memberEmail.isNotEmpty) {
-      return memberEmail;
+    final String name = displayName.isNotEmpty ? displayName :
+        (member?['nickname'] ?? member?['name'] ?? member?['displayName'] ?? '').toString().trim();
+    final String resolvedEmail = email.isNotEmpty ? email : memberEmail;
+    if (name.isNotEmpty && !_looksLikeUid(name)) {
+      return resolvedEmail.isEmpty ? name : '$name（$resolvedEmail）';
     }
+    if (resolvedEmail.isNotEmpty) return resolvedEmail;
     if (displayName.isNotEmpty && !_looksLikeUid(displayName)) {
       return displayName;
     }
@@ -67,8 +72,8 @@ class OperatorActorLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String email = (log['operatorEmail'] ?? '').toString().trim();
-    if (email.isNotEmpty) {
-      return Text('$prefix$email', style: style);
+    if (email.isNotEmpty && (log['operatorDisplayName'] ?? log['operatorName'] ?? '').toString().trim().isNotEmpty) {
+      return Text('$prefix${OperatorDisplay.fromLog(log)}', style: style);
     }
     final String uid = (log['operatorUid'] ?? '').toString().trim();
     if (uid.isEmpty || shopId.isEmpty) {
@@ -76,10 +81,8 @@ class OperatorActorLabel extends StatelessWidget {
     }
     return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       future: FirebaseFirestore.instance
-          .collection('shops')
-          .doc(shopId)
-          .collection('members')
-          .doc(uid)
+          .collection('shop_members')
+          .doc('${shopId}_$uid')
           .get(),
       builder:
           (

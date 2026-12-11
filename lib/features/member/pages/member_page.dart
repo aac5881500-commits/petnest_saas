@@ -1,4 +1,5 @@
 import '../widgets/member_platform_style.dart';
+import '../widgets/member_support_links.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import 'member_care_history_page.dart';
 import 'package:petnest_saas/features/member/widgets/member_shop_scope_label.dart';
@@ -1349,6 +1350,7 @@ class _MemberPageState extends State<_MemberPageBody> {
                                 ),
 
                               _buildSummaryCard(user, data),
+                              MemberSupportLinks(shopId: widget.shopId),
                               const MemberPlatformHeading(),
                               const SizedBox(height: 14),
                               PreArrivalShortcutCards(

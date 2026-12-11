@@ -1,3 +1,4 @@
+import 'package:petnest_saas/features/shop/widgets/hotel_admin_scaffold.dart';
 import 'package:petnest_saas/features/shop/widgets/booking/booking_appearance_editor.dart';
 import 'package:petnest_saas/features/shop/widgets/room/room_intro_appearance_scope.dart';
 import 'package:petnest_saas/features/shop/widgets/room/room_intro_appearance_editor.dart';
@@ -294,12 +295,16 @@ class _ShopBookingSetupCenterPageState extends State<ShopBookingSetupCenterPage>
   @override
   Widget build(BuildContext context) {
     if (!_roleLoaded) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const HotelAdminScaffold(
+        wide: false,
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
     final List<ShopBookingSetupTab> allowed = _allowedTabs;
     if (allowed.isEmpty) {
-      return Scaffold(
+      return HotelAdminScaffold(
+        wide: false,
         appBar: AppBar(
           title: const Text('房型與預約設定'),
           leading: IconButton(
@@ -345,7 +350,8 @@ class _ShopBookingSetupCenterPageState extends State<ShopBookingSetupCenterPage>
           }
           await _onBack();
         },
-        child: Scaffold(
+        child: HotelAdminScaffold(
+          wide: false,
           appBar: AppBar(
             title: const Text('房型與預約設定'),
             leading: IconButton(

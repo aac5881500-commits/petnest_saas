@@ -70,6 +70,7 @@ class BookingDetailPaymentSection extends StatelessWidget {
                 switch ((data['paymentMethod'] ?? '').toString()) {
                   'transfer' => '銀行轉帳',
                   'cash' => '到店付款',
+                  'line_pay' => 'LINE Pay',
                   'credit_card' => '信用卡',
                   'atm' => 'ATM 虛擬帳號',
                   'cvs_code' => '超商代碼',

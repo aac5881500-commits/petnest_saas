@@ -340,3 +340,14 @@ test("early checkout requires permission and explicit consent, persists audit, k
   b.settlementLocked = true;
   await assert.rejects(f.call("prepareEarlyCheckout", {confirm: true}), {code: "failed-precondition"});
 });
+
+
+test("medication report snapshots shop staff nickname", async () => {
+  const f = fixture();
+  f.docs["shop_members/s_owner"] = {nickname: "小花"};
+  await f.call("propose");
+  await f.call("accept", {}, "u");
+  const task = f.docs["bookings/b"].medication.tasks[0];
+  await f.call("record", {taskId: task.id, result: "done", actualAt: task.scheduledAt, operatorName: "冒用名字"});
+  assert.equal(f.docs["bookings/b"].medication.tasks[0].byName, "小花");
+});

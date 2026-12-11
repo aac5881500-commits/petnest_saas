@@ -343,6 +343,7 @@ class PetProfileForm extends StatelessWidget {
     this.networkPhotoUrl,
     this.nameEnabled = true,
     this.healthEnabled = true,
+    this.relaxedRequired = false,
     this.adminNoteController,
     this.bottomPadding = 16,
     this.extraChildren = const <Widget>[],
@@ -378,6 +379,9 @@ class PetProfileForm extends StatelessWidget {
   final String? networkPhotoUrl;
   final bool nameEnabled;
   final bool healthEnabled;
+
+  /// Only manual booking drafts may leave secondary profile details unknown.
+  final bool relaxedRequired;
   final TextEditingController? adminNoteController;
   final double bottomPadding;
   final List<Widget> extraChildren;
@@ -503,11 +507,11 @@ class PetProfileForm extends StatelessWidget {
                 options: genders,
                 allowCustom: false,
                 searchable: false,
-                requiredValue: true,
+                requiredValue: !relaxedRequired,
                 enabled: nameEnabled,
                 decoration: petProfileInputDecoration(
                   theme: theme,
-                  label: '性別',
+                  label: relaxedRequired ? '性別（選填）' : '性別',
                 ),
                 hint: '請選擇性別',
                 onChanged: onGenderChanged,
@@ -540,11 +544,11 @@ class PetProfileForm extends StatelessWidget {
                 options: ages,
                 allowCustom: false,
                 searchable: false,
-                requiredValue: true,
+                requiredValue: !relaxedRequired,
                 enabled: nameEnabled,
                 decoration: petProfileInputDecoration(
                   theme: theme,
-                  label: '年齡',
+                  label: relaxedRequired ? '年齡（選填）' : '年齡',
                 ),
                 hint: '請選擇年齡',
                 onChanged: onAgeChanged,
@@ -617,11 +621,11 @@ class PetProfileForm extends StatelessWidget {
                 options: neuterOptions,
                 allowCustom: false,
                 searchable: false,
-                requiredValue: true,
+                requiredValue: !relaxedRequired,
                 enabled: healthEnabled,
                 decoration: petProfileInputDecoration(
                   theme: theme,
-                  label: '結紮狀況',
+                  label: relaxedRequired ? '結紮狀況（選填）' : '結紮狀況',
                 ),
                 hint: '請選擇結紮狀況',
                 onChanged: onNeuterChanged,
@@ -635,12 +639,12 @@ class PetProfileForm extends StatelessWidget {
                     : (medicalStatus ?? ''),
                 options: PetProfileCatalog.medical(species),
                 multiple: true,
-                requiredValue: true,
+                requiredValue: !relaxedRequired,
                 exclusiveValues: const {'無', '不確定'},
                 enabled: healthEnabled && species != null,
                 decoration: petProfileInputDecoration(
                   theme: theme,
-                  label: '醫療狀況（可複選）',
+                  label: relaxedRequired ? '醫療狀況（選填，可複選）' : '醫療狀況（可複選）',
                 ),
                 hint: species == null ? '請先選擇寵物種類' : '無疾病請選「無」，其他可自行填寫',
                 onChanged: (v) {
@@ -659,16 +663,16 @@ class PetProfileForm extends StatelessWidget {
               if (species == 'cat') ...[
                 PetCatalogField(
                   theme: theme,
-                  label: '貓砂種類',
+                  label: relaxedRequired ? '貓砂種類（選填）' : '貓砂種類',
                   value: litterType == '其他'
                       ? otherLitterController.text
                       : (litterType ?? ''),
                   options: PetProfileCatalog.litters,
-                  requiredValue: true,
+                  requiredValue: !relaxedRequired,
                   enabled: healthEnabled,
                   decoration: petProfileInputDecoration(
                     theme: theme,
-                    label: '貓砂種類',
+                    label: relaxedRequired ? '貓砂種類（選填）' : '貓砂種類',
                   ),
                   hint: '選擇慣用貓砂，其他可自行填寫',
                   onChanged: (v) {

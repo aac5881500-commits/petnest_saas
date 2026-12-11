@@ -12,13 +12,12 @@ const {
   isRootAdmin,
   normalizeString,
   toDate,
-  taipeiDateKey,
   writeActionLog,
 } = require("../daycare/daycare_utils");
 const {
-  checkoutDayOnStayCheckout,
-  stayNightKeys,
-} = require("../daycare/daycare_occupancy");
+  stayCheckoutCalendarPlan,
+  stayCheckoutCalendarAction,
+} = require("./stay_checkout_calendar");
 const {
   expectedTotal,
   settlementFields,
@@ -229,11 +228,10 @@ function selectBalanceProofForReview(proofs, proofId) {
   return {proof: list[index], index};
 }
 
+
 function stayDateKeys(booking) {
-  return stayNightKeys(
-      (booking || {}).startDate,
-      (booking || {}).endDate,
-  );
+  const {stayNightKeys} = require("../daycare/daycare_occupancy");
+  return stayNightKeys((booking || {}).startDate, (booking || {}).endDate);
 }
 
 function applyDirectionFields(bookingUpdate, fields, data, shop, booking) {
@@ -377,7 +375,9 @@ exports.adjustBookingSettlement = onCall(
         const booking = bookingSnap.data() || {};
         assertNotCancelled(booking);
         if (["checkOutStay", "applyAdjust", "lock"].includes(action)) {
-          try { medicationCheckoutGuard(booking); } catch (error) {
+          try {
+            medicationCheckoutGuard(booking);
+          } catch (error) {
             throw new HttpsError("failed-precondition", error.message);
           }
         }
@@ -388,32 +388,29 @@ exports.adjustBookingSettlement = onCall(
         let bookingUpdate = {};
         let paymentWrite = null;
         const relatedPaySnap = await transaction.get(relatedPaymentsQuery);
-        const calendarDeletes = [];
-        let checkoutCalRef = null;
         let payloadCheckoutCalendar = null;
-        if (action === "checkOutStay") {
-          const roomId = normalizeString(booking.roomId);
-          if (roomId && booking.stayRoomReleased !== true) {
-            stayDateKeys(booking).forEach((dateKey) => {
-              calendarDeletes.push(
-                  firestore.collection("shops").doc(shopId)
-                      .collection("room_calendar")
-                      .doc(`${roomId}_${dateKey}`),
+        let checkoutPlan = null;
+        const checkoutReads = [];
+        if (action === "checkOutStay" &&
+            booking.stayRoomReleased !== true &&
+            normalizeString(booking.roomId)) {
+          checkoutPlan = stayCheckoutCalendarPlan(booking, shop, new Date());
+          for (const key of checkoutPlan.keys) {
+            const ref = firestore.collection("shops").doc(shopId)
+                .collection("room_calendar").doc(`${booking.roomId}_${key}`);
+            const snap = await transaction.get(ref);
+            const decision = stayCheckoutCalendarAction(
+                checkoutPlan, key, snap.exists ? snap.data() : null, bookingId,
+            );
+            if (decision === "conflict") {
+              throw new HttpsError(
+                  "failed-precondition",
+                  "實際退房日已有其他房務或訂單占用，請先核對房況",
               );
-            });
-            const checkoutKey = taipeiDateKey(booking.endDate);
-            if (checkoutKey) {
-              checkoutCalRef = firestore.collection("shops").doc(shopId)
-                  .collection("room_calendar")
-                  .doc(`${roomId}_${checkoutKey}`);
             }
+            checkoutReads.push({key, ref, decision});
           }
         }
-        for (let i = 0; i < calendarDeletes.length; i += 1) {
-          await transaction.get(calendarDeletes[i]);
-        }
-        const checkoutCalSnap = checkoutCalRef ?
-          await transaction.get(checkoutCalRef) : null;
 
         if (action === "checkOutStay") {
           if (isDaycareBooking(booking)) {
@@ -490,41 +487,21 @@ exports.adjustBookingSettlement = onCall(
               admin.firestore.FieldValue.arrayUnion(...evidenceUrls);
           }
           if (booking.stayRoomReleased !== true) {
-            calendarDeletes.forEach((ref) => {
-              transaction.delete(ref);
-            });
-            if (checkoutCalRef) {
-              const checkoutData = checkoutCalSnap && checkoutCalSnap.exists ?
-                (checkoutCalSnap.data() || {}) : {};
-              const decision = checkoutDayOnStayCheckout({
-                booking,
-                exists: Boolean(checkoutCalSnap && checkoutCalSnap.exists),
-                status: checkoutData.status,
-                ownerBookingId: checkoutData.bookingId,
-                bookingId,
-              });
-              if (decision.reason === "inconsistent") {
-                console.error(
-                    "退房日房曆與訂單快照不一致，完成退房未修改日曆",
-                    {
-                      shopId,
-                      bookingId,
-                      reason: decision.reason,
-                    },
-                );
-              }
-              if (decision.action === "convert") {
-                const checkoutKey = taipeiDateKey(booking.endDate);
-                transaction.set(checkoutCalRef, {
-                  roomId: normalizeString(booking.roomId),
-                  date: checkoutKey,
-                  status: "cleaning",
-                  bookingId,
-                  cleaningStartedAt: now,
-                  updatedAt: now,
+            for (const {key, ref, decision} of checkoutReads) {
+              if (decision === "delete") transaction.delete(ref);
+              if (decision === "cleaning") {
+                transaction.set(ref, {
+                  roomId: normalizeString(booking.roomId), date: key,
+                  status: "cleaning", bookingId,
+                  cleaningStartedAt: now, updatedAt: now,
                 }, {merge: true});
+                payloadCheckoutCalendar = {
+                  action: "convert", reason: "actual-checkout", date: key,
+                };
               }
-              payloadCheckoutCalendar = decision;
+            }
+            if (checkoutPlan) {
+              bookingUpdate.stayReleasedDate = checkoutPlan.actualKey;
             }
             bookingUpdate.stayRoomReleased = true;
           }

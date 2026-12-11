@@ -11,6 +11,8 @@ class PlatformShopRequestManagePage extends StatelessWidget {
 
   String _typeLabel(String type) {
     switch (type) {
+      case 'bank':
+        return '收款帳號修改';
       case 'name':
         return '店名修改';
       case 'phone':
@@ -96,7 +98,7 @@ class PlatformShopRequestManagePage extends StatelessWidget {
           bool license = false;
           bool tax = false;
           bool publish = false;
-          bool address = data['proposedAddress'] is Map;
+          bool address = false;
           bool transfer = false;
           return StatefulBuilder(
             builder: (context, setLocal) {
@@ -114,7 +116,8 @@ class PlatformShopRequestManagePage extends StatelessWidget {
                     CheckboxListTile(
                       value: tax,
                       title: const Text('核可統編'),
-                      onChanged: (value) => setLocal(() => tax = value ?? false),
+                      onChanged: (value) =>
+                          setLocal(() => tax = value ?? false),
                     ),
                     CheckboxListTile(
                       value: publish,
@@ -124,9 +127,8 @@ class PlatformShopRequestManagePage extends StatelessWidget {
                     ),
                     CheckboxListTile(
                       value: address,
-                      title: const Text('套用擬更正地址'),
-                      onChanged: (value) =>
-                          setLocal(() => address = value ?? false),
+                      title: const Text('地址變更須由店主另提修改申請'),
+                      onChanged: null,
                     ),
                     CheckboxListTile(
                       value: transfer,
@@ -199,14 +201,14 @@ class PlatformShopRequestManagePage extends StatelessWidget {
         'transferLicense': transferLicense,
       });
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('審核已送出')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('審核已送出')));
     } on LegalPetException catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -249,9 +251,7 @@ class PlatformShopRequestManagePage extends StatelessWidget {
 
     reasonController.dispose();
 
-    if (rejectReason == null ||
-        rejectReason.isEmpty ||
-        !context.mounted) {
+    if (rejectReason == null || rejectReason.isEmpty || !context.mounted) {
       return;
     }
 
@@ -294,7 +294,9 @@ class PlatformShopRequestManagePage extends StatelessWidget {
       final data = doc.data() as Map<String, dynamic>;
       final status = data['status']?.toString() ?? 'pending';
 
-      return done ? status != 'pending' : status == 'pending';
+      return done
+          ? !['pending', 'supplement'].contains(status)
+          : ['pending', 'supplement'].contains(status);
     }).toList();
 
     if (filtered.isEmpty) {
@@ -359,6 +361,11 @@ class PlatformShopRequestManagePage extends StatelessWidget {
                 const SizedBox(height: 8),
 
                 Text('申請類型：${_typeLabel(requestType)}'),
+                Text(
+                  data['mfaVerification'] == 'native_totp_v1'
+                      ? '店主已完成雙重驗證送件'
+                      : '店主提出資料修改申請，請核對資料後審核',
+                ),
                 if (shopId.isNotEmpty) Text('店家ID：$shopId'),
                 if (applicantEmail.isNotEmpty) Text('申請人：$applicantEmail'),
                 Text('申請時間：${_formatDateTime(createdAt)}'),

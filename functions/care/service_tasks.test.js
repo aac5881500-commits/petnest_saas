@@ -184,3 +184,11 @@ test("legacy disabled service gate cannot bypass fixed one-hour rule", async () 
   f.docs["bookings/b"].careEntryPolicy={serviceOneHour:false};
   await assert.rejects(f.call(payload),{code:"failed-precondition"});
 });
+
+
+test("service report snapshots shop staff nickname instead of supplied name", async () => {
+  const f = fixture();
+  f.docs["shop_members/s_worker"] = {nickname: "小花"};
+  await f.call({operatorName: "冒用名字"});
+  assert.equal(Object.values(f.docs["bookings/b"].careServiceRecords)[0].byName, "小花");
+});

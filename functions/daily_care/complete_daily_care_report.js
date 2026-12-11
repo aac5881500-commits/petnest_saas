@@ -100,13 +100,23 @@ function hasReportContent(values, petNotes) {
 }
 
 async function assertStaff(shopId, uid) {
-  if (isRootAdmin(uid)) {
-    return;
-  }
   const member = await getShopMember(shopId, uid);
-  if (!member || member.active === false) {
+  if (member && (member.active === false ||
+      ["disabled", "inactive"].includes(member.status))) {
+    throwHttp("permission-denied", "員工已停用");
+  }
+  if (!await hasShopPermission(shopId, uid, "manage_room_dashboard")) {
     throwHttp("permission-denied", "沒有這家店的照護權限");
   }
+  return member || {};
+}
+
+function reporterName(member, auth) {
+  for (const key of ["nickname", "name", "displayName", "staffName"]) {
+    const value = normalizeString(member[key]);
+    if (value) return value;
+  }
+  return normalizeString(auth.token && auth.token.name) || "店家人員";
 }
 
 async function countSessionPhotos(bookingId, recordId, dateKey, sessionIndex) {
@@ -148,7 +158,6 @@ exports.completeDailyCareReport = onCall(
       const roomName = normalizeString(data.roomName);
       const sessionName = normalizeString(data.sessionName);
       const clientRecordId = normalizeString(data.dailyCareRecordId);
-      const operatorName = normalizeString(data.operatorName);
       const sessionIndex = toInt(data.sessionIndex, 0);
       if (!shopId || !bookingId) {
         throwHttp("invalid-argument", "缺少店家或訂單");
@@ -177,7 +186,8 @@ exports.completeDailyCareReport = onCall(
         throwHttp("failed-precondition", "回報內容沒有寫入，請再按一次確認完成");
       }
 
-      await assertStaff(shopId, request.auth.uid);
+      const staff = await assertStaff(shopId, request.auth.uid);
+      const operatorName = reporterName(staff, request.auth);
 
       const bookingSnap = await admin.firestore()
           .collection("bookings")
@@ -246,6 +256,7 @@ exports.completeDailyCareReport = onCall(
         }
         const shopSetting = (await tx.get(admin.firestore().collection("shops").doc(shopId))).data()?.dailyCareSetting || {};
         const payload = {
+          reporterName: operatorName,
           journalSnapshot: publicationSnapshot(previous, shopSetting),
           shopId,
           bookingId: bookingSnap.id,
@@ -273,6 +284,12 @@ exports.completeDailyCareReport = onCall(
         if (!previous.createdAt) {
           payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
         }
+        tx.set(ref.collection("staff_only").doc("reporter"), {
+          operatorUid: request.auth.uid,
+          operatorDisplayName: operatorName,
+          operatorEmail: normalizeString(request.auth.token && request.auth.token.email),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
         tx.set(ref, payload, {merge: true});
       });
 
@@ -308,7 +325,8 @@ exports.manageDailyCarePetReport = onCall(
       const serviceDate =
         dateKey.slice(0, 4) + "-" + dateKey.slice(4, 6) + "-" + dateKey.slice(6);
       const db = admin.firestore();
-      await assertStaff(shopId, request.auth.uid);
+      const staff = await assertStaff(shopId, request.auth.uid);
+      const operatorName = reporterName(staff, request.auth);
       if (!await hasShopPermission(shopId, request.auth.uid, "manage_room_dashboard")) {
         throwHttp("permission-denied", "沒有這家店的照護權限");
       }
@@ -385,6 +403,7 @@ exports.manageDailyCarePetReport = onCall(
         }
         const petReports = {...published, [petId]: {
           name: pets.get(petId) || "貓咪",
+          reporterName: operatorName,
           values,
           publishedAt: admin.firestore.FieldValue.serverTimestamp(),
         }};
@@ -394,6 +413,12 @@ exports.manageDailyCarePetReport = onCall(
         delete remaining[petId];
         const shopSetting = (await tx.get(db.collection("shops").doc(shopId))).data()?.dailyCareSetting || {};
         tx.set(privateRef, {drafts: remaining});
+        tx.set(ref.collection("staff_only").doc("reporter"), {
+          operatorUid: request.auth.uid,
+          operatorDisplayName: operatorName,
+          operatorEmail: normalizeString(request.auth.token && request.auth.token.email),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
         tx.set(ref, {
           journalSnapshot: publicationSnapshot(record, shopSetting),
           shopId, bookingId, roomId,

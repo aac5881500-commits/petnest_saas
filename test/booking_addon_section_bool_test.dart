@@ -99,8 +99,12 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      await _expandCategory(tester, '入退房時間');
-      expect(find.text('目前未開放營業時間外入住'), findsOneWidget);
+      await _expandCategory(tester, '入住時間');
+      expect(
+        find.byKey(const ValueKey('booking-addon-category-退房時間')),
+        findsOneWidget,
+      );
+      expect(find.text('目前未開放時間加購，依店家正常入住時間安排。'), findsOneWidget);
       await _expandCategory(tester, '加值服務');
       expect(find.text('接送'), findsOneWidget);
       await _expandCategory(tester, '客製服務');
@@ -161,8 +165,12 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    await _expandCategory(tester, '入退房時間');
-    expect(find.text('目前未開放營業時間外入住'), findsNothing);
+    await _expandCategory(tester, '入住時間');
+    expect(
+      find.byKey(const ValueKey('booking-addon-category-退房時間')),
+      findsOneWidget,
+    );
+    expect(find.text('目前未開放時間加購，依店家正常入住時間安排。'), findsNothing);
     expect(find.text('正常入住'), findsOneWidget);
     await _expandCategory(tester, '加值服務');
     expect(find.text('加床'), findsOneWidget);
