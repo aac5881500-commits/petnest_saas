@@ -89,7 +89,6 @@ service firebase.storage {
     function isRootAdmin() {
       return signedIn()
         && request.auth.uid in [
-          'LTk2AdDOAIVGhlkt97fnbD5TXIf1',
           '7FNrECQeqAca9Vu8lBBzTSdcJcg1'
         ];
     }
@@ -494,13 +493,27 @@ service firebase.storage {
     }
 
     match /booking_images/{bookingId}/{fileName} {
+      function canManageProof() {
+        return signedIn() && (
+          isRootAdmin()
+          || (bookingExists(bookingId)
+            && isShopMember(bookingDoc(bookingId).shopId))
+        );
+      }
+
       allow read: if accountAccess() && (canReadBookingFile(bookingId));
 
-      allow create, update: if accountAccess() && (canReadBookingFile(bookingId)
+      // Upload requests may use create even when replacing an existing object.
+      allow create: if accountAccess() && (
+        ((resource == null && canReadBookingFile(bookingId)) || canManageProof())
         && isImage()
         && isUnder5MB());
 
-      allow delete: if accountAccess() && (canReadBookingFile(bookingId));
+      allow update: if accountAccess() && (canManageProof()
+        && isImage()
+        && isUnder5MB());
+
+      allow delete: if accountAccess() && canManageProof();
     }
 
     match /review_images/{bookingId}/{fileName} {
