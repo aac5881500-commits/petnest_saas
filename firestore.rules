@@ -2317,6 +2317,16 @@ match /members/{uid} {
 
         && request.resource.data.userId == request.auth.uid
 
+        && request.resource.data.keys().hasOnly([
+          'userId', 'email', 'name', 'phone', 'address', 'emergencyContact',
+          'avatarUrl', 'avatarStoragePath', 'petCount', 'bookingCount', 'tags',
+          'blacklisted', 'blacklistReason', 'createdAt', 'updatedAt',
+          'lastLoginAt', 'lastBookingAt', 'isBlocked',
+          'nameNormalized', 'namePrefixes', 'phoneDigits', 'phoneLast4',
+          'phoneLast5', 'phoneSuffixes', 'emailNormalized', 'isArchived',
+          'isMerged', 'isBlacklisted', 'isVip', 'memberSource'
+        ])
+
         && request.resource.data.blacklisted == false
 
         && request.resource.data.isBlocked == false
@@ -2349,7 +2359,7 @@ match /members/{uid} {
 
         && request.resource.data.userId == request.auth.uid
 
-        && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
 
   'email',
 
@@ -5666,7 +5676,7 @@ match /reviews/{reviewId} {
 
       && resource.data.userId == request.auth.uid
 
-      && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
 
         'content',
 
@@ -5690,7 +5700,7 @@ match /reviews/{reviewId} {
 
       && isShopMember(resource.data.shopId)
 
-      && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
 
         'reply',
 
@@ -6707,7 +6717,7 @@ match /notifications/{notificationId} {
 
     && resource.data.userId == request.auth.uid
 
-    && request.resource.data.diff(resource.data).changedKeys().hasOnly([
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
 
       'isRead',
 
