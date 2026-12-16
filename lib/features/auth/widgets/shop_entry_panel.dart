@@ -584,6 +584,13 @@ class _HouseInterior extends StatelessWidget {
             onEditMedia: onEditMedia,
           ),
         );
+        if (!wide && plain) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [window, const SizedBox(height: 18), story],
+          );
+        }
         if (!wide) {
           return Column(
             mainAxisSize: MainAxisSize.min,

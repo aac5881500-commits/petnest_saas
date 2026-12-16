@@ -534,38 +534,34 @@ void main() {
     expect(find.text(longSubtitle), findsNothing);
   });
 
-  testWidgets('wordmark keeps the subtitle visible in a narrow home header', (
-    WidgetTester tester,
-  ) async {
-    const subtitle = '讓每一次出門 都有安心的後盾';
-    for (final mode in ['wordmark', 'wordmarkWithIcon']) {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 280,
-              child: StoreBrandBlock(
-                contextKind: StoreBrandDisplayContext.home,
-                style: StoreBrandStyle(markType: mode, subtitleAngle: -7),
-                shopName: 'PetNest',
-                subtitle: subtitle,
-                logoUrl: '',
-                theme: theme,
+  testWidgets(
+    'wordmark omits a subtitle that cannot fit per storefront phase 4',
+    (WidgetTester tester) async {
+      const subtitle = '讓每一次出門 都有安心的後盾';
+      for (final mode in ['wordmark', 'wordmarkWithIcon']) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 280,
+                child: StoreBrandBlock(
+                  contextKind: StoreBrandDisplayContext.home,
+                  style: StoreBrandStyle(markType: mode, subtitleAngle: -7),
+                  shopName: 'PetNest',
+                  subtitle: subtitle,
+                  logoUrl: '',
+                  theme: theme,
+                ),
               ),
             ),
           ),
-        ),
-      );
-      final caption = find.text(subtitle);
-      expect(caption, findsOneWidget);
-      expect(tester.widget<Text>(caption).maxLines, 2);
-      expect(
-        tester.renderObject<RenderParagraph>(caption).didExceedMaxLines,
-        isFalse,
-      );
-      expect(tester.takeException(), isNull);
-    }
-  });
+        );
+        // Phase 4: a homepage tagline must fit on one line or be omitted.
+        expect(find.text(subtitle), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 
   testWidgets('subtitle field accepts 24 graphemes and drops the 25th', (
     WidgetTester tester,

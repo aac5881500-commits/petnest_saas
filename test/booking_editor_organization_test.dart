@@ -28,39 +28,40 @@ void main() {
       await loader.load();
     }
   });
-  testWidgets('original order and reminder hiding match initial page', (
-    tester,
-  ) async {
-    Widget screen(bool hasDates) => MaterialApp(
-      home: Scaffold(
-        body: BookingArrivalLayout(
-          style: 'original',
-          shopName: 'test',
-          dateSection: const Text('original-date'),
-          petsSection: const Text('original-pets'),
-          reminder: const Text('original-reminder'),
-          campaign: const SizedBox(),
-          calendar: const Text('unused-calendar'),
-          hasDates: hasDates,
-          petCount: 0,
-          dateLabel: '尚未選擇',
+  testWidgets(
+    'original puts dates and pets before reminder per storefront phase 4',
+    (tester) async {
+      Widget screen(bool hasDates) => MaterialApp(
+        home: Scaffold(
+          body: BookingArrivalLayout(
+            style: 'original',
+            shopName: 'test',
+            dateSection: const Text('original-date'),
+            petsSection: const Text('original-pets'),
+            reminder: const Text('original-reminder'),
+            campaign: const SizedBox(),
+            calendar: const Text('unused-calendar'),
+            hasDates: hasDates,
+            petCount: 0,
+            dateLabel: '尚未選擇',
+          ),
         ),
-      ),
-    );
-    await tester.pumpWidget(screen(false));
-    expect(
-      tester.getTopLeft(find.text('original-date')).dy,
-      lessThan(tester.getTopLeft(find.text('original-reminder')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text('original-reminder')).dy,
-      lessThan(tester.getTopLeft(find.text('original-pets')).dy),
-    );
-    expect(find.text('unused-calendar'), findsNothing);
-    await tester.pumpWidget(screen(true));
-    expect(find.text('original-reminder'), findsNothing);
-    expect(find.text('original-pets'), findsOneWidget);
-  });
+      );
+      await tester.pumpWidget(screen(false));
+      expect(
+        tester.getTopLeft(find.text('original-date')).dy,
+        lessThan(tester.getTopLeft(find.text('original-reminder')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('original-pets')).dy,
+        lessThan(tester.getTopLeft(find.text('original-reminder')).dy),
+      );
+      expect(find.text('unused-calendar'), findsNothing);
+      await tester.pumpWidget(screen(true));
+      expect(find.text('original-reminder'), findsNothing);
+      expect(find.text('original-pets'), findsOneWidget);
+    },
+  );
   testWidgets(
     'uniform cards preserve reminder and width when switching to original',
     (tester) async {

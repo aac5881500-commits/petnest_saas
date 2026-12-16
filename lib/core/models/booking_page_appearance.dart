@@ -109,31 +109,31 @@ class BookingPageAppearance {
     HomeThemeModel? frontendTheme,
   }) {
     final source = frontendTheme ?? base;
-    if (suiteColorMode == 'frontend') {
-      return source;
-    }
-    return base.copyWith(
-      backgroundColorValue: look.followFrontend
+    final theme = suiteColorMode == 'frontend' ? source : base;
+    // Explicit page colors survive the suite default of following the frontend.
+    final followBackground =
+        look.followFrontend ||
+        (suiteColorMode == 'frontend' && look.background == null);
+    return theme.copyWith(
+      backgroundColorValue: followBackground
           ? source.backgroundColorValue
-          : look.background ?? base.backgroundColorValue,
-      appBackgroundMode: look.followFrontend
+          : look.background ?? theme.backgroundColorValue,
+      appBackgroundMode: followBackground
           ? source.appBackgroundMode
           : ShopAppBackground.modeColor,
-      appBackgroundAssetId: look.followFrontend
-          ? source.appBackgroundAssetId
-          : '',
-      appBackgroundFit: look.followFrontend
+      appBackgroundAssetId: followBackground ? source.appBackgroundAssetId : '',
+      appBackgroundFit: followBackground
           ? source.appBackgroundFit
           : ShopAppBackground.fitCover,
-      appBackgroundAlign: look.followFrontend
+      appBackgroundAlign: followBackground
           ? source.appBackgroundAlign
           : ShopAppBackground.alignCenter,
-      appBackgroundScrim: look.followFrontend
+      appBackgroundScrim: followBackground
           ? source.appBackgroundScrim
           : ShopAppBackground.defaultScrim,
-      cardColorValue: look.background ?? base.cardColorValue,
-      textColorValue: look.text ?? base.textColorValue,
-      primaryColorValue: look.primary ?? base.primaryColorValue,
+      cardColorValue: look.background ?? theme.cardColorValue,
+      textColorValue: look.text ?? theme.textColorValue,
+      primaryColorValue: look.primary ?? theme.primaryColorValue,
     );
   }
 

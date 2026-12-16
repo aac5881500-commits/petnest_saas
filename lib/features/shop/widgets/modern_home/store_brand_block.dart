@@ -70,16 +70,7 @@ class StoreBrandBlock extends StatelessWidget {
             width <= constraints.maxWidth &&
             rotatedWidth <= constraints.maxWidth;
         measurement.dispose();
-        if (fits) return text;
-        if (!style.usesWordmark) return const SizedBox.shrink();
-        // Keep the caption readable when the wordmark leaves a narrow column.
-        return Text(
-          caption,
-          textAlign: style.flutterTextAlign,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: textStyle,
-        );
+        return fits ? text : const SizedBox.shrink();
       },
     );
   }

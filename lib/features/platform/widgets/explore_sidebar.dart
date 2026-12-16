@@ -3,6 +3,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import '../../member/pages/platform_member_rewards_page.dart';
 import 'package:petnest_saas/features/platform/widgets/my_shops_section.dart';
@@ -461,6 +462,7 @@ class _MyShopsReturnTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Firebase.apps.isEmpty) return const SizedBox.shrink();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) return const SizedBox.shrink();
 
