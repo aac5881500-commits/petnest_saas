@@ -201,126 +201,133 @@ class _BookingPetSectionState extends State<BookingPetSection> {
           ),
           IgnorePointer(
             ignoring: !widget.enabled,
-            child: Opacity(
-              opacity: widget.enabled ? 1 : 0.45,
-              child: StreamBuilder<List<Map<String, dynamic>>>(
-                key: ValueKey<int>(_streamEpoch),
-                stream: _petsStream,
-                builder:
-                    (
-                      BuildContext context,
-                      AsyncSnapshot<List<Map<String, dynamic>>> snapshot,
-                    ) {
-                      final bool loggedOut =
-                          !(widget.isLoggedIn ?? _readLoggedIn());
-                      if (snapshot.hasError) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
+            child: ExcludeFocus(
+              excluding: !widget.enabled,
+              child: Opacity(
+                opacity: widget.enabled ? 1 : 0.45,
+                child: StreamBuilder<List<Map<String, dynamic>>>(
+                  key: ValueKey<int>(_streamEpoch),
+                  stream: _petsStream,
+                  builder:
+                      (
+                        BuildContext context,
+                        AsyncSnapshot<List<Map<String, dynamic>>> snapshot,
+                      ) {
+                        final bool loggedOut =
+                            !(widget.isLoggedIn ?? _readLoggedIn());
+                        if (snapshot.hasError) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  '寵物列表載入失敗，請再試一次。',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: theme.textColor.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                OutlinedButton(
+                                  onPressed: _reloadPets,
+                                  child: const Text('重新載入寵物'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        if (snapshot.connectionState ==
+                                ConnectionState.waiting &&
+                            !snapshot.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+
+                        final List<Map<String, dynamic>> allPets =
+                            snapshot.data ?? <Map<String, dynamic>>[];
+                        final List<Map<String, dynamic>> pets = allPets.where((
+                          Map<String, dynamic> pet,
+                        ) {
+                          return PetSpecies.of(pet) == 'cat';
+                        }).toList();
+                        _notifyPetsLoaded(pets);
+
+                        final bool isLimitReached = allPets.length >= 10;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: isLimitReached || loggedOut
+                                    ? null
+                                    : () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => AddPetPage(
+                                              shopId: widget.shopId,
+                                              theme: theme,
+                                            ),
+                                          ),
+                                        );
+                                        if (mounted) {
+                                          _reloadPets();
+                                        }
+                                      },
+                                child: Text(
+                                  loggedOut
+                                      ? '登入後可新增寵物'
+                                      : (isLimitReached
+                                            ? '已達上限（10隻）'
+                                            : '+ 新增寵物'),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: isLimitReached || loggedOut
+                                        ? theme.textColor.withValues(alpha: 0.4)
+                                        : theme.primaryColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (loggedOut)
                               Text(
-                                '寵物列表載入失敗，請再試一次。',
+                                widget.loggedOutMessage,
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: theme.textColor.withValues(alpha: 0.7),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              OutlinedButton(
-                                onPressed: _reloadPets,
-                                child: const Text('重新載入寵物'),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                      if (snapshot.connectionState == ConnectionState.waiting &&
-                          !snapshot.hasData) {
-                        return const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-
-                      final List<Map<String, dynamic>> allPets =
-                          snapshot.data ?? <Map<String, dynamic>>[];
-                      final List<Map<String, dynamic>> pets = allPets.where((
-                        Map<String, dynamic> pet,
-                      ) {
-                        return PetSpecies.of(pet) == 'cat';
-                      }).toList();
-                      _notifyPetsLoaded(pets);
-
-                      final bool isLimitReached = allPets.length >= 10;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: isLimitReached || loggedOut
-                                  ? null
-                                  : () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => AddPetPage(
-                                            shopId: widget.shopId,
-                                            theme: theme,
-                                          ),
-                                        ),
-                                      );
-                                      if (mounted) {
-                                        _reloadPets();
-                                      }
-                                    },
-                              child: Text(
-                                loggedOut
-                                    ? '登入後可新增寵物'
-                                    : (isLimitReached ? '已達上限（10隻）' : '+ 新增寵物'),
+                              )
+                            else if (pets.isEmpty)
+                              Text(
+                                '尚未新增寵物',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: isLimitReached || loggedOut
-                                      ? theme.textColor.withValues(alpha: 0.4)
-                                      : theme.primaryColor,
+                                  color: theme.textColor.withValues(alpha: 0.7),
                                 ),
-                              ),
-                            ),
-                          ),
-                          if (loggedOut)
-                            Text(
-                              widget.loggedOutMessage,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: theme.textColor.withValues(alpha: 0.7),
-                              ),
-                            )
-                          else if (pets.isEmpty)
-                            Text(
-                              '尚未新增寵物',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: theme.textColor.withValues(alpha: 0.7),
-                              ),
-                            )
-                          else if (const [
-                            'cream',
-                            'house',
-                          ].contains(BookingAppearanceScope.of(context).style))
-                            BookingTemplatePetGrid(
-                              style: BookingAppearanceScope.of(context).style,
-                              pets: pets,
-                              selectedIds: widget.selectedPetIds,
-                              theme: theme,
-                              onToggle: widget.onTogglePet,
-                            )
-                          else
-                            _petChoices(context, pets, theme),
-                        ],
-                      );
-                    },
+                              )
+                            else if (const ['cream', 'house'].contains(
+                              BookingAppearanceScope.of(context).style,
+                            ))
+                              BookingTemplatePetGrid(
+                                style: BookingAppearanceScope.of(context).style,
+                                pets: pets,
+                                selectedIds: widget.selectedPetIds,
+                                theme: theme,
+                                onToggle: widget.onTogglePet,
+                              )
+                            else
+                              _petChoices(context, pets, theme),
+                          ],
+                        );
+                      },
+                ),
               ),
             ),
           ),

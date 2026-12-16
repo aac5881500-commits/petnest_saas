@@ -238,16 +238,21 @@ void main() {
     );
     await tester.pump();
     expect(find.text('垂直位置'), findsNothing);
+    await tester.ensureVisible(find.text('進階調整'));
+    await tester.tap(find.text('進階調整'));
+    await tester.pumpAndSettle();
     expect(find.text('20 px'), findsOneWidget);
     expect(find.text('18 px'), findsOneWidget);
     expect(find.text('請先上傳店家 Logo'), findsOneWidget);
     expect(find.text('店家'), findsOneWidget);
+    await tester.ensureVisible(find.text('店名顏色'));
     await tester.tap(find.text('店名顏色'));
+    await tester.ensureVisible(find.text('副標顏色'));
     await tester.tap(find.text('副標顏色'));
     await tester.pump();
     expect(find.byTooltip('粉紅色 #E06B84'), findsNWidgets(2));
     expect(find.text('店家品牌設定'), findsOneWidget);
-    expect(find.text('進階調整'), findsNothing);
+    expect(find.text('進階調整'), findsOneWidget);
     expect(find.text('重設位置'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -529,6 +534,39 @@ void main() {
     expect(find.text(longSubtitle), findsNothing);
   });
 
+  testWidgets('wordmark keeps the subtitle visible in a narrow home header', (
+    WidgetTester tester,
+  ) async {
+    const subtitle = '讓每一次出門 都有安心的後盾';
+    for (final mode in ['wordmark', 'wordmarkWithIcon']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 280,
+              child: StoreBrandBlock(
+                contextKind: StoreBrandDisplayContext.home,
+                style: StoreBrandStyle(markType: mode, subtitleAngle: -7),
+                shopName: 'PetNest',
+                subtitle: subtitle,
+                logoUrl: '',
+                theme: theme,
+              ),
+            ),
+          ),
+        ),
+      );
+      final caption = find.text(subtitle);
+      expect(caption, findsOneWidget);
+      expect(tester.widget<Text>(caption).maxLines, 2);
+      expect(
+        tester.renderObject<RenderParagraph>(caption).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('subtitle field accepts 24 graphemes and drops the 25th', (
     WidgetTester tester,
   ) async {
@@ -644,6 +682,9 @@ void main() {
       expect(name.style?.fontFamily, isNull);
     }
 
+    await tester.ensureVisible(find.text('進階調整'));
+    await tester.tap(find.text('進階調整'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byType(DropdownButtonFormField<String>).first,
     );

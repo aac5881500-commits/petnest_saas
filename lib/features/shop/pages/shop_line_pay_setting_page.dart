@@ -1,3 +1,4 @@
+import '../widgets/payout_setting_widgets.dart';
 import 'package:flutter/material.dart';
 import '../../../core/services/line_pay_service.dart';
 
@@ -118,27 +119,17 @@ class _ShopLinePaySettingPageState extends State<ShopLinePaySettingPage> {
           'rejected': '已退回',
         }[status] ??
         status;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PayoutSettingsList(
       children: [
-        const Text(
-          'LINE Pay',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          '每間店使用自己的 LINE Pay 網路收款帳號。請先向 LINE Pay 取得串接資料，再送 PetNest 平台審核。',
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            title: Text('審核狀態：$label'),
-            subtitle: Text(
-              _setting!['platformSuspended'] == true
-                  ? '平台已暫停使用'
-                  : (_setting!['rejectionReason'] ?? '').toString(),
-            ),
-          ),
+        const PayoutCommissionNotice(),
+        const PayoutSetupGuide(provider: 'LINE Pay'),
+        PayoutGatewayStatus(
+          status: status,
+          label: label,
+          testEnvironment: _environment == 'sandbox',
+          enabled: _setting!['enabled'] == true,
+          suspended: _setting!['platformSuspended'] == true,
+          reason: (_setting!['rejectionReason'] ?? '').toString(),
         ),
         if (status == 'approved')
           Card(
@@ -195,80 +186,110 @@ class _ShopLinePaySettingPageState extends State<ShopLinePaySettingPage> {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text('關閉收款會停止建立新交易；先前建立的交易仍會完成核對。'),
           ),
-        Form(
-          key: _form,
-          child: Column(
-            children: [
-              TextFormField(
-                controller: _name,
-                enabled: !locked && !_busy,
-                maxLength: 100,
-                decoration: const InputDecoration(labelText: 'LINE Pay 商店名稱'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? '請填寫商店名稱' : null,
-              ),
-              if (!locked) ...[
+        PayoutSection(
+          title: locked ? '商店串接資料' : '填寫商店串接資料',
+          icon: Icons.storefront_outlined,
+          subtitle: locked
+              ? '串接資料已鎖定，密鑰不會讀回 APP。'
+              : '請使用這間店自己的 LINE Pay 網路商店資料。',
+          child: Form(
+            key: _form,
+            child: Column(
+              children: [
                 TextFormField(
-                  controller: _channel,
-                  enabled: !_busy,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Channel ID'),
-                  validator: (v) =>
-                      RegExp(r'^[0-9]{1,30}$').hasMatch(v?.trim() ?? '')
-                      ? null
-                      : '請填寫正確的 Channel ID',
-                ),
-                TextFormField(
-                  controller: _secret,
-                  enabled: !_busy,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  maxLength: 256,
+                  controller: _name,
+                  enabled: !locked && !_busy,
+                  maxLength: 100,
                   decoration: const InputDecoration(
-                    labelText: 'Channel Secret',
+                    labelText: 'LINE Pay 商店名稱',
+                    hintText: '與 LINE Pay 商店後台相同',
+                    prefixIcon: Icon(Icons.storefront_outlined),
+                    border: OutlineInputBorder(),
                   ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? '請填寫 Channel Secret'
-                      : null,
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? '請填寫商店名稱' : null,
                 ),
-              ],
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '串接資料僅送交後端保存，不會讀回 APP。會員卡號、密碼與付款資料由 LINE Pay 官方頁面處理。',
-                ),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _environment,
-                decoration: const InputDecoration(labelText: 'LINE Pay 環境'),
-                items: const [
-                  DropdownMenuItem(value: 'sandbox', child: Text('測試環境')),
-                  DropdownMenuItem(value: 'production', child: Text('正式環境')),
+                if (!locked) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _channel,
+                    enabled: !_busy,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Channel ID',
+                      helperText: '商店後台 → Developer Tools → Manage Link Key',
+                      helperMaxLines: 3,
+                      prefixIcon: Icon(Icons.badge_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        RegExp(r'^[0-9]{1,30}$').hasMatch(v?.trim() ?? '')
+                        ? null
+                        : '請填寫正確的 Channel ID',
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _secret,
+                    enabled: !_busy,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    maxLength: 256,
+                    decoration: const InputDecoration(
+                      labelText: 'Channel Secret',
+                      helperText: '僅送交後端保存；這不是 LINE 登入密碼。',
+                      helperMaxLines: 2,
+                      prefixIcon: Icon(Icons.key_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? '請填寫 Channel Secret'
+                        : null,
+                  ),
                 ],
-                onChanged: locked || _busy
-                    ? null
-                    : (v) => setState(() => _environment = v!),
-              ),
-              const SizedBox(height: 16),
-              if (!locked)
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    _busy
-                        ? '送出中…'
-                        : status == 'rejected'
-                        ? '修正後重新送審'
-                        : '送出平台審核',
+                    '沒有正式商店帳號也可先申請 Sandbox 測試帳號。正式收款須取得 LINE Pay 正式資格與資料，並經平台審核。',
                   ),
                 ),
-              if (locked) const Text('申請資料已鎖定；核准後仍需開啟收款開關，會員才可使用。'),
-            ],
+                DropdownButtonFormField<String>(
+                  initialValue: _environment,
+                  decoration: const InputDecoration(
+                    labelText: 'LINE Pay 環境',
+                    border: OutlineInputBorder(),
+                    helperText: '測試不正式收款；更換已核准的環境需重新送審。',
+                    helperMaxLines: 3,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'sandbox', child: Text('測試環境')),
+                    DropdownMenuItem(value: 'production', child: Text('正式環境')),
+                  ],
+                  onChanged: locked || _busy
+                      ? null
+                      : (v) => setState(() => _environment = v!),
+                ),
+                const SizedBox(height: 16),
+                if (!locked)
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: Text(
+                      _busy
+                          ? '送出中…'
+                          : status == 'rejected'
+                          ? '修正後重新送審'
+                          : '送出平台審核',
+                    ),
+                  ),
+                if (locked) const Text('申請資料已鎖定；核准後仍需開啟收款開關，會員才可使用。'),
+              ],
+            ),
           ),
         ),
+        const PayoutPrivacyNotice(),
       ],
     );
   }

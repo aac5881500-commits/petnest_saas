@@ -307,6 +307,10 @@ void main() {
       'b0',
       'b1',
     ]);
+    expect(find.text('活動滑動設定'), findsNothing);
+    await tester.ensureVisible(find.text('進階調整'));
+    await tester.tap(find.text('進階調整'));
+    await tester.pumpAndSettle();
     expect(find.text('活動滑動設定'), findsOneWidget);
     expect(find.text('自動輪播'), findsNothing);
     expect(find.text('海報寬度'), findsOneWidget);

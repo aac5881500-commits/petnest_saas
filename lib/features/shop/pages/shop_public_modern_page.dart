@@ -1,6 +1,6 @@
 import 'package:petnest_saas/core/models/shop_frontend_theme.dart';
 import 'package:petnest_saas/core/widgets/shop_frontend_theme_scope.dart';
-import 'package:petnest_saas/features/member/widgets/member_support_links.dart';
+import 'package:petnest_saas/features/shop/widgets/shop_frontend_platform_menu.dart';
 import 'package:petnest_saas/features/booking/widgets/pre_arrival_shortcut_cards.dart';
 import '../widgets/modern_home/home_store_action.dart';
 import 'package:petnest_saas/core/models/home_desktop_layout_setting.dart';
@@ -2317,7 +2317,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(child: actions),
-        const CustomerPlatformMenu(),
+        ShopFrontendPlatformMenu(shopId: widget.shopId, shop: shop),
       ],
     );
   }

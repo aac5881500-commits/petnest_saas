@@ -1,3 +1,4 @@
+import '../widgets/payout_setting_widgets.dart';
 import 'shop_line_pay_setting_page.dart';
 import '../widgets/ecpay_application_methods.dart';
 import '../../../core/services/owner_profile_change_service.dart';
@@ -598,392 +599,309 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
     }
   }
 
-  /// 🎨 取得審核狀態顏色
-  Color _reviewStatusColor(BuildContext context) {
-    switch (_paymentReviewStatus) {
-      case 'pending':
-        return Colors.orange;
-      case 'approved':
-        return Colors.green;
-      case 'rejected':
-        return Colors.red;
-      case 'disabled':
-        return Colors.grey;
-      default:
-        return Theme.of(context).colorScheme.primary;
-    }
-  }
+  Widget _buildReviewStatusCard() => PayoutGatewayStatus(
+    status: _paymentReviewStatus,
+    label: _reviewStatusText,
+    testEnvironment: _ecpayEnvironment != 'production',
+    enabled: _ecpayEnabled,
+    suspended: _platformSuspended || _paymentReviewStatus == 'disabled',
+    reason: _paymentRejectionReason,
+  );
 
-  /// 🧾 建立審核狀態卡片
-  Widget _buildReviewStatusCard() {
-    final Color statusColor = _reviewStatusColor(context);
+  Widget _buildPaymentMethodCard() => PayoutSection(
+    title: '到店與銀行轉帳',
+    icon: Icons.payments_outlined,
+    subtitle: '開關變更即儲存；請至少保留一種可用的收款方式。',
+    child: Column(
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _cashPaymentEnabled,
+          title: const Text('到店付款'),
+          subtitle: Text(
+            _shopDepositEnabled || _daycareDepositMode
+                ? ShopPaymentMethods.cashDepositNoteSettings
+                : '客人到店付款，由店家自行確認收款。',
+          ),
+          onChanged: (value) =>
+              _applyOperationChange(() => _cashPaymentEnabled = value),
+        ),
+        const Divider(height: 24),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _bankTransferEnabled,
+          title: const Text('銀行直接轉帳'),
+          subtitle: const Text('客人匯入下方銀行帳戶，由店家核對；不是綠界 ATM 虛擬帳號。'),
+          onChanged: (value) =>
+              _applyOperationChange(() => _bankTransferEnabled = value),
+        ),
+      ],
+    ),
+  );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(Icons.fact_check_outlined, color: statusColor),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    '目前審核狀態',
+  Widget _buildBankAccountCard() => PayoutSection(
+    title: '銀行收款帳戶',
+    icon: Icons.account_balance_outlined,
+    subtitle: '帳戶變更須送平台審核，核准前仍使用原帳戶。',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _bankNameCtrl,
+          decoration: const InputDecoration(
+            labelText: '銀行名稱',
+            hintText: '例如：○○銀行 ○○分行',
+            prefixIcon: Icon(Icons.account_balance_outlined),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _accountNameCtrl,
+          decoration: const InputDecoration(
+            labelText: '戶名',
+            hintText: '請填寫銀行帳戶的完整戶名',
+            prefixIcon: Icon(Icons.person_outline),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _accountNumberCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: '帳號',
+            prefixIcon: Icon(Icons.numbers),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: _saving ? null : _saveBankAccount,
+          icon: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined),
+          label: Text(_saving ? '申請處理中…' : '申請變更收款帳戶'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildEcpayOperationCard() => PayoutSection(
+    title: '啟用綠界收款',
+    icon: Icons.toggle_on_outlined,
+    subtitle: '平台核准後才可啟用。下方開關變更即儲存。',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Opacity(
+          opacity: _platformSuspended ? 0.45 : 1,
+          child: IgnorePointer(
+            ignoring: _platformSuspended,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const ListTile(
+                  leading: Icon(Icons.public),
+                  title: Text(
+                    '會員可用的付款方式',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _reviewStatusText,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                ),
+
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.only(left: 16, right: 8),
+                  value: _platformSuspended ? false : _ecpayEnabled,
+                  title: const Text('啟用綠界付款'),
+                  subtitle: Text(
+                    _platformSuspended
+                        ? '平台目前已停用此店家的綠界金流'
+                        : _canEnableEcpay
+                        ? '會員可使用綠界付款'
+                        : '綠界尚未通過平台審核',
                   ),
-                  if (_paymentReviewStatus == 'pending') ...<Widget>[
-                    const SizedBox(height: 8),
-                    const Text(
-                      '平台審核完成前，MerchantID、HashKey、HashIV、'
-                      '環境與付款方式暫時不可修改。',
-                    ),
-                  ],
-                  if (_paymentReviewStatus == 'approved') ...<Widget>[
-                    const SizedBox(height: 8),
-                    const Text('重要金流資料已鎖定。後續若需修改，必須重新提出變更申請。'),
-                  ],
-                  if (_paymentReviewStatus == 'rejected' &&
-                      _paymentRejectionReason.trim().isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Text(
-                      '退件原因：${_paymentRejectionReason.trim()}',
-                      style: const TextStyle(color: Colors.red),
-                    ),
-                  ],
-                  if (_paymentReviewStatus == 'disabled') ...<Widget>[
-                    const SizedBox(height: 8),
-                    const Text('此店家的綠界金流已被平台停用，前台不會顯示綠界付款方式。'),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 💳 收款方式設定
-  Widget _buildPaymentMethodCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              '收款方式',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-
-            SwitchListTile(
-              value: _cashPaymentEnabled,
-              title: const Text('到店付款'),
-              subtitle: Text(
-                _shopDepositEnabled || _daycareDepositMode
-                    ? ShopPaymentMethods.cashDepositNoteSettings
-                    : '會員到店付款，可於退房／接回時結清。',
-              ),
-              onChanged: (bool value) async {
-                await _applyOperationChange(() {
-                  _cashPaymentEnabled = value;
-                });
-              },
-            ),
-
-            SwitchListTile(
-              value: _bankTransferEnabled,
-              title: const Text('銀行轉帳'),
-              subtitle: const Text('會員依銀行帳戶付款'),
-              onChanged: (bool value) async {
-                await _applyOperationChange(() {
-                  _bankTransferEnabled = value;
-                });
-              },
-            ),
-            if (_bankTransferEnabled) ...[
-              const Divider(),
-
-              const ListTile(
-                leading: Icon(Icons.account_balance_outlined),
-                title: Text(
-                  '銀行收款帳戶',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  onChanged: _canEnableEcpay
+                      ? (bool value) async {
+                          await _applyOperationChange(() {
+                            _ecpayEnabled = value;
+                          });
+                        }
+                      : null,
                 ),
-                subtitle: Text('核准前維持原帳戶；變更須經平台審核'),
-              ),
 
-              TextField(
-                controller: _bankNameCtrl,
-                decoration: const InputDecoration(
-                  labelText: '銀行名稱',
-                  prefixIcon: Icon(Icons.account_balance_outlined),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              TextField(
-                controller: _accountNameCtrl,
-                decoration: const InputDecoration(
-                  labelText: '戶名',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              TextField(
-                controller: _accountNumberCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '帳號',
-                  prefixIcon: Icon(Icons.numbers),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _saving ? null : _saveBankAccount,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_outlined),
-                  label: Text(_saving ? '申請處理中…' : '申請變更收款帳戶'),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-            ],
-
-            const Divider(height: 32),
-
-            Opacity(
-              opacity: _platformSuspended ? 0.45 : 1,
-              child: IgnorePointer(
-                ignoring: _platformSuspended,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const ListTile(
-                      leading: Icon(Icons.public),
-                      title: Text(
-                        '線上付款',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.only(left: 16, right: 8),
-                      value: _platformSuspended ? false : _ecpayEnabled,
-                      title: const Text('啟用綠界付款'),
-                      subtitle: Text(
-                        _platformSuspended
-                            ? '平台目前已停用此店家的綠界金流'
-                            : _canEnableEcpay
-                            ? '會員可使用綠界付款'
-                            : '綠界尚未通過平台審核',
-                      ),
+                if (_ecpayEnabled || _platformSuspended) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28),
+                    child: CheckboxListTile(
+                      value: _platformSuspended
+                          ? false
+                          : _ecpayCreditCardEnabled,
+                      title: const Text('信用卡'),
+                      secondary: const Icon(Icons.credit_card_outlined),
                       onChanged: _canEnableEcpay
-                          ? (bool value) async {
-                              await _applyOperationChange(() {
-                                _ecpayEnabled = value;
+                          ? (value) {
+                              _applyOperationChange(() {
+                                _ecpayCreditCardEnabled = value ?? false;
                               });
                             }
                           : null,
                     ),
+                  ),
 
-                    if (_ecpayEnabled || _platformSuspended) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(left: 28),
-                        child: CheckboxListTile(
-                          value: _platformSuspended
-                              ? false
-                              : _ecpayCreditCardEnabled,
-                          title: const Text('信用卡'),
-                          secondary: const Icon(Icons.credit_card_outlined),
-                          onChanged: _canEnableEcpay
-                              ? (value) {
-                                  _applyOperationChange(() {
-                                    _ecpayCreditCardEnabled = value ?? false;
-                                  });
-                                }
-                              : null,
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28),
+                    child: CheckboxListTile(
+                      value: _platformSuspended ? false : _ecpayAtmEnabled,
+                      title: const Text('ATM 虛擬帳號'),
+                      secondary: const Icon(Icons.account_balance_outlined),
+                      onChanged: _canEnableEcpay
+                          ? (value) {
+                              _applyOperationChange(() {
+                                _ecpayAtmEnabled = value ?? false;
+                              });
+                            }
+                          : null,
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28),
+                    child: CheckboxListTile(
+                      value: _platformSuspended ? false : _ecpayCvsCodeEnabled,
+                      title: const Text('超商代碼'),
+                      secondary: const Icon(Icons.store_outlined),
+                      onChanged: _canEnableEcpay
+                          ? (value) {
+                              _applyOperationChange(() {
+                                _ecpayCvsCodeEnabled = value ?? false;
+                              });
+                            }
+                          : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        if (_platformSuspended) ...[
+          const SizedBox(height: 12),
+
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(Icons.block, color: Colors.red.shade700),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        '綠界金流已由平台停用',
+                        style: TextStyle(
+                          color: Colors.red.shade800,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-
-                      Padding(
-                        padding: const EdgeInsets.only(left: 28),
-                        child: CheckboxListTile(
-                          value: _platformSuspended ? false : _ecpayAtmEnabled,
-                          title: const Text('ATM 虛擬帳號'),
-                          secondary: const Icon(Icons.account_balance_outlined),
-                          onChanged: _canEnableEcpay
-                              ? (value) {
-                                  _applyOperationChange(() {
-                                    _ecpayAtmEnabled = value ?? false;
-                                  });
-                                }
-                              : null,
-                        ),
-                      ),
-
-                      Padding(
-                        padding: const EdgeInsets.only(left: 28),
-                        child: CheckboxListTile(
-                          value: _platformSuspended
-                              ? false
-                              : _ecpayCvsCodeEnabled,
-                          title: const Text('超商代碼'),
-                          secondary: const Icon(Icons.store_outlined),
-                          onChanged: _canEnableEcpay
-                              ? (value) {
-                                  _applyOperationChange(() {
-                                    _ecpayCvsCodeEnabled = value ?? false;
-                                  });
-                                }
-                              : null,
-                        ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '目前無法啟用或修改線上付款設定，如需恢復使用請聯絡平台管理員。',
+                        style: TextStyle(color: Colors.red.shade700),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
+          ),
+        ] else if (!_canEnableEcpay) ...[
+          const SizedBox(height: 8),
 
-            if (_platformSuspended) ...[
-              const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: const Row(
+              children: <Widget>[
+                Icon(Icons.info_outline, color: Colors.orange),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '綠界尚未通過平台審核，目前無法啟用線上付款。',
+                    style: TextStyle(color: Colors.orange),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red.shade200),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(Icons.block, color: Colors.red.shade700),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            '綠界金流已由平台停用',
-                            style: TextStyle(
-                              color: Colors.red.shade800,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '目前無法啟用或修改線上付款設定，如需恢復使用請聯絡平台管理員。',
-                            style: TextStyle(color: Colors.red.shade700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+  Widget _buildBankTransferTab() => Builder(
+    builder: (tabContext) => PayoutSettingsList(
+      children: [
+        const PayoutCommissionNotice(),
+        _buildPaymentMethodCard(),
+        if (_bankTransferEnabled) _buildBankAccountCard(),
+        PayoutSection(
+          title: '想讓客人線上付款？',
+          icon: Icons.public_outlined,
+          subtitle: '信用卡、虛擬帳號與超商代碼到綠界設定；LINE Pay 則使用店家自己的商店帳號。',
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    DefaultTabController.of(tabContext).animateTo(1),
+                icon: const Icon(Icons.credit_card_outlined),
+                label: const Text('設定綠界'),
               ),
-            ] else if (!_canEnableEcpay) ...[
-              const SizedBox(height: 8),
-
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange.shade200),
-                ),
-                child: const Row(
-                  children: <Widget>[
-                    Icon(Icons.info_outline, color: Colors.orange),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '綠界尚未通過平台審核，目前無法啟用線上付款。',
-                        style: TextStyle(color: Colors.orange),
-                      ),
-                    ),
-                  ],
-                ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    DefaultTabController.of(tabContext).animateTo(2),
+                icon: const Icon(Icons.payment),
+                label: const Text('設定 LINE Pay'),
               ),
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
-
-  /// 🏦 建立銀行轉帳設定分頁
-  Widget _buildBankTransferTab() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[_buildPaymentMethodCard()],
-    );
-  }
+        const PayoutPrivacyNotice(),
+      ],
+    ),
+  );
 
   /// 💳 建立綠界金流設定分頁
   Widget _buildEcpayTab() {
     final bool editable = _canEditImportantEcpayFields;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PayoutSettingsList(
       children: <Widget>[
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.green.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.green.shade200),
-          ),
-          child: const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Icon(Icons.verified_user_outlined, color: Colors.green),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '請先向綠界取得特店帳號與串接資料，再於此設定並送交 PetNest 平台審核，'
-                  '核准後才會在會員付款頁顯示。',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontWeight: FontWeight.bold,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        const PayoutCommissionNotice(),
+        const PayoutSetupGuide(provider: '綠界'),
         _buildReviewStatusCard(),
+        if (_paymentReviewStatus == 'approved' ||
+            _platformSuspended ||
+            _paymentReviewStatus == 'disabled')
+          _buildEcpayOperationCard(),
 
         const SizedBox(height: 16),
 
@@ -1079,8 +997,8 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'HashKey 與 HashIV 只會送往 Cloud Functions，'
-                  '不會存放在 Flutter 或 shops 店家文件中。',
+                  'HashKey 與 HashIV 僅送交後端保存，不會從 APP 讀回。'
+                  '請勿填入信用卡卡號或付款密碼。',
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
@@ -1111,14 +1029,16 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
                       _ecpayEnvironment = value;
                     });
                   },
-                  child: const Column(
+                  child: Column(
                     children: <Widget>[
                       RadioListTile<String>(
+                        enabled: editable,
                         value: 'test',
                         title: Text('測試環境'),
                         subtitle: Text('測試串接時使用，不會進行正式收款。'),
                       ),
                       RadioListTile<String>(
+                        enabled: editable,
                         value: 'production',
                         title: Text('正式環境'),
                         subtitle: Text('正式營運收款時使用。'),
@@ -1163,6 +1083,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
               ),
             ),
           ),
+        const PayoutPrivacyNotice(),
       ],
     );
   }
@@ -1173,7 +1094,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // 🏦 將收款設定分成銀行轉帳與綠界金流兩個分頁
+    // 收款操作依付款管道分頁，送審與付款規則維持原流程。
     return dashboardGuard(
       DefaultTabController(
         length: 3,
@@ -1183,7 +1104,7 @@ class _ShopPayoutSettingPageState extends State<ShopPayoutSettingPage>
             actions: <Widget>[ShopTaskCenterButton(shopId: widget.shopId)],
             bottom: const TabBar(
               tabs: <Widget>[
-                Tab(icon: Icon(Icons.account_balance_outlined), text: '銀行轉帳'),
+                Tab(icon: Icon(Icons.account_balance_outlined), text: '到店／轉帳'),
                 Tab(icon: Icon(Icons.credit_card_outlined), text: '綠界金流'),
                 Tab(icon: Icon(Icons.payment), text: 'LINE Pay'),
               ],

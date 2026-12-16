@@ -54,6 +54,7 @@ extension _ShopBookingPageSteps on _ShopBookingPageState {
     required bool bookingEnabled,
   }) {
     if (_currentStep == 1) {
+      final hasDates = _startDate != null && _endDate != null;
       final appearance = BookingPageAppearance.fromShop(shop);
       final layoutTheme = BookingArrivalLayout.themeFor(
         appearance.style,
@@ -73,7 +74,7 @@ extension _ShopBookingPageSteps on _ShopBookingPageState {
           shopName: shop['name']?.toString() ?? '',
           theme: layoutTheme,
         ),
-        hasDates: _startDate != null && _endDate != null,
+        hasDates: hasDates,
         petCount: _selectedPetIds.length,
         dateLabel: _startDate != null && _endDate != null
             ? '${_formatDate(_startDate!)} → ${_formatDate(_endDate!)}・$_nights 晚'
@@ -174,6 +175,8 @@ extension _ShopBookingPageSteps on _ShopBookingPageState {
         ),
         petsSection: BookingPetSection(
           shopId: widget.shopId,
+          enabled: hasDates,
+          disabledHint: '請先選擇入住與退房日期，再選擇貓咪。',
           selectedPetIds: _selectedPetIds,
           theme: layoutTheme,
           onPetsLoaded: (pets) {
@@ -185,6 +188,7 @@ extension _ShopBookingPageSteps on _ShopBookingPageState {
             });
           },
           onTogglePet: (petId, value) {
+            if (_startDate == null || _endDate == null) return;
             _updateSplitState(() {
               if (value) {
                 _selectedPetIds.add(petId);

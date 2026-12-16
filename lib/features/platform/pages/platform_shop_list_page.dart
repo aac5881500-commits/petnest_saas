@@ -319,7 +319,7 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF8F6F3),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _shopStream,
         builder:

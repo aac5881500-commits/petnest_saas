@@ -358,40 +358,6 @@ class _EnvironmentSectionSettingsPanelState
               onPickLegacy: _pickImage,
               onManage: widget.onManage,
             ),
-            if (setting.layout == HomeEnvironmentLayouts.simpleEntry) ...[
-              _label('卡片尺寸'),
-              _segments(
-                values: HomeEnvironmentCardSizes.all,
-                labelOf: HomeEnvironmentCardSizes.label,
-                selected: setting.simpleCardSize,
-                onChanged: (v) => _update(setting.copyWith(simpleCardSize: v)),
-              ),
-            ] else ...[
-              if (setting.layout == HomeEnvironmentLayouts.imageEntry) ...[
-                _label('圖片高度'),
-                _segments(
-                  values: HomeEnvironmentImageHeights.all,
-                  labelOf: HomeEnvironmentImageHeights.label,
-                  selected: setting.imageHeight,
-                  onChanged: (v) => _update(setting.copyWith(imageHeight: v)),
-                ),
-                _label('文字位置'),
-                _segments(
-                  values: HomeEnvironmentTextPlacements.all,
-                  labelOf: HomeEnvironmentTextPlacements.label,
-                  selected: setting.imageTextPlacement,
-                  onChanged: _setTextPlacement,
-                ),
-              ],
-              if (setting.layout == HomeEnvironmentLayouts.editorial)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('圖片放在左側'),
-                  value: setting.editorialImageLeft,
-                  onChanged: (v) =>
-                      _update(setting.copyWith(editorialImageLeft: v)),
-                ),
-            ],
           ],
           ExpansionTile(
             key: const PageStorageKey<String>(
@@ -400,6 +366,41 @@ class _EnvironmentSectionSettingsPanelState
             tilePadding: EdgeInsets.zero,
             title: const Text('進階外觀'),
             children: [
+              if (setting.layout == HomeEnvironmentLayouts.simpleEntry) ...[
+                _label('卡片尺寸'),
+                _segments(
+                  values: HomeEnvironmentCardSizes.all,
+                  labelOf: HomeEnvironmentCardSizes.label,
+                  selected: setting.simpleCardSize,
+                  onChanged: (v) =>
+                      _update(setting.copyWith(simpleCardSize: v)),
+                ),
+              ] else ...[
+                if (setting.layout == HomeEnvironmentLayouts.imageEntry) ...[
+                  _label('圖片高度'),
+                  _segments(
+                    values: HomeEnvironmentImageHeights.all,
+                    labelOf: HomeEnvironmentImageHeights.label,
+                    selected: setting.imageHeight,
+                    onChanged: (v) => _update(setting.copyWith(imageHeight: v)),
+                  ),
+                  _label('文字位置'),
+                  _segments(
+                    values: HomeEnvironmentTextPlacements.all,
+                    labelOf: HomeEnvironmentTextPlacements.label,
+                    selected: setting.imageTextPlacement,
+                    onChanged: _setTextPlacement,
+                  ),
+                ],
+                if (setting.layout == HomeEnvironmentLayouts.editorial)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('圖片放在左側'),
+                    value: setting.editorialImageLeft,
+                    onChanged: (v) =>
+                        _update(setting.copyWith(editorialImageLeft: v)),
+                  ),
+              ],
               if (setting.layout == HomeEnvironmentLayouts.simpleEntry &&
                   !setting.usesPlatformImage) ...[
                 _label('卡片底框'),

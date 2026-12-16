@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-const exploreInk = Color(0xFF192535);
-const exploreOrange = Color(0xFFE66B20);
-const exploreLine = Color(0xFFE2E5E9);
+const exploreInk = Color(0xFF342E3E);
+const exploreOrange = Color(0xFFC14E34);
+const exploreLine = Color(0xFFEAE5DF);
 
 /// Compact discovery controls. Their callbacks only change the public list.
 class DenseExploreHeader extends StatelessWidget {
@@ -218,17 +218,17 @@ class DenseExploreHeader extends StatelessWidget {
               ),
               isDense: true,
               filled: true,
-              fillColor: const Color(0xFFFAFBFC),
+              fillColor: const Color(0xFFF8F6F3),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 10,
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Color(0xFFBFC5CD)),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: exploreLine),
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
@@ -496,7 +496,7 @@ class DenseExploreCard extends StatelessWidget {
     shape: list
         ? const Border(bottom: BorderSide(color: exploreLine))
         : RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: exploreLine),
           ),
     clipBehavior: Clip.antiAlias,
@@ -509,7 +509,7 @@ class DenseExploreCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(12),
                     child: SizedBox(width: 84, height: 78, child: _image()),
                   ),
                   const SizedBox(width: 10),
@@ -537,7 +537,7 @@ class DenseExploreCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 6),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                   child: _details(),
                 ),
               ],

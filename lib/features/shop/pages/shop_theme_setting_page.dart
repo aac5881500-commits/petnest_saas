@@ -271,11 +271,12 @@ class _ShopThemeSettingPageState extends State<ShopThemeSettingPage>
         AppearanceCategories.length,
         (_) => ScrollController(),
       );
-  int _appearanceCategory = AppearanceCategories.brand;
+  int _appearanceCategory = AppearanceCategories.presets;
   final ScrollController _navigationScroll = ScrollController();
   HomeThemeModel _colorEntryTheme = HomeThemeModel.modernDefault;
   String? _selectedHomeSection;
   int _homeCanvasPane = 0;
+  int _appearanceCanvasPane = 1;
   final GlobalKey _headerSettingsKey = GlobalKey();
   final GlobalKey _bannerSettingsKey = GlobalKey();
   final GlobalKey _sharedEntrySettingsKey = GlobalKey();

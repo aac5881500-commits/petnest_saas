@@ -113,16 +113,27 @@ class _SupportRow extends StatelessWidget {
 }
 
 class CustomerPlatformMenu extends StatelessWidget {
-  const CustomerPlatformMenu({super.key, this.enabled = true});
+  const CustomerPlatformMenu({
+    super.key,
+    this.enabled = true,
+    this.onReturnToDashboard,
+  });
   final bool enabled;
+  final VoidCallback? onReturnToDashboard;
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: '平台選單',
     enabled: enabled,
     icon: const Icon(Icons.more_vert_rounded),
-    onSelected: (_) => openCustomerPlatformHome(context),
-    itemBuilder: (_) => const [
-      PopupMenuItem(
+    onSelected: (item) {
+      if (item == 'dashboard') {
+        onReturnToDashboard?.call();
+      } else {
+        openCustomerPlatformHome(context);
+      }
+    },
+    itemBuilder: (_) => [
+      const PopupMenuItem(
         value: 'home',
         child: Row(
           children: [
@@ -132,6 +143,17 @@ class CustomerPlatformMenu extends StatelessWidget {
           ],
         ),
       ),
+      if (onReturnToDashboard != null)
+        const PopupMenuItem(
+          value: 'dashboard',
+          child: Row(
+            children: [
+              Icon(Icons.dashboard_outlined),
+              SizedBox(width: 10),
+              Text('回後台'),
+            ],
+          ),
+        ),
     ],
   );
 }

@@ -1510,6 +1510,17 @@ class _MemberPageState extends State<_MemberPageBody> {
                                       );
                                     },
                                   ),
+                                  const SizedBox(height: 10),
+                                  const Divider(
+                                    height: 1,
+                                    indent: 4,
+                                    endIndent: 4,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: _buildBlockTitle('店家聯絡與通知'),
+                                  ),
                                   StreamBuilder<Map<String, dynamic>?>(
                                     stream: ShopService.instance.streamShop(
                                       widget.shopId,

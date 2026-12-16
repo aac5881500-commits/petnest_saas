@@ -1551,6 +1551,23 @@ function shopText(data, field) {
     match /shop_share_access/{shopId}/users/{uid} { allow read, write: if accountAccess() && (false); }
     match /shop_binding_transfers/{id} { allow read, write: if accountAccess() && (false); }
     match /shop_customer_bindings/{uid} { allow read, write: if accountAccess() && (false); }
+    // Platform rewards overview: queries must constrain userId to the signed-in member.
+    match /{path=**}/member_points/{recordId} {
+      allow list: if accountAccess() && signedIn()
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
+        && resource.data.userId == request.auth.uid;
+    }
+    match /{path=**}/member_coupons/{recordId} {
+      allow list: if accountAccess() && signedIn()
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
+        && resource.data.userId == request.auth.uid;
+    }
+    match /{path=**}/point_redemptions/{recordId} {
+      allow list: if accountAccess() && signedIn()
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous'
+        && resource.data.userId == request.auth.uid;
+    }
+
     match /shops/{shopId} {
       match /internal_handover_notes/{bookingId} {
         function bookingPath() {

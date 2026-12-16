@@ -1,7 +1,10 @@
 // 檔案名稱：lib/features/platform/widgets/explore_sidebar.dart
 // 功能說明：探索頁半隱藏會員欄。收合時只留把手或窄軌道，展開時以浮層蓋上內容。
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../member/pages/platform_member_rewards_page.dart';
 import 'package:petnest_saas/features/platform/widgets/my_shops_section.dart';
 import 'package:petnest_saas/features/platform/widgets/recent_shop_section.dart';
 
@@ -272,6 +275,7 @@ class ExploreMemberPanel extends StatelessWidget {
                     label: '繼續探索店家',
                     onTap: onClose,
                   ),
+                  if (loggedIn) _MyShopsReturnTile(onClose: onClose),
                   if (onMap != null)
                     _PanelTile(
                       icon: Icons.map_outlined,
@@ -303,6 +307,26 @@ class ExploreMemberPanel extends StatelessWidget {
                     const Padding(
                       padding: EdgeInsets.all(12),
                       child: RecentShopSection(compact: true),
+                    ),
+                  const Divider(height: 28),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Text('會員回饋'),
+                  ),
+                  for (final tab in MemberRewardTab.values)
+                    _PanelTile(
+                      icon: tab.icon,
+                      label: tab.title,
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        onClose();
+                        navigator.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                PlatformMemberRewardsPage(initialTab: tab),
+                          ),
+                        );
+                      },
                     ),
                   const Divider(height: 28),
                   Padding(
@@ -428,4 +452,77 @@ class _RecentStayTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MyShopsReturnTile extends StatelessWidget {
+  const _MyShopsReturnTile({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) return const SizedBox.shrink();
+
+    return _ShopAccessTile(
+      key: ValueKey(user.uid),
+      uid: user.uid,
+      onClose: onClose,
+    );
+  }
+}
+
+class _ShopAccessTile extends StatefulWidget {
+  const _ShopAccessTile({super.key, required this.uid, required this.onClose});
+
+  final String uid;
+  final VoidCallback onClose;
+
+  @override
+  State<_ShopAccessTile> createState() => _ShopAccessTileState();
+}
+
+class _ShopAccessTileState extends State<_ShopAccessTile> {
+  final _db = FirebaseFirestore.instance;
+  late final _memberships = _db
+      .collection('shop_members')
+      .where('uid', isEqualTo: widget.uid)
+      .snapshots();
+  late final _ownedShops = _db
+      .collection('shops')
+      .where('ownerUid', isEqualTo: widget.uid)
+      .limit(1)
+      .snapshots();
+
+  Widget _link(BuildContext context) => _PanelTile(
+    icon: Icons.storefront_outlined,
+    label: '回我的店家',
+    onTap: () {
+      final navigator = Navigator.of(context, rootNavigator: true);
+      widget.onClose();
+      navigator.pushReplacementNamed<void, void>('/home');
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _memberships,
+    builder: (context, snapshot) {
+      if (snapshot.data?.docs.any((doc) {
+            final shopId = doc.data()['shopId'];
+            return shopId is String &&
+                shopId.isNotEmpty &&
+                doc.id == '${shopId}_${widget.uid}';
+          }) ==
+          true) {
+        return _link(context);
+      }
+      return StreamBuilder(
+        stream: _ownedShops,
+        builder: (context, owned) => owned.data?.docs.isNotEmpty == true
+            ? _link(context)
+            : const SizedBox.shrink(),
+      );
+    },
+  );
 }

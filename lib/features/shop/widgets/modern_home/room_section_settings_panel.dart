@@ -1145,6 +1145,23 @@ class _RoomSectionSettingsPanelState extends State<RoomSectionSettingsPanel> {
   }
 
   Widget _layoutDetails(String layout) {
+    if (layout == HomeRoomSectionLayouts.horizontalScroll ||
+        layout == HomeRoomSectionLayouts.featured ||
+        layout == HomeRoomSectionLayouts.refinedCards) {
+      return const SizedBox.shrink();
+    }
+    if (layout == HomeRoomSectionLayouts.simpleEntry) {
+      return _simpleDetails();
+    }
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: const Text('進階調整'),
+      subtitle: const Text('卡片排列、照片高度與文字位置'),
+      children: [_layoutAdvancedFields(layout)],
+    );
+  }
+
+  Widget _layoutAdvancedFields(String layout) {
     if (layout == HomeRoomSectionLayouts.catalog) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1186,11 +1203,6 @@ class _RoomSectionSettingsPanelState extends State<RoomSectionSettingsPanel> {
         ],
       );
     }
-    if (layout == HomeRoomSectionLayouts.horizontalScroll ||
-        layout == HomeRoomSectionLayouts.featured ||
-        layout == HomeRoomSectionLayouts.refinedCards) {
-      return const SizedBox.shrink();
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1224,7 +1236,6 @@ class _RoomSectionSettingsPanelState extends State<RoomSectionSettingsPanel> {
             },
           ),
         ],
-        if (layout == HomeRoomSectionLayouts.simpleEntry) _simpleDetails(),
         if (layout == HomeRoomSectionLayouts.cardGrid) ...<Widget>[
           _label('文字位置'),
           SegmentedButton<String>(

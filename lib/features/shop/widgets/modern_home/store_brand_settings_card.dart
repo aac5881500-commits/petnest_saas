@@ -55,12 +55,19 @@ class StoreBrandSettingsCard extends StatelessWidget {
           const SizedBox(height: 12),
           _subhead('品牌基本資料'),
           _identityBody(),
-          _subhead('頂部區域背景'),
-          _headerBackgroundBody(),
           _subhead('Logo 顯示方式'),
           _logoBody(),
-          _subhead('店名與副標樣式'),
-          _textBody(context),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('進階調整'),
+            subtitle: const Text('頂部背景、字體與文字樣式'),
+            children: [
+              _subhead('頂部區域背景'),
+              _headerBackgroundBody(),
+              _subhead('店名與副標樣式'),
+              _textBody(context),
+            ],
+          ),
         ],
       ),
     );

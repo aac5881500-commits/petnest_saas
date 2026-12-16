@@ -159,14 +159,16 @@ void main() {
       'owner-secret-only-test',
     );
     final button = find.text('送出平台審核');
+    await tester.pumpAndSettle();
     await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(submitted?['shopId'], 'OWN_SHOP');
     expect(submitted?['environment'], 'sandbox');
     expect(submitted?['channelSecret'], 'owner-secret-only-test');
     expect(find.widgetWithText(TextFormField, 'Channel Secret'), findsNothing);
-    expect(find.textContaining('待平台審核'), findsOneWidget);
+    expect(find.text('待平台審核'), findsOneWidget);
   });
   testWidgets('LINE Pay付款介面只有官方跳轉和查詢，沒有卡片輸入欄位', (tester) async {
     var refreshed = false;

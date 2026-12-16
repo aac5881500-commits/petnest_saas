@@ -47,7 +47,7 @@ extension _ShopThemeSettingPageWorkspace on _ShopThemeSettingPageState {
       _selectedHomeSection = sectionId;
       _appearanceCategory = category;
       if (!_desktopModernLayout) {
-        _homeCanvasPane = 1;
+        _appearanceCanvasPane = 1;
       }
     });
     if (_tabController.index != ModernHomeAppearanceTabs.appearance) {
@@ -307,15 +307,15 @@ extension _ShopThemeSettingPageWorkspace on _ShopThemeSettingPageState {
                   icon: Icon(Icons.tune),
                 ),
               ],
-              selected: <int>{_homeCanvasPane},
+              selected: <int>{_appearanceCanvasPane},
               onSelectionChanged: (Set<int> value) {
-                _updateSplitState(() => _homeCanvasPane = value.first);
+                _updateSplitState(() => _appearanceCanvasPane = value.first);
               },
             ),
           ),
         ),
         Expanded(
-          child: _homeCanvasPane == 0
+          child: _appearanceCanvasPane == 0
               ? Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                   child: _homeCanvasPreview(

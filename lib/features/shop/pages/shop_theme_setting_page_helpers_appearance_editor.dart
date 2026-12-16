@@ -2,30 +2,6 @@ part of 'shop_theme_setting_page.dart';
 
 extension _ShopThemeSettingPageAppearanceEditor on _ShopThemeSettingPageState {
   List<Widget> _storeEntryCategory() => [
-    _editorCard(
-      title: '首頁精選商品排列',
-      subtitle: '只調整首頁商品卡；商品照片、價格及上下架沿用商城管理。',
-      child: DropdownButtonFormField<String>(
-        key: ValueKey('featured-layout-$_featuredProductLayout'),
-        initialValue: _featuredProductLayout,
-        isExpanded: true,
-        items: [
-          for (final layout in ModernFeaturedProductLayouts.all)
-            DropdownMenuItem(
-              value: layout,
-              child: Text(ModernFeaturedProductLayouts.label(layout)),
-            ),
-        ],
-        onChanged: (value) {
-          if (value != null)
-            _updateSplitState(() {
-              _featuredProductLayout = value;
-              _appearanceDirty = true;
-            });
-        },
-      ),
-    ),
-    _headingAccentColorSetting('storeEntrance'),
     KeyedSubtree(
       key: _storeSettingsKey,
       child: _editorCard(
@@ -75,6 +51,37 @@ extension _ShopThemeSettingPageAppearanceEditor on _ShopThemeSettingPageState {
           },
         ),
       ),
+    ),
+    ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: const Text('進階調整'),
+      subtitle: const Text('精選商品排列與區塊標題配色'),
+      children: [
+        _editorCard(
+          title: '首頁精選商品排列',
+          subtitle: '只調整首頁商品卡；商品照片、價格及上下架沿用商城管理。',
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('featured-layout-$_featuredProductLayout'),
+            initialValue: _featuredProductLayout,
+            isExpanded: true,
+            items: [
+              for (final layout in ModernFeaturedProductLayouts.all)
+                DropdownMenuItem(
+                  value: layout,
+                  child: Text(ModernFeaturedProductLayouts.label(layout)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null)
+                _updateSplitState(() {
+                  _featuredProductLayout = value;
+                  _appearanceDirty = true;
+                });
+            },
+          ),
+        ),
+        _headingAccentColorSetting('storeEntrance'),
+      ],
     ),
   ];
 
@@ -249,29 +256,36 @@ extension _ShopThemeSettingPageAppearanceEditor on _ShopThemeSettingPageState {
 
   List<Widget> _otherAppearanceCategory() {
     return <Widget>[
-      _desktopLayoutCard(),
-      _editorCard(
-        title: '新版首頁基本外觀',
-        subtitle: '目前使用新版首頁',
-        trailing: TextButton(
-          onPressed: () => _changeLayout('classic'),
-          child: const Text('改用經典版'),
-        ),
-        child: const Text(
-          '顧客進入店家時會看到新版 Beta。經典版的顏色設定會保留。',
-          style: TextStyle(fontSize: 13, height: 1.4),
-        ),
-      ),
-      SwitchListTile(
-        title: const Text('顯示原有服務入口列'),
-        subtitle: const Text('與獨立環境、關於我們展示分開控制。'),
-        value: _showStayServiceStrip,
-        onChanged: (v) => _updateSplitState(() {
-          _showStayServiceStrip = v;
-          _appearanceDirty = true;
-        }),
-      ),
       _roleActionCards(),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('進階調整'),
+        subtitle: const Text('電腦版排版、經典版與原有服務入口'),
+        children: [
+          _desktopLayoutCard(),
+          _editorCard(
+            title: '新版首頁基本外觀',
+            subtitle: '目前使用新版首頁',
+            trailing: TextButton(
+              onPressed: () => _changeLayout('classic'),
+              child: const Text('改用經典版'),
+            ),
+            child: const Text(
+              '顧客進入店家時會看到新版 Beta。經典版的顏色設定會保留。',
+              style: TextStyle(fontSize: 13, height: 1.4),
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('顯示原有服務入口列'),
+            subtitle: const Text('與獨立環境、關於我們展示分開控制。'),
+            value: _showStayServiceStrip,
+            onChanged: (v) => _updateSplitState(() {
+              _showStayServiceStrip = v;
+              _appearanceDirty = true;
+            }),
+          ),
+        ],
+      ),
       if (_pendingSectionSelected)
         KeyedSubtree(
           key: _pendingSettingsKey,

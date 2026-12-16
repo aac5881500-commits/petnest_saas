@@ -368,74 +368,80 @@ void main() {
     expect(setting.slotTwo, HomeQuickActionIds.chat);
   });
 
-  testWidgets('role cards fit a phone column and keep disabled values', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final TextEditingController label = TextEditingController(text: '聯絡店家');
-    addTearDown(label.dispose);
-    const HomeShortcutGate gate = HomeShortcutGate(
-      storeEnabled: false,
-      chatProvisioned: false,
-      phoneReady: true,
-      lineReady: false,
-      facebookReady: true,
-      instagramReady: false,
-      announcementsEnabled: false,
-      faqEnabled: false,
-      memberCenterEnabled: false,
-      showShopMenus: false,
-      paidPlan: false,
-      floatingEnabled: false,
-      floatingType: HomeQuickActionIds.facebook,
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ListView(
-            children: <Widget>[
-              FrontendRoleActionsPanel(
-                floatingEnabled: false,
-                floatingType: HomeQuickActionIds.facebook,
-                floatingSize: 'large',
-                labelController: label,
-                quickActions: const HomeQuickActionSetting(),
-                gate: gate,
-                onFloatingEnabled: (_) {},
-                onFloatingType: (_) {},
-                onFloatingSize: (_) {},
-                onQuickActions: (_) {},
-                onLabelChanged: () {},
+  for (final width in [390.0, 1200.0]) {
+    testWidgets(
+      'role cards at ${width}px keep advanced floating settings collapsed',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final TextEditingController label = TextEditingController(text: '聯絡店家');
+        addTearDown(label.dispose);
+        const HomeShortcutGate gate = HomeShortcutGate(
+          storeEnabled: false,
+          chatProvisioned: false,
+          phoneReady: true,
+          lineReady: false,
+          facebookReady: true,
+          instagramReady: false,
+          announcementsEnabled: false,
+          faqEnabled: false,
+          memberCenterEnabled: false,
+          showShopMenus: false,
+          paidPlan: false,
+          floatingEnabled: false,
+          floatingType: HomeQuickActionIds.facebook,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ListView(
+                children: <Widget>[
+                  FrontendRoleActionsPanel(
+                    floatingEnabled: false,
+                    floatingType: HomeQuickActionIds.facebook,
+                    floatingSize: 'large',
+                    labelController: label,
+                    quickActions: const HomeQuickActionSetting(),
+                    gate: gate,
+                    onFloatingEnabled: (_) {},
+                    onFloatingType: (_) {},
+                    onFloatingSize: (_) {},
+                    onQuickActions: (_) {},
+                    onLabelChanged: () {},
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+        expect(find.text('前台快捷按鈕'), findsOneWidget);
+        expect(find.text('右上角快捷鍵'), findsOneWidget);
+        expect(find.text('懸浮聯絡按鈕'), findsOneWidget);
+        expect(find.text('快捷鍵一'), findsOneWidget);
+        expect(find.text('快捷鍵二'), findsOneWidget);
+        expect(find.text('通知鈴鐺（固定顯示）'), findsOneWidget);
+        expect(find.text('請先啟用商城'), findsOneWidget);
+        expect(find.text('店家聊天尚未開通'), findsOneWidget);
+        final Finder menus = find.byType(DropdownButtonFormField<String>);
+        expect(menus, findsWidgets);
+
+        expect(find.text('按鈕功能'), findsOneWidget);
+        expect(find.text('按鈕大小'), findsNothing);
+        expect(find.text('按鈕文字'), findsNothing);
+        await tester.ensureVisible(find.text('進階調整'));
+        await tester.tap(find.text('進階調整'));
+        await tester.pumpAndSettle();
+        expect(find.text('小'), findsOneWidget);
+        expect(find.text('中'), findsOneWidget);
+        expect(find.text('大'), findsOneWidget);
+        expect(find.text('聯絡店家'), findsOneWidget);
+        expect(find.text('按鈕位置：到前台預覽拖曳調整。'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
     );
-    expect(find.text('前台快捷按鈕'), findsOneWidget);
-    expect(find.text('右上角快捷鍵'), findsOneWidget);
-    expect(find.text('懸浮聯絡按鈕'), findsOneWidget);
-    expect(find.text('快捷鍵一'), findsOneWidget);
-    expect(find.text('快捷鍵二'), findsOneWidget);
-    expect(find.text('通知鈴鐺（固定顯示）'), findsOneWidget);
-    expect(find.text('請先啟用商城'), findsOneWidget);
-    expect(find.text('店家聊天尚未開通'), findsOneWidget);
-    final Finder menus = find.byType(DropdownButtonFormField<String>);
-    expect(menus, findsWidgets);
-    expect(
-      tester.getTopLeft(menus.at(1)).dy,
-      greaterThan(tester.getTopLeft(menus.at(0)).dy + 20),
-    );
-    expect(find.text('小'), findsOneWidget);
-    expect(find.text('中'), findsOneWidget);
-    expect(find.text('大'), findsOneWidget);
-    expect(find.text('聯絡店家'), findsOneWidget);
-    expect(find.text('可直接在左側前台預覽拖曳位置。'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets('shortcut menus sit side by side on a desktop settings column', (
     WidgetTester tester,

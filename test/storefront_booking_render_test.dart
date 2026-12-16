@@ -84,6 +84,8 @@ Widget stayStep(
           ),
           petsSection: BookingPetSection(
             shopId: 'example',
+            enabled: hasDates,
+            disabledHint: '請先選擇入住與退房日期，再選擇貓咪。',
             selectedPetIds: hasPet ? const ['mochi'] : const [],
             onPetsLoaded: (_) {},
             onTogglePet: (_, _) => onPet?.call(),

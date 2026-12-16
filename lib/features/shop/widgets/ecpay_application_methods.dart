@@ -26,7 +26,7 @@ class EcpayApplicationMethods extends StatelessWidget {
             '申請付款方式',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          const Text('至少選擇一種。平台核准後，請再到收款設定開啟營運收款方式。'),
+          const Text('至少選擇一種，且須已向綠界開通。平台核准後，請在本分頁開啟收款開關。'),
           CheckboxListTile(
             title: const Text('信用卡'),
             value: creditCard,

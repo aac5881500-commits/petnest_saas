@@ -270,9 +270,14 @@ void main() {
             findsAtLeastNWidgets(1),
             reason: '$id date at $size',
           );
-          expect(pet.hitTestable(), findsOneWidget, reason: '$id pet at $size');
+          expect(find.text('請先選擇入住與退房日期，再選擇貓咪。'), findsOneWidget);
+          expect(pet.hitTestable(), findsNothing);
+          await tester.tap(pet, warnIfMissed: false);
+          expect(tester.widget<BookingArrivalLayout>(arrival).petCount, 0);
           final previousDates = dateTaps, previousPets = petTaps;
           await tester.tap(date.hitTestable().first);
+          await tester.pumpAndSettle();
+          expect(pet.hitTestable(), findsOneWidget);
           await tester.tap(pet.hitTestable());
           expect(dateTaps, previousDates + 1);
           expect(petTaps, previousPets + 1);

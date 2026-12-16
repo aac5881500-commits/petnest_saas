@@ -178,48 +178,6 @@ class FrontendRoleActionsPanel extends StatelessWidget {
                     color: Colors.black54,
                   ),
                 ),
-                const Text(
-                  '右上角圖示大小（含通知鈴鐺）',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final entry in const {
-                      'small': '小',
-                      'medium': '中',
-                      'large': '大',
-                    }.entries)
-                      ChoiceChip(
-                        label: Text('圖示${entry.value}'),
-                        selected: quickActions.iconSize == entry.key,
-                        onSelected: (_) => onQuickActions(
-                          quickActions.copyWith(iconSize: entry.key),
-                        ),
-                      ),
-                  ],
-                ),
-                const Text(
-                  '右上角按鈕外觀',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final entry in const {
-                      'plain': '無外框',
-                      'capsule': '膠囊外框',
-                      'circles': '獨立圓形',
-                    }.entries)
-                      ChoiceChip(
-                        label: Text(entry.value),
-                        selected: quickActions.containerStyle == entry.key,
-                        onSelected: (_) => onQuickActions(
-                          quickActions.copyWith(containerStyle: entry.key),
-                        ),
-                      ),
-                  ],
-                ),
                 const SizedBox(height: 14),
                 const Text(
                   '右上角快捷鍵',
@@ -239,6 +197,54 @@ class FrontendRoleActionsPanel extends StatelessWidget {
                   setting: quickActions,
                   gate: gate,
                   onChanged: onQuickActions,
+                ),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('快捷按鈕進階外觀'),
+                  children: [
+                    const Text(
+                      '右上角圖示大小（含通知鈴鐺）',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final entry in const {
+                          'small': '小',
+                          'medium': '中',
+                          'large': '大',
+                        }.entries)
+                          ChoiceChip(
+                            label: Text('圖示${entry.value}'),
+                            selected: quickActions.iconSize == entry.key,
+                            onSelected: (_) => onQuickActions(
+                              quickActions.copyWith(iconSize: entry.key),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Text(
+                      '右上角按鈕外觀',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final entry in const {
+                          'plain': '無外框',
+                          'capsule': '膠囊外框',
+                          'circles': '獨立圓形',
+                        }.entries)
+                          ChoiceChip(
+                            label: Text(entry.value),
+                            selected: quickActions.containerStyle == entry.key,
+                            onSelected: (_) => onQuickActions(
+                              quickActions.copyWith(containerStyle: entry.key),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
               if (showQuickActions && showFloating) const Divider(height: 24),
@@ -274,13 +280,7 @@ class FrontendRoleActionsPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                IgnorePointer(
-                  ignoring: !floatingEnabled,
-                  child: Opacity(
-                    opacity: floatingEnabled ? 1 : 0.45,
-                    child: _floatingBody(),
-                  ),
-                ),
+                _floatingBody(),
               ],
             ],
           ),
@@ -319,6 +319,7 @@ class FrontendRoleActionsPanel extends StatelessWidget {
       children: <Widget>[
         _ShortcutMenu(
           label: '按鈕功能',
+          enabled: floatingEnabled,
           value: _floatingOptionId,
           options: HomeShortcutCatalog.options
               .where(
@@ -349,44 +350,58 @@ class FrontendRoleActionsPanel extends StatelessWidget {
                 : id,
           ),
         ),
-        const SizedBox(height: 12),
-        const Text('按鈕大小', style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Row(
-          children: <Widget>[
-            for (final (String id, String label) in const <(String, String)>[
-              ('small', '小'),
-              ('medium', '中'),
-              ('large', '大'),
-            ])
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: id == 'large' ? 0 : 8),
-                  child: _SizeChoice(
-                    label: label,
-                    selected: size == id,
-                    onTap: floatingEnabled ? () => onFloatingSize(id) : null,
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('進階調整'),
+          subtitle: const Text('大小、文字與位置'),
+          children: [
+            const SizedBox(height: 12),
+            const Text('按鈕大小', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                for (final (String id, String label)
+                    in const <(String, String)>[
+                      ('small', '小'),
+                      ('medium', '中'),
+                      ('large', '大'),
+                    ])
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: id == 'large' ? 0 : 8),
+                      child: _SizeChoice(
+                        label: label,
+                        selected: size == id,
+                        onTap: floatingEnabled
+                            ? () => onFloatingSize(id)
+                            : null,
+                      ),
+                    ),
                   ),
-                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: labelController,
+              enabled: floatingEnabled,
+              onChanged: (_) => onLabelChanged(),
+              decoration: InputDecoration(
+                labelText: '按鈕文字',
+                hintText: ShopChatService.defaultLabelForType(floatingType),
+                border: const OutlineInputBorder(),
+                isDense: true,
               ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '按鈕位置：到前台預覽拖曳調整。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: Colors.black54,
+              ),
+            ),
           ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: labelController,
-          enabled: floatingEnabled,
-          onChanged: (_) => onLabelChanged(),
-          decoration: InputDecoration(
-            labelText: '按鈕文字',
-            hintText: ShopChatService.defaultLabelForType(floatingType),
-            border: const OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          '可直接在左側前台預覽拖曳位置。',
-          style: TextStyle(fontSize: 12, height: 1.35, color: Colors.black54),
         ),
       ],
     );
@@ -471,6 +486,7 @@ class _ShortcutMenu extends StatelessWidget {
     required this.reasonFor,
     required this.onChanged,
     this.includeNone = false,
+    this.enabled = true,
   });
 
   final String label;
@@ -479,6 +495,7 @@ class _ShortcutMenu extends StatelessWidget {
   final String? Function(String id) reasonFor;
   final ValueChanged<String> onChanged;
   final bool includeNone;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -532,15 +549,17 @@ class _ShortcutMenu extends StatelessWidget {
                 child: Text('$value（此功能目前無法使用）'),
               ),
           ],
-          onChanged: (String? next) {
-            if (next == null) {
-              return;
-            }
-            if (next.isNotEmpty && reasonFor(next) != null) {
-              return;
-            }
-            onChanged(next);
-          },
+          onChanged: !enabled
+              ? null
+              : (String? next) {
+                  if (next == null) {
+                    return;
+                  }
+                  if (next.isNotEmpty && reasonFor(next) != null) {
+                    return;
+                  }
+                  onChanged(next);
+                },
         ),
         if (currentReason != null) ...<Widget>[
           const SizedBox(height: 6),
