@@ -92,3 +92,45 @@ test('customer cannot add notification fields', async () => {
 test('customer cannot remove notification content', async () => {
   await assertFails(updateDoc(doc(db(), 'notifications/noticeA'), {title: deleteField()}));
 });
+
+// Match MemberService.ensureMember and MemberSearchFields.fromMember defaults.
+async function createCustomer(patch = {}, omit = []) {
+  const data = {...member(), userId: 'newCustomer', ...patch};
+  for (const field of omit) delete data[field];
+  return setDoc(doc(db('newCustomer'), 'shops/shopA/members/newCustomer'), data);
+}
+for (const [field, value] of [
+  ['tags', ['vip']], ['tags', ['other']], ['isVip', true],
+  ['bookingCount', 1], ['bookingCount', -1],
+  ['isArchived', true], ['isMerged', true], ['isBlacklisted', true],
+]) {
+  test(`customer registration rejects ${field}=${JSON.stringify(value)}`, async () => {
+    await assertFails(createCustomer({[field]: value}));
+  });
+}
+const neutralFields = ['isVip', 'tags', 'bookingCount', 'isArchived', 'isMerged', 'isBlacklisted'];
+for (const field of neutralFields) {
+  test(`customer registration allows omitted ${field}`, async () => {
+    await assertSucceeds(createCustomer({}, [field]));
+  });
+  test(`customer registration rejects null ${field}`, async () => {
+    await assertFails(createCustomer({[field]: null}));
+  });
+}
+test('customer registration allows all optional neutral fields omitted', async () => {
+  await assertSucceeds(createCustomer({}, neutralFields));
+});
+test('customer can still synchronize bookingCount after booking submission', async () => {
+  await assertSucceeds(updateDoc(doc(db(), memberPath), {bookingCount: 1}));
+});
+for (const field of ['tags', 'isVip']) {
+  test(`customer cannot promote themselves via ${field} update`, async () => {
+    await assertFails(updateDoc(doc(db(), memberPath), {[field]: field === 'tags' ? ['vip'] : true}));
+  });
+}
+test('shop staff can still create a VIP member with non-default metadata', async () => {
+  await assertSucceeds(setDoc(doc(db('staff'), 'shops/shopA/members/invited'), {
+    ...member(), userId: 'invited', tags: ['vip'], isVip: true, bookingCount: 2,
+    isArchived: true, isMerged: true, isBlacklisted: true,
+  }));
+});

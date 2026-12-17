@@ -2327,6 +2327,13 @@ match /members/{uid} {
           'isMerged', 'isBlacklisted', 'isVip', 'memberSource'
         ])
 
+        && request.resource.data.get('isVip', false) == false
+        && request.resource.data.get('tags', []) == []
+        && request.resource.data.get('bookingCount', 0) == 0
+        && request.resource.data.get('isArchived', false) == false
+        && request.resource.data.get('isMerged', false) == false
+        && request.resource.data.get('isBlacklisted', false) == false
+
         && request.resource.data.blacklisted == false
 
         && request.resource.data.isBlocked == false
