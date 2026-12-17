@@ -216,6 +216,46 @@ class _OperationsWorkbenchState extends State<OperationsWorkbench> {
                     )
                   : _timeline(true);
             }
+            if (box.maxWidth < 700) {
+              return ColoredBox(
+                color: opsBackground,
+                child: CustomScrollView(
+                  key: const ValueKey('mobile-room-page-scroll'),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          children: [
+                            _toolbar(),
+                            ExpansionTile(
+                              key: const ValueKey('mobile-room-stats-toggle'),
+                              title: const Text(
+                                '房況統計',
+                                style: TextStyle(fontSize: 13),
+                              ),
+                              children: [
+                                _statsRow(),
+                                const SizedBox(height: 10),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      sliver: SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: (box.maxHeight * .75).clamp(480.0, 900.0),
+                          child: body,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
             return ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(
                 dragDevices: {

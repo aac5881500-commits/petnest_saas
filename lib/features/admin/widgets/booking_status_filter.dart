@@ -77,7 +77,15 @@ class BookingStatusFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (grouped) return _dashboard(context);
+    if (grouped) {
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          return bounds.maxWidth < 600
+              ? _mobileDashboard(context)
+              : _dashboard(context);
+        },
+      );
+    }
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -153,6 +161,91 @@ class BookingStatusFilter extends StatelessWidget {
 
   String _count(String type) =>
       '${counts[type] ?? (countsIncomplete ? '—' : 0)}';
+
+  Widget _mobileDashboard(BuildContext context) {
+    final current = items.firstWhere(
+      (item) => item.type == selectedType,
+      orElse: () => items.first,
+    );
+    String label(BookingFilterChipSpec item) =>
+        item.type == 'active' ? '進行中全部' : item.label;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 48,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final item in items.where(
+                    (item) => const [
+                      'pending',
+                      'depositReview',
+                      'awaitingClear',
+                      'todayCheckIn',
+                      'todayCheckOut',
+                      'todayDropOff',
+                      'todayPickUp',
+                      'checked_in',
+                    ].contains(item.type),
+                  ))
+                    ActionChip(
+                      label: Text(
+                        '${item.type == 'depositReview' ? '待核對付款' : item.label} ${_count(item.type)}',
+                      ),
+                      backgroundColor: selectedType == item.type
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      onPressed: () => onChanged(item.type),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: '篩選訂單狀態',
+            onSelected: onChanged,
+            itemBuilder: (_) => [
+              for (final item in items)
+                PopupMenuItem(
+                  value: item.type,
+                  child: Text('${label(item)}  ${_count(item.type)}'),
+                ),
+            ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.filter_list_rounded, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${label(current)}  ${_count(current.type)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _dashboard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;

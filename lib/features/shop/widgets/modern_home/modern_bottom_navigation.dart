@@ -95,120 +95,129 @@ class ModernBottomNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (appearance == FrontendNavigationConfig.appearanceDiaryBooking) {
-      return SafeArea(
-        top: false,
-        child: Material(
-          color: theme.cardColor,
-          child: SizedBox(
-            height: barHeightFor(
-              appearance,
-              textScaler: MediaQuery.textScalerOf(context),
-            ),
-            child: Row(
-              children: [
-                for (int i = 0; i < 5; i++)
-                  Expanded(
-                    flex: i == 2 ? 16 : 10,
-                    child: Builder(
-                      builder: (context) {
-                        final item = i < slots.length ? slots[i] : null;
-                        if (item == null) return const SizedBox.shrink();
-                        final selected = item.id == selectedId;
-                        final color = selected
-                            ? theme.primaryColor
-                            : theme.secondaryTextColor;
-                        if (i == 2) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Semantics(
-                              button: true,
-                              selected: selected,
-                              label: item.label,
-                              child: Material(
-                                color: theme.buttonBackgroundColor,
-                                borderRadius: BorderRadius.circular(24),
-                                child: InkWell(
-                                  onTap: () => onSelect(item),
+      return ColoredBox(
+        key: const ValueKey('attached-navigation-surface'),
+        color: theme.cardColor,
+        child: SafeArea(
+          top: false,
+          child: Material(
+            color: theme.cardColor,
+            child: SizedBox(
+              height: barHeightFor(
+                appearance,
+                textScaler: MediaQuery.textScalerOf(context),
+              ),
+              child: Row(
+                children: [
+                  for (int i = 0; i < 5; i++)
+                    Expanded(
+                      flex: i == 2 ? 16 : 10,
+                      child: Builder(
+                        builder: (context) {
+                          final item = i < slots.length ? slots[i] : null;
+                          if (item == null) return const SizedBox.shrink();
+                          final selected = item.id == selectedId;
+                          final color = selected
+                              ? theme.primaryColor
+                              : theme.secondaryTextColor;
+                          if (i == 2) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: Semantics(
+                                button: true,
+                                selected: selected,
+                                label: item.label,
+                                child: Material(
+                                  color: theme.buttonBackgroundColor,
                                   borderRadius: BorderRadius.circular(24),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 10,
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            item.icon,
-                                            color: theme.buttonForegroundColor,
-                                            size: 21,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            item.shortLabel,
-                                            style: TextStyle(
+                                  child: InkWell(
+                                    onTap: () => onSelect(item),
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 10,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              item.icon,
                                               color:
                                                   theme.buttonForegroundColor,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w800,
+                                              size: 21,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              item.shortLabel,
+                                              style: TextStyle(
+                                                color:
+                                                    theme.buttonForegroundColor,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
+                            );
+                          }
+                          return Semantics(
+                            button: true,
+                            selected: selected,
+                            label: item.label,
+                            child: InkWell(
+                              onTap: () => onSelect(item),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(item.icon, color: color, size: 23),
+                                      Text(
+                                        item.shortLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: color,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (selected)
+                                    Positioned(
+                                      bottom: 3,
+                                      left: 9,
+                                      right: 9,
+                                      child: Container(
+                                        height: 2,
+                                        decoration: BoxDecoration(
+                                          color: color,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           );
-                        }
-                        return Semantics(
-                          button: true,
-                          selected: selected,
-                          label: item.label,
-                          child: InkWell(
-                            onTap: () => onSelect(item),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(item.icon, color: color, size: 23),
-                                    Text(
-                                      item.shortLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: color,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (selected)
-                                  Positioned(
-                                    bottom: 3,
-                                    left: 9,
-                                    right: 9,
-                                    child: Container(
-                                      height: 2,
-                                      decoration: BoxDecoration(
-                                        color: color,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                        },
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -228,7 +237,7 @@ class ModernBottomNavigation extends StatelessWidget {
         floating ? sideInset : 0,
         0,
         floating ? sideInset : 0,
-        (floating ? floatBottomGap : 0) + safeBottom,
+        floating ? floatBottomGap + safeBottom : 0,
       ),
       child: _BarSurface(
         theme: theme,
@@ -238,6 +247,8 @@ class ModernBottomNavigation extends StatelessWidget {
           textScaler: MediaQuery.textScalerOf(context),
         ),
         radius: radius,
+        attached: !floating,
+        bottomInset: floating ? 0 : safeBottom,
         minimal:
             appearance == FrontendNavigationConfig.appearanceFloatingMinimal,
         child: Row(
@@ -270,6 +281,8 @@ class _BarSurface extends StatelessWidget {
     required this.surface,
     required this.height,
     required this.radius,
+    required this.attached,
+    required this.bottomInset,
     required this.minimal,
     required this.child,
   });
@@ -278,6 +291,8 @@ class _BarSurface extends StatelessWidget {
   final String surface;
   final double height;
   final double radius;
+  final bool attached;
+  final double bottomInset;
   final bool minimal;
   final Widget child;
 
@@ -294,16 +309,17 @@ class _BarSurface extends StatelessWidget {
     };
     final Color fill = theme.cardColor.withValues(alpha: opacity);
     final BorderRadius shape = BorderRadius.circular(radius);
+    final borderColor = surface == FrontendNavigationConfig.surfaceTransparent
+        ? theme.textColor.withValues(alpha: 0.28)
+        : theme.cardBorderColor.withValues(alpha: 0.8);
     final Widget bar = DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
         borderRadius: shape,
-        border: Border.all(
-          color: surface == FrontendNavigationConfig.surfaceTransparent
-              ? theme.textColor.withValues(alpha: 0.28)
-              : theme.cardBorderColor.withValues(alpha: 0.8),
-        ),
-        boxShadow: minimal
+        border: attached
+            ? Border(top: BorderSide(color: borderColor))
+            : Border.all(color: borderColor),
+        boxShadow: minimal || attached
             ? null
             : <BoxShadow>[
                 BoxShadow(
@@ -313,7 +329,11 @@ class _BarSurface extends StatelessWidget {
                 ),
               ],
       ),
-      child: SizedBox(height: height, child: child),
+      child: Padding(
+        key: attached ? const ValueKey('attached-navigation-surface') : null,
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(height: height, child: child),
+      ),
     );
     return ClipRRect(
       borderRadius: shape,

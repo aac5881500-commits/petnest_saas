@@ -37,8 +37,13 @@ void main() {
         textScale: 1.35,
       ),
     );
-    expect(find.text('PetNest 訂單抽成 0%'), findsOneWidget);
-    await tester.tap(find.text('查看各付款方式的費用'));
+    expect(find.text('訂單抽成 0%'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(PayoutCommissionNotice)).height,
+      lessThan(110),
+    );
+    expect(find.text('金流交易手續費另計'), findsOneWidget);
+    await tester.tap(find.text('費用說明'));
     await tester.pumpAndSettle();
     expect(find.text('收款費用說明'), findsOneWidget);
     expect(find.text('每筆 2.75%'), findsOneWidget);
@@ -70,7 +75,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('申請測試帳號'), findsOneWidget);
-      expect(find.text('PetNest 訂單抽成 0%'), findsOneWidget);
+      expect(find.text('訂單抽成 0%'), findsOneWidget);
       expect(find.text('尚未設定'), findsOneWidget);
       final secret = find.widgetWithText(TextFormField, 'Channel Secret');
       await tester.ensureVisible(secret);

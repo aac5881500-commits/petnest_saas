@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/admin_mobile_density.dart';
 // 檔案名稱：lib/core/widgets/shop_frontend_theme_scope.dart
 // 功能說明：單一上層監聽 shops/{shopId}，解析前台外觀後往下傳。
 
@@ -77,9 +78,16 @@ class StorefrontThemeFrame extends StatelessWidget {
       theme: theme,
       child: child,
     );
-    return applyMaterial
-        ? Theme(data: theme.toMaterialTheme(Theme.of(context)), child: scoped)
-        : scoped;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: AdminMobileDensity.originalScaler(
+          MediaQuery.textScalerOf(context),
+        ),
+      ),
+      child: applyMaterial
+          ? Theme(data: theme.toMaterialTheme(Theme.of(context)), child: scoped)
+          : scoped,
+    );
   }
 }
 

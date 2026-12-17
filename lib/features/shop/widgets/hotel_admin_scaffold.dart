@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/admin_mobile_density.dart';
 import 'package:flutter/material.dart';
 
 /// Shared hotel-management presentation. No navigation, permissions or writes.
@@ -243,57 +244,72 @@ class HotelAdminScaffold extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) {
-    final theme = HotelAdminStyle.theme(Theme.of(context));
-    return Theme(
-      data: theme,
-      child: Scaffold(
-        appBar: appBar is AppBar ? _header(appBar as AppBar, theme) : appBar,
-        backgroundColor: HotelAdminStyle.canvas,
-        resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-        floatingActionButton: floatingActionButton,
-        floatingActionButtonLocation: floatingActionButtonLocation,
-        persistentFooterButtons: persistentFooterButtons,
-        extendBody: extendBody,
-        extendBodyBehindAppBar: extendBodyBehindAppBar,
-        drawer: drawer,
-        endDrawer: endDrawer,
-        bottomNavigationBar: bottomNavigationBar == null
-            ? null
-            : DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: HotelAdminStyle.line)),
-                ),
-                child: bottomNavigationBar,
+    final base = HotelAdminStyle.theme(Theme.of(context));
+    final theme = MediaQuery.sizeOf(context).width < 700
+        ? base.copyWith(
+            inputDecorationTheme: base.inputDecorationTheme.copyWith(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
               ),
-        body: body == null
-            ? null
-            : ColoredBox(
-                color: HotelAdminStyle.canvas,
-                child: LayoutBuilder(
-                  builder: (context, box) => Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: wide ? double.infinity : 1120,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: box.maxHeight,
-                        child: Padding(
-                          padding: wide
-                              ? EdgeInsets.zero
-                              : EdgeInsets.symmetric(
-                                  horizontal: box.maxWidth < 600 ? 4 : 16,
-                                  vertical: 8,
-                                ),
-                          child: body,
+            ),
+          )
+        : base;
+    return AdminMobileDensity(
+      child: Theme(
+        data: theme,
+        child: Scaffold(
+          appBar: appBar is AppBar ? _header(appBar as AppBar, theme) : appBar,
+          backgroundColor: HotelAdminStyle.canvas,
+          resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+          floatingActionButton: floatingActionButton,
+          floatingActionButtonLocation: floatingActionButtonLocation,
+          persistentFooterButtons: persistentFooterButtons,
+          extendBody: extendBody,
+          extendBodyBehindAppBar: extendBodyBehindAppBar,
+          drawer: drawer,
+          endDrawer: endDrawer,
+          bottomNavigationBar: bottomNavigationBar == null
+              ? null
+              : DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: HotelAdminStyle.line),
+                    ),
+                  ),
+                  child: bottomNavigationBar,
+                ),
+          body: body == null
+              ? null
+              : ColoredBox(
+                  color: HotelAdminStyle.canvas,
+                  child: LayoutBuilder(
+                    builder: (context, box) => Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: wide ? double.infinity : 1120,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: box.maxHeight,
+                          child: Padding(
+                            padding: wide
+                                ? EdgeInsets.zero
+                                : EdgeInsets.symmetric(
+                                    horizontal: box.maxWidth < 600 ? 4 : 16,
+                                    vertical: 8,
+                                  ),
+                            child: body,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }

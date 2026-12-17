@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/admin_mobile_density.dart';
 import 'package:petnest_saas/features/shop/widgets/chat/shop_chat_global_host.dart';
 import 'package:petnest_saas/features/shop/pages/platform_billing_page.dart';
 import 'package:petnest_saas/core/services/inspection_owner_context.dart';
@@ -326,7 +327,8 @@ class _ShopDashboardPageState extends State<ShopDashboardPage> {
   bool _returningToPlatform = false;
 
   @override
-  Widget build(BuildContext context) => _buildSplitContent(context);
+  Widget build(BuildContext context) =>
+      AdminMobileDensity(child: Builder(builder: _buildSplitContent));
 }
 
 /// Keeps one controller across navigation layout changes, retaining selection by

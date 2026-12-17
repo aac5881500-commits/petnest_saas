@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/modern_home/shop_menu_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
@@ -37,7 +38,7 @@ void main() {
                 shop: const {},
                 theme: HomeThemeModel.modernDefault,
                 shopId: 's',
-                canOpenAdmin: false,
+                canOpenAdmin: true,
                 previewOnly: true,
                 isEmbeddedAdminPreview: false,
                 onSelect: (_) {},
@@ -64,6 +65,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(ShopMenuButton), findsNothing);
         final bottom = tester
             .getBottomLeft(find.byKey(const Key('next-button')))
             .dy;

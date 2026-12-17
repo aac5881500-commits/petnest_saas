@@ -81,6 +81,10 @@ void main() {
           expect(bounds.left, greaterThanOrEqualTo(0));
           expect(bounds.right, lessThanOrEqualTo(width));
         }
+        await tester.tap(
+          find.byKey(const ValueKey('mobile-room-stats-toggle')),
+        );
+        await tester.pumpAndSettle();
         // Both right-hand statistics cards fit entirely inside the viewport.
         final stat = tester.getRect(find.text('待填回報').first);
         expect(stat.right, lessThanOrEqualTo(width));
@@ -88,6 +92,36 @@ void main() {
       }
     });
   }
+  testWidgets('short phone can reach room type filter and room list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 650);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      fixtures.fixture(WorkbenchView.rooms, 'empty', scale: 1.5),
+    );
+    await tester.pumpAndSettle();
+    final filter = find.byTooltip('更多篩選');
+    await tester.ensureVisible(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.text('全部房型'), findsOneWidget);
+    await tester.tap(
+      find.ancestor(
+        of: find.text('全部房型'),
+        matching: find.byType(CheckedPopupMenuItem<String>),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('房間列表'));
+    await tester.pumpAndSettle();
+    expect(find.text('房間列表').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('room card date follows selected day, not just today', (
     tester,
   ) async {

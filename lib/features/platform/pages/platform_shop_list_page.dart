@@ -394,7 +394,8 @@ class _PlatformShopListPageState extends State<PlatformShopListPage> {
                   final Map<String, _ExploreShop> byId = <String, _ExploreShop>{
                     for (final _ExploreShop shop in shops) shop.id: shop,
                   };
-                  return SafeArea(
+                  return ExplorePageSafeArea(
+                    desktop: desktop,
                     child: stays == null
                         ? _ExploreShell(
                             desktop: desktop,
@@ -660,13 +661,6 @@ class _ExploreBody extends StatelessWidget {
                                 onPressed: onRetryFavorites,
                                 child: Text(favoritesError!),
                               ),
-                            if (!favoritesLoading &&
-                                favoritesError == null &&
-                                visible.isEmpty)
-                              const Text(
-                                '目前沒有符合條件的公開收藏店家；未公開或已下架店家不會顯示。',
-                                style: TextStyle(fontSize: 12),
-                              ),
                           ],
                         ),
                       ),
@@ -746,14 +740,16 @@ class _ExploreBody extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
                             Text(
-                              '沒有找到符合條件的店家',
+                              favoritesOnly ? '目前沒有符合條件的收藏店家' : '沒有找到符合條件的店家',
                               style: text.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '試試其他關鍵字或分類',
+                              favoritesOnly
+                                  ? '試試調整篩選；未公開或已下架店家不會顯示。'
+                                  : '試試其他關鍵字或分類',
                               style: text.bodyMedium?.copyWith(
                                 color: colors.onSurfaceVariant,
                               ),

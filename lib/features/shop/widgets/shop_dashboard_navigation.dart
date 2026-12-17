@@ -1,3 +1,4 @@
+import 'package:petnest_saas/core/widgets/admin_mobile_density.dart';
 import 'package:petnest_saas/core/services/inspection_owner_context.dart';
 // 檔案名稱：lib/features/shop/widgets/shop_dashboard_navigation.dart
 // 功能說明：後台內容區導航、同層切換與共用離開檢查，不變更資料儲存流程。
@@ -225,14 +226,16 @@ class _ShopDashboardContentNavigatorState
       child: NavigatorPopHandler<Object?>(
         onPopWithResult: (result) =>
             widget.navigation.navigatorKey.currentState?.maybePop(result),
-        child: Navigator(
-          key: widget.navigation.navigatorKey,
-          observers: [widget.navigation],
-          onGenerateRoute: (_) => MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/'),
-            builder: (_) => ValueListenableBuilder<Widget>(
-              valueListenable: _root,
-              builder: (_, child, _) => child,
+        child: AdminMobileDensity(
+          child: Navigator(
+            key: widget.navigation.navigatorKey,
+            observers: [widget.navigation],
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/'),
+              builder: (_) => ValueListenableBuilder<Widget>(
+                valueListenable: _root,
+                builder: (_, child, _) => child,
+              ),
             ),
           ),
         ),
@@ -308,7 +311,7 @@ mixin ShopDashboardLeaveAware<T extends StatefulWidget> on State<T> {
         Navigator.of(context).pop(result);
       }
     },
-    child: child,
+    child: AdminMobileDensity(child: child),
   );
   @override
   void dispose() {

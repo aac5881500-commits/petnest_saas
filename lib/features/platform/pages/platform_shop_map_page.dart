@@ -131,7 +131,7 @@ class _MapPageState extends State<PlatformShopMapPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('地圖找店')),
+    appBar: AppBar(title: const Text('地圖找店', style: TextStyle(fontSize: 18))),
     body: StreamBuilder<List<PublicMapShop>>(
       stream: _shops,
       initialData: widget.initialShops,
@@ -174,6 +174,7 @@ class _MapPageState extends State<PlatformShopMapPage> {
                 children: [
                   TextField(
                     controller: _search,
+                    style: const TextStyle(fontSize: 14),
                     onChanged: (_) => setState(() {
                       _bounds = null;
                     }),
@@ -181,57 +182,71 @@ class _MapPageState extends State<PlatformShopMapPage> {
                       prefixIcon: Icon(Icons.search),
                       hintText: '搜尋店名、地區或服務',
                       isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  ExpansionTile(
+                    initiallyExpanded: MediaQuery.sizeOf(context).width >= 700,
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      _category == '全部' ? '篩選服務與營業狀態' : _category,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                     children: [
-                      SizedBox(
-                        width: 150,
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: _category,
-                          items: [
-                            for (final c in categories)
-                              DropdownMenuItem(
-                                value: c,
-                                child: Text(c == '全部' ? '全部服務' : c),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 150,
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: _category,
+                              items: [
+                                for (final c in categories)
+                                  DropdownMenuItem(
+                                    value: c,
+                                    child: Text(c == '全部' ? '全部服務' : c),
+                                  ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() {
+                                    _category = value;
+                                    _bounds = null;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          FilterChip(
+                            label: const Text('營業中'),
+                            selected: _openOnly,
+                            onSelected: (value) => setState(() {
+                              _openOnly = value;
+                              _bounds = null;
+                            }),
+                          ),
+                          TextButton(
+                            onPressed: () {
                               setState(() {
-                                _category = value;
+                                _search.clear();
+                                _category = '全部';
+                                _openOnly = false;
                                 _bounds = null;
+                                _selected = null;
                               });
-                            }
-                          },
-                        ),
-                      ),
-                      FilterChip(
-                        label: const Text('營業中'),
-                        selected: _openOnly,
-                        onSelected: (value) => setState(() {
-                          _openOnly = value;
-                          _bounds = null;
-                        }),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          setState(() {
-                            _search.clear();
-                            _category = '全部';
-                            _openOnly = false;
-                            _bounds = null;
-                            _selected = null;
-                          });
-                          _fit(public);
-                        },
-                        child: const Text('顯示全部'),
+                              _fit(public);
+                            },
+                            child: const Text('顯示全部'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -256,41 +271,67 @@ class _MapPageState extends State<PlatformShopMapPage> {
               child: LayoutBuilder(
                 builder: (context, bounds) {
                   final wide = bounds.maxWidth >= 900;
+                  if (!shopMapsConfigured &&
+                      !openShopMapAvailable &&
+                      widget.mapPreviewBuilder == null) {
+                    return ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: [
+                        const Card(
+                          child: ListTile(
+                            leading: Icon(Icons.map_outlined, size: 22),
+                            title: Text(
+                              '地圖服務尚未啟用',
+                              style: TextStyle(fontSize: 14),
+                            ),
+                            subtitle: Text(
+                              '仍可從下方列表查看店家。',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                        ...visible.map(
+                          (shop) => _card(shop, selected: shop.id == _selected),
+                        ),
+                      ],
+                    );
+                  }
                   final map = Column(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: _controller == null
-                                  ? null
-                                  : () async {
-                                      final b = await _controller!
-                                          .getVisibleRegion();
-                                      if (mounted) {
-                                        setState(
-                                          () => _bounds = [
-                                            b.southwest.latitude,
-                                            b.southwest.longitude,
-                                            b.northeast.latitude,
-                                            b.northeast.longitude,
-                                          ],
-                                        );
-                                      }
-                                    },
-                              icon: const Icon(Icons.search, size: 17),
-                              label: const Text('搜尋這個範圍'),
-                            ),
-                            TextButton(
-                              onPressed: () => _fit(filtered),
-                              child: const Text('查看全部標記'),
-                            ),
-                          ],
+                      if (_controller != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _controller == null
+                                    ? null
+                                    : () async {
+                                        final b = await _controller!
+                                            .getVisibleRegion();
+                                        if (mounted) {
+                                          setState(
+                                            () => _bounds = [
+                                              b.southwest.latitude,
+                                              b.southwest.longitude,
+                                              b.northeast.latitude,
+                                              b.northeast.longitude,
+                                            ],
+                                          );
+                                        }
+                                      },
+                                icon: const Icon(Icons.search, size: 17),
+                                label: const Text('搜尋這個範圍'),
+                              ),
+                              TextButton(
+                                onPressed: () => _fit(filtered),
+                                child: const Text('查看全部標記'),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
                       Expanded(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),

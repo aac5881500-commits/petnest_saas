@@ -245,7 +245,7 @@ class _AppearanceCategoryTile extends StatelessWidget {
   }
 }
 
-/// Always-visible mobile navigation: every appearance category is one tap away.
+/// Compact mobile navigation; categories expand only when choosing one.
 class AppearanceCategoryMobileNav extends StatelessWidget {
   const AppearanceCategoryMobileNav({
     super.key,
@@ -259,73 +259,40 @@ class AppearanceCategoryMobileNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double width = (constraints.maxWidth - 12) / 3;
-        return Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: <Widget>[
-            for (final AppearanceCategoryItem item in AppearanceCategories.all)
-              SizedBox(
-                width: width,
-                child: Semantics(
-                  selected: item.id == selected,
-                  button: true,
-                  child: Material(
-                    color: item.id == selected
-                        ? colors.primaryContainer
-                        : colors.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: BorderSide(
-                        color: item.id == selected
-                            ? colors.primary
-                            : colors.outlineVariant,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: ValueKey<String>(
-                        'appearance-mobile-category-${item.id}',
-                      ),
-                      onTap: () => onSelected(item.id),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 8,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              item.icon,
-                              size: 18,
-                              color: item.id == selected
-                                  ? colors.primary
-                                  : colors.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.shortLabel,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: item.id == selected
-                                    ? colors.onPrimaryContainer
-                                    : colors.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
+    return DropdownButtonFormField<int>(
+      key: const ValueKey<String>('appearance-mobile-category-picker'),
+      initialValue: AppearanceCategories.of(selected).id,
+      isExpanded: true,
+      menuMaxHeight: MediaQuery.sizeOf(context).height * 0.5,
+      decoration: InputDecoration(
+        labelText: '編輯分類',
+        constraints: const BoxConstraints(minHeight: 48),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      selectedItemBuilder: (context) => <Widget>[
+        for (final item in AppearanceCategories.all)
+          Text(item.shortLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ],
+      items: <DropdownMenuItem<int>>[
+        for (final item in AppearanceCategories.all)
+          DropdownMenuItem<int>(
+            value: item.id,
+            child: Row(
+              children: <Widget>[
+                Icon(item.icon, size: 20, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text(item.shortLabel)),
+              ],
+            ),
+          ),
+      ],
+      onChanged: (value) {
+        if (value != null) onSelected(value);
       },
     );
   }

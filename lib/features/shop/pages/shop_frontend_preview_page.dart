@@ -2,6 +2,7 @@
 // 功能說明：手機／窄螢幕後台開啟的全螢幕前台預覽，重用既有前台 root。
 
 import 'package:flutter/material.dart';
+import 'package:petnest_saas/features/shop/widgets/shop_dashboard_embedded_scope.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_frontend_preview_frame.dart';
 
 class ShopFrontendPreviewPage extends StatelessWidget {
@@ -9,10 +10,14 @@ class ShopFrontendPreviewPage extends StatelessWidget {
     super.key,
     required this.shopId,
     required this.shopCode,
+    this.previewBodyOverride,
   });
 
   final String shopId;
   final String shopCode;
+
+  @visibleForTesting
+  final Widget? previewBodyOverride;
 
   static Future<void> open(
     BuildContext context, {
@@ -29,18 +34,20 @@ class ShopFrontendPreviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void closePreview() => Navigator.of(context).pop();
     return Scaffold(
-      backgroundColor: const Color(0xFF1B1F27),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: ShopFrontendPreviewFrame(
-              shopId: shopId,
-              shopCode: shopCode,
-              showExpand: false,
-              scaleToFit: true,
-              onClose: () => Navigator.of(context).maybePop(),
+      backgroundColor: Colors.white,
+      body: ShopDashboardEmbeddedScope(
+        onExitEmbedded: closePreview,
+        child: HeroControllerScope.none(
+          child: Navigator(
+            onGenerateRoute: (settings) => MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => ShopFrontendPreviewFrame.liveRoot(
+                shopId: shopId,
+                onClose: closePreview,
+                override: previewBodyOverride,
+              ),
             ),
           ),
         ),

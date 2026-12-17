@@ -99,6 +99,8 @@ void main() {
           image.dispose();
         });
       }
+      await tester.ensureVisible(find.textContaining('今日入住'));
+      await tester.pumpAndSettle();
       await tester.tap(find.textContaining('今日入住'));
       expect(selected, 'todayCheckIn');
       await tester.ensureVisible(find.text('開啟訂單'));

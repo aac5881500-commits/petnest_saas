@@ -42,6 +42,8 @@ class BookingSearchBar extends StatelessWidget {
         controller: controller,
         onChanged: onChanged,
         decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
           hintText: '搜尋訂單編號 / 顧客姓名 / 手機 / 寵物名 / 房號',
           hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
           border: InputBorder.none,

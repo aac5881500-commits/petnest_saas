@@ -29,7 +29,6 @@ import 'package:petnest_saas/core/models/home_section_visibility.dart';
 import 'package:petnest_saas/features/shop/navigation/frontend_navigation_actions.dart';
 import 'package:petnest_saas/features/shop/navigation/frontend_navigation_models.dart';
 import 'package:petnest_saas/features/shop/widgets/modern_home/modern_bottom_navigation.dart';
-import 'package:petnest_saas/features/shop/widgets/modern_home/shop_menu_button.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_app_backdrop.dart';
 import 'package:petnest_saas/features/shop/widgets/shop_dashboard_embedded_scope.dart';
 import 'package:petnest_saas/core/models/home_banner_display.dart';
@@ -569,56 +568,6 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           navigation: navigation,
           shopState: shopState,
         ).open(context, item);
-      },
-    );
-  }
-
-  Widget _shopMenuButton({
-    required Map<String, dynamic> shop,
-    required String shopName,
-    required HomeThemeModel theme,
-    required FrontendNavigationConfig navigation,
-    required bool embeddedPreview,
-  }) {
-    final double safeBottom = MediaQuery.paddingOf(context).bottom;
-    final current = FirebaseAuth.instance.currentUser;
-    final String userId = isRegisteredMember(current) ? current!.uid : '';
-    final bool allowNavigation = !embeddedPreview;
-    return ShopMenuButton(
-      shopId: widget.shopId,
-      userId: userId,
-      shopName: shopName,
-      logoUrl: (shop['logoUrl'] ?? '').toString(),
-      theme: theme,
-      surface: navigation.bottomSurface,
-      bottomBarHeight: ModernBottomNavigation.slotHeight(
-        navigation.bottomAppearance,
-        safeBottom,
-        textScaler: MediaQuery.textScalerOf(context),
-      ),
-      visible: _canOpenAdmin || embeddedPreview,
-      persistPosition: allowNavigation && userId.isNotEmpty,
-      allowNavigation: allowNavigation,
-      onPlatform: () {
-        if (!allowNavigation) {
-          return;
-        }
-        Navigator.of(
-          context,
-          rootNavigator: true,
-        ).pushNamedAndRemoveUntil('/home', (Route<dynamic> route) => false);
-      },
-      onAdmin: () {
-        if (!allowNavigation) {
-          return;
-        }
-        FrontendNavigationLaunch(
-          shopId: widget.shopId,
-          shop: shop,
-          theme: theme,
-          previewOnly: false,
-          isEmbeddedAdminPreview: false,
-        ).open(context, FrontendNavigationRegistry.find('admin')!);
       },
     );
   }
@@ -1266,7 +1215,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           theme: ShopFrontendTheme.fromHome(modernTheme),
           child: content,
         );
-        final showFloatingMenu =
+        final hideFloatingContact =
             useBottomBar &&
             _canOpenAdmin &&
             !embeddedPreview &&
@@ -1285,9 +1234,7 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
             : 0.0;
         final bottomInset =
             bottomBarHeight +
-            (showFloatingMenu || ShopChatService.isFloatingEnabled(shop)
-                ? 84.0
-                : 12.0);
+            (ShopChatService.isFloatingEnabled(shop) ? 84.0 : 12.0);
         if (widget.layoutCanvas) {
           final canvas = HomeDesktopLayoutFrame(
             setting: desktopLayout,
@@ -1315,7 +1262,9 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
           background: modernTheme.backgroundColor,
           child: Scaffold(
             extendBody: useBottomBar && !_shopInfoSetting.isFixed(useBottomBar),
-            backgroundColor: modernTheme.backgroundColor,
+            backgroundColor: brandStyle.resolveHeaderBackground(
+              modernTheme.backgroundColor,
+            ),
 
             drawer: useBottomBar
                 ? null
@@ -1407,20 +1356,12 @@ class _ShopPublicModernPageState extends State<ShopPublicModernPage> {
                     ),
                   ),
 
-                  if (!showFloatingMenu)
+                  if (!hideFloatingContact)
                     FloatingContactButton(
                       shop: shop,
                       shopId: widget.shopId,
                       isPreview: widget.isPreview || widget.layoutCanvas,
                       bottomBarHeight: bottomBarHeight,
-                    )
-                  else
-                    _shopMenuButton(
-                      shop: shop,
-                      shopName: shopName,
-                      theme: modernTheme,
-                      navigation: navigation,
-                      embeddedPreview: embeddedPreview,
                     ),
                 ],
               ),

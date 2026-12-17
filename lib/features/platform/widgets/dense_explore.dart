@@ -182,8 +182,10 @@ class DenseExploreHeader extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'PetNest',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     color: exploreInk,
                     fontWeight: FontWeight.w600,
                   ),
@@ -191,9 +193,12 @@ class DenseExploreHeader extends StatelessWidget {
               ),
               _cityMenu(top: true),
               IconButton(
-                tooltip: '我的 PetNest／會員選單',
-                onPressed: onMember,
-                icon: const Icon(Icons.person_outline, size: 23),
+                tooltip: grid ? '切換列表' : '切換雙欄',
+                onPressed: () => onGrid(!grid),
+                icon: Icon(
+                  grid ? Icons.grid_view_outlined : Icons.format_list_bulleted,
+                  size: 21,
+                ),
               ),
             ],
           ),
@@ -214,7 +219,13 @@ class DenseExploreHeader extends StatelessWidget {
               suffixIcon: IconButton(
                 tooltip: '篩選店家',
                 onPressed: () => _filters(context),
-                icon: const Icon(Icons.tune, size: 20),
+                icon: Icon(
+                  Icons.tune,
+                  size: 20,
+                  color: city.isNotEmpty || openOnly || sort != 'default'
+                      ? exploreOrange
+                      : null,
+                ),
               ),
               isDense: true,
               filled: true,
@@ -268,79 +279,6 @@ class DenseExploreHeader extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
-        ),
-        const Divider(height: 1, color: exploreLine),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: MediaQuery.sizeOf(context).width - 12,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _cityMenu(),
-                  TextButton(
-                    onPressed: () => onOpenOnly(!openOnly),
-                    style: TextButton.styleFrom(
-                      foregroundColor: openOnly ? exploreOrange : exploreInk,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      minimumSize: const Size(0, 44),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          openOnly ? '營業中 ✓' : '營業中',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: '排序',
-                    initialValue: sort,
-                    onSelected: onSort,
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'default', child: Text('預設順序')),
-                      PopupMenuItem(value: 'open', child: Text('營業中優先')),
-                      PopupMenuItem(value: 'name', child: Text('店名排序')),
-                    ],
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          Text('排序', style: TextStyle(fontSize: 12)),
-                          Icon(Icons.expand_more, size: 15),
-                        ],
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: '地圖找店',
-                    onPressed: onMap,
-                    icon: const Icon(Icons.map_outlined, size: 21),
-                  ),
-                  IconButton(
-                    tooltip: grid ? '切換列表' : '切換雙欄',
-                    onPressed: () => onGrid(!grid),
-                    color: exploreOrange,
-                    icon: Icon(
-                      grid
-                          ? Icons.grid_view_outlined
-                          : Icons.format_list_bulleted,
-                      size: 21,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
         const Divider(height: 1, color: exploreLine),
@@ -546,6 +484,20 @@ class DenseExploreCard extends StatelessWidget {
   );
 }
 
+/// The mobile navigation paints the bottom inset itself; reserve only the top
+/// and horizontal system areas around the rest of the discovery shell.
+class ExplorePageSafeArea extends StatelessWidget {
+  const ExplorePageSafeArea({
+    super.key,
+    required this.desktop,
+    required this.child,
+  });
+  final bool desktop;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => SafeArea(bottom: desktop, child: child);
+}
+
 class DenseExploreNav extends StatelessWidget {
   const DenseExploreNav({
     super.key,
@@ -559,6 +511,7 @@ class DenseExploreNav extends StatelessWidget {
   final VoidCallback onExplore, onMap, onFavorites, onMember;
   @override
   Widget build(BuildContext context) => Material(
+    key: const ValueKey('explore-bottom-surface'),
     color: Colors.white,
     child: DecoratedBox(
       decoration: const BoxDecoration(
@@ -575,40 +528,64 @@ class DenseExploreNav extends StatelessWidget {
               (Icons.person_outline, '我的', onMember),
             ])
               Expanded(
-                child: InkWell(
-                  onTap: item.$3,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          item.$1,
-                          size: 22,
-                          color:
-                              item.$2 ==
-                                  const ['探索', '地圖', '收藏', '我的'][selectedIndex]
-                              ? exploreOrange
-                              : exploreInk,
+                child: Semantics(
+                  selected:
+                      item.$2 == const ['探索', '地圖', '收藏', '我的'][selectedIndex],
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('explore-bottom-${item.$2}'),
+                    onTap: item.$3,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.$1,
+                              size: 22,
+                              color:
+                                  item.$2 ==
+                                      const [
+                                        '探索',
+                                        '地圖',
+                                        '收藏',
+                                        '我的',
+                                      ][selectedIndex]
+                                  ? exploreOrange
+                                  : exploreInk,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.$2,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight:
+                                    item.$2 ==
+                                        const [
+                                          '探索',
+                                          '地圖',
+                                          '收藏',
+                                          '我的',
+                                        ][selectedIndex]
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color:
+                                    item.$2 ==
+                                        const [
+                                          '探索',
+                                          '地圖',
+                                          '收藏',
+                                          '我的',
+                                        ][selectedIndex]
+                                    ? exploreOrange
+                                    : exploreInk,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.$2,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color:
-                                item.$2 ==
-                                    const [
-                                      '探索',
-                                      '地圖',
-                                      '收藏',
-                                      '我的',
-                                    ][selectedIndex]
-                                ? exploreOrange
-                                : exploreInk,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

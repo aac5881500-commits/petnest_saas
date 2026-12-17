@@ -162,7 +162,7 @@ void main() {
         if (scale == 1) {
           expect(
             tester.getRect(find.byType(DenseExploreHeader)).height,
-            lessThan(205),
+            lessThan(160),
           );
         }
         await tester.ensureVisible(find.byTooltip('切換列表'));
@@ -201,9 +201,13 @@ void main() {
         tester.widget<DenseExploreHeader>(find.byType(DenseExploreHeader)).city,
         '新竹縣',
       );
-      await tester.tap(find.byTooltip('排序'));
+      await tester.tap(find.byTooltip('篩選店家'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('營業中優先'));
+      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('營業中優先').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('套用篩選'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<DenseExploreHeader>(find.byType(DenseExploreHeader)).sort,
